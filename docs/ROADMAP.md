@@ -6,7 +6,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
-| 1 | api-foundation | Stage 1 · Express 5 app built by `createApp()` and a separate server entry point; configuration from environment variables (`node --env-file=.env`, `.env.example`); request logging; `helmet`; `GET /api/health`; JSON responses for unknown routes and errors; ESLint and `node:test` setup | planned | |
+| 1 | api-foundation | Stage 1 · Express 5 app built by `createApp()` and a separate server entry point; configuration from environment variables (`node --env-file=.env`, `.env.example`); request logging; `helmet`; `GET /api/health`; JSON responses for unknown routes and errors; ESLint and `node:test` setup | done | https://github.com/razvann96/Household-Cleaning-Management/pull/1 |
 | 2 | web-foundation | Stage 2 · Vue 3 project in `web/` created with create-vue (Vue Router, Pinia, Vitest, ESLint), demo content removed, component folders, Vite proxy from `/api` to the API, home page showing the API's health | planned | |
 | 3 | web-i18n | Stage 2 · vue-i18n with Romanian (default) and English, a language switcher, translation files per feature | planned | |
 | 4 | firestore-connection | Stage 3 · `api/src/db/firestore.js` (Admin SDK; `GOOGLE_APPLICATION_CREDENTIALS` or the emulator), `GET /api/health/ready` checks Firestore, `firestore.rules` denying all browser access, `firebase.json` with the Firestore and Auth emulators, API tests inside `firebase emulators:exec` | planned | |

@@ -13,6 +13,16 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | Database | Cloud Firestore | households, rooms, chores and completions, reached only through the API with the Admin SDK (from `firestore-connection`) |
 | Authentication | Firebase Authentication | Google sign-in in the web app; ID tokens verified by the API (from `auth-api` and `auth-web-google`) |
 
+### API modules
+
+| Module | Responsibility | Task |
+| --- | --- | --- |
+| `api/src/app.js` | `createApp({ logRequests })` builds the Express app without listening, so tests start it on port 0 (API-7) | api-foundation |
+| `api/src/server.js` | entry point: loads the configuration, listens, shuts down on SIGINT/SIGTERM (forced exit after 10 s) | api-foundation |
+| `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port }`; the only module that reads environment variables | api-foundation |
+| `api/src/routes/` | one Express router per resource, mounted under `/api` (`health.js`) | api-foundation |
+| `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
+
 ## Data model
 
 Planned; each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
@@ -26,6 +36,8 @@ Planned; each task that adds a collection confirms or changes it. Documents foll
 | Completion | `chore: { id, title }`, `room: { id, name }`, `by: { uid, name }`, `status`, `doneAt`, `minutes` | `households/{householdId}/completions/{completionId}` |
 
 ## Main flow
+
+Every request passes, in this order: `helmet` (so error responses carry the security headers too), `morgan`, `express.json` with a 100 kB limit, the routers, `notFound`, `errorHandler` (api-foundation).
 
 Planned: a click in the web app calls a Pinia action; the API client adds the ID token; an Express route runs `authenticate` and `requireMember`, validates the input and calls the storage functions, which read or write Firestore; the JSON response updates the store, and the page shows the change.
 
@@ -41,3 +53,8 @@ Each decision names the alternatives that were considered, as the course require
 | D4 | `node:test` for the API, Vitest for the web app | what the course workflow asks for; no extra test dependency in the API | Vitest in both parts, as in the starter | bootstrap |
 | D5 | One repository with `api/` and `web/`, each with its own `package.json`, run with `npm --prefix` | the layout the course suggests; independent dependencies | npm workspaces; two repositories | bootstrap |
 | D6 | The web app reads and writes only through the API; the Firestore rules deny all browser access | the frontend–API architecture the course requires; authorization in one place | client SDK reads and writes guarded by security rules | bootstrap |
+| D7 | Request logs with morgan (`dev` format); tests turn them off with `createApp({ logRequests: false })` | used in the course's Express chapter; one small dependency; readable lines | a hand-written middleware; pino-http (starter: JSON, hard to read in a terminal) | api-foundation |
+| D8 | Configuration parsed by hand in a pure `loadConfig(env)`; `npm run dev` loads `api/.env` with `node --env-file=.env` | one variable does not justify a library; tests pass plain objects | zod (starter); `--env-file-if-exists` (Node 22.9+, differs from the documents) | api-foundation |
+| D9 | Invalid and oversized JSON bodies answer fixed 400 and 413 messages; every 5xx answers a plain 500 `Internal server error` | the parser's own text echoes the request body and changes between versions; no internal detail reaches the client | the error's own message, as in the API-6 snippet | api-foundation |
+| D10 | `npm run dev` runs without `node --watch` | on Windows the watcher ends the process before the shutdown handler runs | `node --watch` in `dev`; a separate `dev:watch` script can come later | api-foundation |
+| D11 | Prettier with its defaults (double quotes, semicolons) for `api/`, checked by `npm run lint` together with ESLint; `eslint-config-prettier` turns off the clashing rules | one formatting check in the lint command of `AGENTS.md`; `web-foundation` aligns with it | ESLint stylistic rules only; no formatter | api-foundation |

@@ -20,4 +20,8 @@ One logical step per commit; the tests pass after every commit.
 
 ## GIT-5. Pull requests
 
-One pull request per task, from the task branch to `main`. It is merged by a person, after the plan critique, the code review and the tests passed. Commits that were pushed are never rewritten.
+One pull request per task, from the task branch to `main`. It is merged by a person, after the plan critique, the code review and the tests passed, with `gh pr merge --merge --delete-branch`: no squash, so the phase commits stay in the history. Commits that were pushed are never rewritten.
+
+## GIT-6. The history shows the work
+
+The course checks the GitHub history: every stage in `docs/ROADMAP.md` has at least one commit, and the pushes fall on at least five different days. The tasks are spread over the days as they are done; dates are never changed by rewriting history.

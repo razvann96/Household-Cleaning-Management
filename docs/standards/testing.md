@@ -4,14 +4,15 @@ Scope: automated and manual tests. Rule IDs (`TEST-<n>`) are cited in plans, cri
 
 ## TEST-1. node:test, assert and fetch
 
-Tests use the built-in `node:test` and `node:assert/strict`, in `test/*.test.js`. `npm test` runs `node --test`. No other test framework.
+API tests use the built-in `node:test` and `node:assert/strict`, in `api/test/*.test.js`; `npm --prefix api test` runs them (`node --test`, inside `firebase emulators:exec` once the API uses Firestore). Web tests use Vitest, as create-vue sets it up, in `__tests__/` folders next to the code; they run with `vitest run`. No other test framework.
 
 ## TEST-2. HTTP tests start the app on a free port
 
 ```javascript
-const { test, before, after } = require("node:test");
-const assert = require("node:assert/strict");
-const { once } = require("node:events");
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createApp } from "../src/app.js";
 
 let server;
 let baseUrl;
@@ -31,15 +32,15 @@ For each requirement: the success path, and the error cases that protect securit
 
 ## TEST-4. Independent tests
 
-Every test file uses its own temporary data (a temporary JSON file, a separate emulator project) and does not depend on the order of the tests. Test data never touches development or production data.
+Every test file uses its own temporary data (its own documents on the emulator, or a separate emulator project ID) and does not depend on the order of the tests. Test data never touches development or production data.
 
 ## TEST-5. No real external services
 
-Firestore tests run on the Firestore emulator (`FIRESTORE_EMULATOR_HOST`). Tests do not call services on the Internet.
+Firestore and Authentication tests run on the Firebase emulators (`FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`); test users and their ID tokens come from the Auth emulator. Tests do not call services on the Internet.
 
 ## TEST-6. Test names describe behavior
 
-`"POST /auth/register with an e-mail already registered returns 409"`, not `"test 3"`.
+`"DELETE /api/households/:householdId/rooms/:roomId with chores in the room returns 409"`, not `"test 3"`.
 
 ## TEST-7. Existing tests keep passing
 

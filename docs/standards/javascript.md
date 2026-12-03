@@ -1,6 +1,6 @@
 # JavaScript standards
 
-Scope: all JavaScript in `src/` and `test/`. Rule IDs (`JS-<n>`) are cited in plans, critiques and reviews. The rules come from the PWCC course: [JavaScript basics](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/notiuni-de-baza-javascript/descriere-limbaj) ("Bune practici"), [Asynchronous JavaScript](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/javascript-avansat/javascript-asincron), [Functional programming](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/javascript-avansat/programare-functionala) and [Node.js](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/nodejs).
+Scope: all JavaScript and Vue code in `api/` and `web/`. Rule IDs (`JS-<n>`) are cited in plans, critiques and reviews. The rules come from the PWCC course: [JavaScript basics](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/notiuni-de-baza-javascript/descriere-limbaj) ("Bune practici"), [Asynchronous JavaScript](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/javascript-avansat/javascript-asincron), [Functional programming](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/javascript-avansat/programare-functionala) and [Node.js](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/nodejs).
 
 ## JS-1. Names say what the code does, in English
 
@@ -32,7 +32,7 @@ A function that validates input, saves data and builds the response does three t
 
 ## JS-6. Modules, not globals
 
-CommonJS modules (`require`, `module.exports`). Each file exports only what other files use. Built-in modules are imported with the `node:` prefix: `require("node:fs/promises")`.
+ES modules (`import`, `export`), in `api/` (`"type": "module"` in `api/package.json`) as in the code create-vue generates for `web/`. Each file exports only what other files use. Built-in modules are imported with the `node:` prefix: `import { readFile } from "node:fs/promises"`.
 
 ## JS-7. Asynchronous code with `async` and `await`
 
@@ -54,4 +54,4 @@ function withStatus(task, status) {
 
 ## JS-10. Linting passes
 
-`npm run lint` (ESLint, recommended rules plus `eqeqeq`, `prefer-const` and `no-var`) reports no problems. Generated code goes through the same checks as handwritten code.
+The lint command in `AGENTS.md` (ESLint, recommended rules plus `eqeqeq`, `prefer-const` and `no-var`; in `web/`, also the Vue and oxlint rules that create-vue sets up) reports no problems. Generated code goes through the same checks as handwritten code.

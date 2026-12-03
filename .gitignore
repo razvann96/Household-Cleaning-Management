@@ -1,6 +1,33 @@
+# Dependencies and build output
 node_modules/
-.env
-*.key.json
-serviceAccountKey.json
-data/
+dist/
+dev-dist/
 coverage/
+
+# Secrets and local configuration (the .env.example files are committed)
+.env
+.env.*
+!.env.example
+*.local
+serviceAccountKey.json
+*firebase-adminsdk*.json
+*.key.json
+
+# Firebase
+.firebase/
+*-debug.log
+.emulator-data/
+
+# Data files
+data/
+
+# Personal agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Editors and operating systems
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

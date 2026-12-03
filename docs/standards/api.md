@@ -1,10 +1,10 @@
 # REST API standards
 
-Scope: the HTTP interface, in `src/`. Rule IDs (`API-<n>`) are cited in plans, critiques and reviews. The rules come from the PWCC course: [Express](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/express) and [REST APIs](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/api-rest).
+Scope: the HTTP interface of the API, in `api/src/`. Rule IDs (`API-<n>`) are cited in plans, critiques and reviews. The rules come from the PWCC course: [Express](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/express) and [REST APIs](https://mihai-gheorghe.gitbook.io/pwcc-suport-curs/backend-in-javascript/api-rest).
 
 ## API-1. Resources are plural nouns
 
-A collection and its items: `/tasks`, `/tasks/:id`. No verbs in paths (`/getTasks`, `/createTask`). Authentication actions are the exception: `/auth/register`, `/auth/login`.
+All routes start with `/api`. A collection and its items: `/api/households/:householdId/rooms`, `/api/households/:householdId/rooms/:roomId`. No verbs in paths (`/getRooms`, `/createChore`); an action on a resource is a sub-resource, for example `POST /api/households/:householdId/chores/:choreId/completions`. Sign-in happens in Firebase Authentication, so the API has no `/auth/login` route.
 
 ## API-2. HTTP methods by their meaning
 
@@ -21,13 +21,13 @@ GET reads, POST creates, PATCH changes the fields it receives, DELETE removes. G
 | 401 | missing, invalid or expired credentials |
 | 403 | the user is known but not allowed |
 | 404 | the resource or the route does not exist |
-| 409 | conflict with existing data, for example an e-mail already registered |
+| 409 | conflict with existing data, for example deleting a room that still has chores |
 | 429 | too many requests |
 | 500 | an unexpected error on the server |
 
 ## API-4. One error format
 
-Every error response has the same JSON shape: `{ "error": "<message>" }`. Messages are short and safe to show to the user.
+Every error response has the same JSON shape: `{ "error": "<message>" }`. A 400 for invalid data also names the fields, so the web app shows each message next to its field: `{ "error": "<message>", "fields": { "<field>": "<message>" } }`. Messages are short and safe to show to the user.
 
 ## API-5. Validate every field on the server
 

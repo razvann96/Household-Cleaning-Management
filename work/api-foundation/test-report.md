@@ -54,6 +54,7 @@ All on `npm --prefix api run dev` with `api/.env` copied from `.env.example` (po
 | E3 | `DELETE /api/chores/42?x=1` | 404 naming method and path, no query | `{"error":"Route DELETE /api/chores/42 does not exist"}` | pass |
 | E4 | `POST /api/health`, JSON `{bad`; then `{"secret":"hunter2"` | 400 fixed message, body not echoed | `{"error":"Request body is not valid JSON"}` both times | pass |
 | E5 | `POST` JSON object of 101 kB / of 99 kB | 413 / under the limit, reaches routing | 413 `{"error":"Request body is larger than 100 kB"}` / 404 `Route POST /api/health does not exist` | pass |
+| E5b | `POST` a valid JSON value that is not an object or array: a 99 kB string, `"hello"`, `123` | rejected or routed | 400 `{"error":"Request body is not valid JSON"}` (`express.json` strict mode accepts only objects and arrays); `{}` reaches routing (404) | pass, see known issues |
 | E6 | `POST` `{bad` with `Content-Type: text/plain` | not parsed as JSON, 404 | 404 in the error format | pass |
 | E7 | headers of 200, 400, 404, 413 responses | helmet headers, `X-Content-Type-Options: nosniff`, no `X-Powered-By` | all present on every status; `X-Powered-By` absent | pass |
 | E8 | terminal output during E1–E7 | one morgan line per request with method, path, status | one line each, e.g. `GET /api/health 200 2.232 ms - 33`, also for 400/404/413 | pass |
@@ -64,7 +65,7 @@ All on `npm --prefix api run dev` with `api/.env` copied from `.env.example` (po
 | E13 | same with `npm run dev` | node shuts down; npm's shell may ask to terminate the batch job | `SIGINT received, shutting down`, node exit code 0, port closed; `cmd` then shows `Terminate batch job (Y/N)?`, as the plan expects | pass |
 | E14 | `npm run dev` without `api/.env` | fails (documented in scope: setup creates `.env`) | `node: .env: not found` | pass |
 
-The manual steps for R2, R8 and R9 are not in `README.md` yet; task-doc-updates adds them (plan, Tests). Ctrl+C was sent by a script rather than a key press; Windows cannot deliver SIGTERM, so only SIGINT was checked.
+`README.md` has no manual checks yet (checked); task-doc-updates adds the R2, R8 and R9 steps (plan, Tests). Ctrl+C was sent by a script rather than a key press; Windows cannot deliver SIGTERM, so only SIGINT was checked.
 
 ## Failures
 
@@ -76,7 +77,7 @@ The manual steps for R2, R8 and R9 are not in `README.md` yet; task-doc-updates 
 
 | Description | Severity |
 | --- | --- |
-| None | |
+| A JSON body that is valid but not an object or array (`"hello"`, `123`) answers 400 "Request body is not valid JSON", which misnames the cause (strict mode); the error format is respected | low |
 
 ## Decision
 

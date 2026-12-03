@@ -39,15 +39,24 @@ The plan's step 8 groups the steps into three commits (GIT-3); each increment be
 - Review focus: `server.js` shutdown (the timer is `unref`ed, so a clean close is not delayed); `parsePort` rejects `"1e3"`, `"-1"`, `" 80"` through the regular expression
 - Deviation from the plan: the configuration is committed after the app, since the server is its only user; no impact
 
+## Increment 4: lock file sync (follow-up to increment 1)
+
+- Commit: `00238f5` chore(api): sync lock file with package.json
+- Changes: `api/package-lock.json`: removes the two `"version": "0.1.0"` lines left from a first draft of `package.json` that had a `version` field (removed before increment 1 was committed); npm kept the stale root line, so it was deleted by hand and `npm install --package-lock-only` confirmed the result
+- Decisions: a separate commit instead of amending, because pushed or logged SHAs are not rewritten
+- Tests: none changed; `npm --prefix api ci` then test and lint pass
+- Review focus: none; the diff is two deleted lines
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test` (no `api/.env`) | 7 passed, 0 failed |
+| install + test: `npm --prefix api ci && npm --prefix api test` (no `api/.env`) | 7 passed, 0 failed |
 | lint: `npm --prefix api run lint` | no problems, no output |
 
 ## Notes for testing
 
 - Setup: `npm --prefix api ci`, then copy `api/.env.example` to `api/.env`; start with `npm --prefix api run dev`.
-- Smoke-checked by hand: `PORT=abc node src/server.js` prints `PORT must be an integer from 1 to 65535, got "abc"` and exits 1; on a free port, `curl -i http://localhost:<port>/api/health` returned 200, `X-Content-Type-Options: nosniff`, and the terminal showed `GET /api/health 200 … ms - 33`.
+- Smoke-checked by hand: `PORT=abc node src/server.js` prints `PORT must be an integer from 1 to 65535, got "abc"` and exits 1; on a free port, `curl -i http://localhost:<port>/api/health` returned 200, `X-Content-Type-Options: nosniff`, and the terminal showed `GET /api/health 200 … ms - 33`; with the port already taken, `PORT=<port> node src/server.js` prints `Could not listen on port <port>: listen EADDRINUSE …` and exits 1.
 - Not checked yet: R9 (Ctrl+C in a real terminal, then `$LASTEXITCODE` 0 for the bare `node` process, as the plan describes). Windows cannot deliver SIGTERM to the process, so only SIGINT can be checked there.

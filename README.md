@@ -70,7 +70,7 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
 ```
 
 - Invalid configuration: set `PORT=abc` in `api/.env` and run `npm --prefix api run dev`: it prints `PORT must be an integer from 1 to 65535, got "abc"`, without a stack trace, and exits with code 1. Set `PORT=3000` again afterwards.
-- Graceful shutdown: in `api/`, run `node --env-file=.env src/server.js` and press Ctrl+C: it prints `SIGINT received, shutting down`, and `echo $?` (PowerShell: `$LASTEXITCODE`) prints `0`. Under `npm --prefix api run dev` the shutdown is the same, but npm sets its own exit code and `cmd` may ask `Terminate batch job (Y/N)?`. Windows cannot send SIGTERM to the process, so only SIGINT can be checked there.
+- Graceful shutdown: in PowerShell, in `api/`, run `node --env-file=.env src/server.js` and press Ctrl+C: it prints `SIGINT received, shutting down`, and `$LASTEXITCODE` then prints `0`. Git Bash's terminal may end node without running the handler, so check the exit code from PowerShell. Under `npm --prefix api run dev` the shutdown is the same, but npm sets its own exit code and `cmd` may ask `Terminate batch job (Y/N)?`. Windows cannot send SIGTERM to the process, so only SIGINT can be checked there.
 
 ## Development workflow
 

@@ -4,4 +4,4 @@ Open shortcuts and placeholders. Each item comes from the `tech-debt.md` of a ta
 
 | ID | Location | Description | Removed by | Status |
 | --- | --- | --- | --- | --- |
-| TD-api-foundation-F1 | `api/src/middleware/errors.js:22` | A 4xx error without a message (for example a thrown `{ status: 400 }`) answers `{}`, outside the error format (API-4). Not reachable today: no code throws such a value, and body-parser errors always have a message. Fix: fall back to a fixed message when `error.message` is missing or empty. | the first task that throws its own 4xx errors (`read-api`) | open |
+| TD-api-foundation-F1 | `api/src/middleware/errors.js:22` | A 4xx error without a message (for example a thrown `{ status: 400 }`) answers `{}`, outside the error format (API-4). Not reachable today: no code throws such a value, and body-parser errors always have a message. Fix: fall back to a fixed message when `error.message` is missing or empty. | the first task that throws its own 4xx errors | open |

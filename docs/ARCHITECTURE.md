@@ -19,7 +19,7 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | --- | --- | --- |
 | `api/src/app.js` | `createApp({ logRequests })` builds the Express app without listening, so tests start it on port 0 (API-7) | api-foundation |
 | `api/src/server.js` | entry point: loads the configuration, listens, shuts down on SIGINT/SIGTERM (forced exit after 10 s) | api-foundation |
-| `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port }`; the only module that reads environment variables | api-foundation |
+| `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port }`; the only module that interprets configuration values (`server.js` passes it `process.env`) | api-foundation |
 | `api/src/routes/` | one Express router per resource, mounted under `/api` (`health.js`) | api-foundation |
 | `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
 

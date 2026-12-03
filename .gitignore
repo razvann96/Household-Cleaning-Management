@@ -18,9 +18,6 @@ serviceAccountKey.json
 *-debug.log
 .emulator-data/
 
-# Data files
-data/
-
 # Personal agent settings
 .claude/settings.local.json
 CLAUDE.local.md

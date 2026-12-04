@@ -9,6 +9,9 @@ export default mergeConfig(
       environment: "jsdom",
       exclude: [...configDefaults.exclude, "e2e/**"],
       root: fileURLToPath(new URL("./", import.meta.url)),
+      setupFiles: ["./vitest.setup.js"],
+      // Vuetify ships ESM with CSS imports; Vitest must process it, not load it as is.
+      server: { deps: { inline: ["vuetify"] } },
     },
   }),
 );

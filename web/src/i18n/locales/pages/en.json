@@ -1,0 +1,23 @@
+{
+  "pages": {
+    "comingSoon": "This page will be available soon.",
+    "today": { "title": "Today" },
+    "rooms": { "title": "Rooms" },
+    "history": { "title": "History" },
+    "settings": {
+      "title": "Settings",
+      "status": {
+        "title": "System status",
+        "checking": "Checking the API…",
+        "apiWorking": "API is working",
+        "uptime": "Up for {seconds} s",
+        "apiUnreachable": "API unreachable"
+      }
+    },
+    "notFound": {
+      "title": "Page not found",
+      "message": "This address does not exist in the app.",
+      "back": "Back to Today"
+    }
+  }
+}

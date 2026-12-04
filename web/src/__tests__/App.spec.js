@@ -3,67 +3,139 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { get } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
-import enCommon from "@/i18n/locales/common/en.json";
-import enHome from "@/i18n/locales/home/en.json";
-import roHome from "@/i18n/locales/home/ro.json";
-import HomeView from "@/views/HomeView.vue";
+import enNav from "@/i18n/locales/nav/en.json";
+import enPages from "@/i18n/locales/pages/en.json";
+import roNav from "@/i18n/locales/nav/ro.json";
+import roPages from "@/i18n/locales/pages/ro.json";
+import { createAppVuetify } from "@/plugins/vuetify";
+import { routes } from "@/router";
 import App from "../App.vue";
 
 vi.mock("@/api/http.js", () => ({ get: vi.fn() }));
 
-async function mountApp() {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: "/", component: HomeView }],
+const originalWidth = window.innerWidth;
+
+// useDisplay() reads window.innerWidth when the plugin is created; jsdom has no layout.
+async function mountApp(path = "/", width = 1280) {
+  Object.defineProperty(window, "innerWidth", {
+    value: width,
+    configurable: true,
   });
-  router.push("/");
+  const router = createRouter({ history: createMemoryHistory(), routes });
+  router.push(path);
   await router.isReady();
   const wrapper = mount(App, {
-    global: { plugins: [createAppI18n("ro"), router] },
+    attachTo: document.body,
+    global: {
+      plugins: [createAppI18n("ro"), createAppVuetify(), router],
+    },
   });
   await flushPromises();
   return wrapper;
 }
 
+const navLinks = (wrapper, testId) =>
+  wrapper.findAll(`[data-testid="${testId}"] a`);
+
 function languageButton(wrapper, code) {
   return wrapper.get(`[role="group"] button[lang="${code}"]`);
 }
 
-describe("App", () => {
+describe("App shell", () => {
   afterEach(() => {
+    document.body.innerHTML = "";
+    Object.defineProperty(window, "innerWidth", {
+      value: originalWidth,
+      configurable: true,
+    });
     vi.resetAllMocks();
-    vi.restoreAllMocks();
     localStorage.clear();
     document.documentElement.lang = "";
   });
 
-  it("switches the page between Romanian and English from the language switcher", async () => {
-    get.mockRejectedValue(new Error("Network request failed"));
+  it("renders the app inside the Vuetify application wrapper", async () => {
     const wrapper = await mountApp();
-    const status = () => wrapper.get('[role="status"]').text();
 
-    expect(status()).toBe(roHome.home.apiUnreachable);
+    expect(wrapper.find(".v-application").exists()).toBe(true);
+    expect(wrapper.find("main").exists()).toBe(true);
+  });
+
+  it("shows a sidebar with the four links on a wide screen, and no bottom navigation", async () => {
+    const wrapper = await mountApp("/", 1280);
+
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+    expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(false);
+  });
+
+  it("shows a bottom navigation with the four links on a phone, and no sidebar", async () => {
+    const wrapper = await mountApp("/", 360);
+
+    expect(navLinks(wrapper, "bottom-nav")).toHaveLength(4);
+    expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false);
+  });
+
+  it("marks only the current page's link, and gives every link an icon and a label", async () => {
+    const wrapper = await mountApp("/rooms");
+    const links = navLinks(wrapper, "sidebar");
+
+    const current = links.filter(
+      (l) => l.attributes("aria-current") === "page",
+    );
+    expect(current).toHaveLength(1);
+    expect(current[0].text()).toBe(roNav.nav.rooms);
+    for (const link of links) {
+      expect(link.find("svg").exists()).toBe(true);
+      expect(link.text()).not.toBe("");
+    }
+  });
+
+  it.each([
+    ["/", roPages.pages.today.title],
+    ["/rooms", roPages.pages.rooms.title],
+    ["/history", roPages.pages.history.title],
+    ["/settings", roPages.pages.settings.title],
+  ])("shows the page title of %s as the heading", async (path, title) => {
+    get.mockRejectedValue(new Error("Network request failed"));
+    const wrapper = await mountApp(path);
+
+    expect(wrapper.get("h1").text()).toBe(title);
+  });
+
+  it("shows the not-found page for an unknown path, with a way back and the navigation", async () => {
+    const wrapper = await mountApp("/nope");
+
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.notFound.title);
+    expect(wrapper.text()).toContain(roPages.pages.notFound.message);
+    expect(wrapper.find('main a[href="/"]').exists()).toBe(true);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+  });
+
+  it("switches the navigation, the page title and the html lang between Romanian and English", async () => {
+    const wrapper = await mountApp("/rooms");
+    const labels = () => navLinks(wrapper, "sidebar").map((l) => l.text());
+
+    expect(labels()).toEqual([
+      roNav.nav.today,
+      roNav.nav.rooms,
+      roNav.nav.history,
+      roNav.nav.settings,
+    ]);
 
     await languageButton(wrapper, "en").trigger("click");
 
-    expect(status()).toBe(enHome.home.apiUnreachable);
-    expect(wrapper.get('[role="group"]').attributes("aria-label")).toBe(
-      enCommon.common.language,
-    );
-    expect(languageButton(wrapper, "en").attributes("aria-pressed")).toBe(
-      "true",
-    );
-    expect(languageButton(wrapper, "ro").attributes("aria-pressed")).toBe(
-      "false",
-    );
+    expect(labels()).toEqual([
+      enNav.nav.today,
+      enNav.nav.rooms,
+      enNav.nav.history,
+      enNav.nav.settings,
+    ]);
+    expect(wrapper.get("h1").text()).toBe(enPages.pages.rooms.title);
     expect(document.documentElement.lang).toBe("en");
+    expect(wrapper.text()).not.toMatch(/\b(nav|pages|states)\.\w+/);
 
     await languageButton(wrapper, "ro").trigger("click");
 
-    expect(status()).toBe(roHome.home.apiUnreachable);
-    expect(languageButton(wrapper, "ro").attributes("aria-pressed")).toBe(
-      "true",
-    );
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
     expect(document.documentElement.lang).toBe("ro");
   });
 });

@@ -1,18 +1,21 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get } from "@/api/http.js";
-import en from "@/i18n/locales/home/en.json";
+import en from "@/i18n/locales/pages/en.json";
 import { createAppI18n } from "@/i18n";
-import ro from "@/i18n/locales/home/ro.json";
-import HomeView from "../HomeView.vue";
+import { createAppVuetify } from "@/plugins/vuetify";
+import ro from "@/i18n/locales/pages/ro.json";
+import SettingsView from "../SettingsView.vue";
 
 vi.mock("@/api/http.js", () => ({ get: vi.fn() }));
 
 function mountWithLocale(locale) {
-  return mount(HomeView, { global: { plugins: [createAppI18n(locale)] } });
+  return mount(SettingsView, {
+    global: { plugins: [createAppI18n(locale), createAppVuetify()] },
+  });
 }
 
-describe("HomeView", () => {
+describe("SettingsView", () => {
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -23,12 +26,14 @@ describe("HomeView", () => {
     const wrapper = mountWithLocale("en");
 
     expect(get).toHaveBeenCalledWith("/health");
-    expect(wrapper.get('[role="status"]').text()).toBe(en.home.checking);
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      en.pages.settings.status.checking,
+    );
 
     await flushPromises();
 
     const status = wrapper.get('[role="status"]').text();
-    expect(status).toContain(en.home.apiWorking);
+    expect(status).toContain(en.pages.settings.status.apiWorking);
     expect(status).toContain("Up for 42 s");
   });
 
@@ -38,6 +43,8 @@ describe("HomeView", () => {
     const wrapper = mountWithLocale("ro");
     await flushPromises();
 
-    expect(wrapper.get('[role="status"]').text()).toBe(ro.home.apiUnreachable);
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      ro.pages.settings.status.apiUnreachable,
+    );
   });
 });

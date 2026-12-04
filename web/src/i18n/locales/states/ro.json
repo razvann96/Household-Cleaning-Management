@@ -1,0 +1,7 @@
+{
+  "states": {
+    "loading": "Se încarcă…",
+    "empty": "Nu există nimic aici încă.",
+    "error": "Ceva nu a mers bine."
+  }
+}

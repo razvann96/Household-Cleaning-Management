@@ -1,0 +1,9 @@
+{
+  "nav": {
+    "main": "Main navigation",
+    "today": "Today",
+    "rooms": "Rooms",
+    "history": "History",
+    "settings": "Settings"
+  }
+}

@@ -4,22 +4,28 @@ import { ID_PATTERN } from "../db/firestore.js";
 
 const DUE_VALUES = ["overdue", "today", "upcoming"];
 
-// TODO(TD-read-api-1): add authenticate and requireMember (auth-api); the routes are open until then.
+// Allow-list before any read: Express decodes %2F, and doc("a/b") would read another path (SEC-9).
+// authenticate runs before this router, so every route answers 401, then 404, then 403 (SEC-5).
+function requireMember(householdStore) {
+  return async (req, res, next, householdId) => {
+    const found = ID_PATTERN.test(householdId)
+      ? await householdStore.getMemberHousehold(householdId, req.user.uid)
+      : null;
+    if (!found) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (!found.isMember) {
+      return res.status(403).json({ error: "Not a member of this household" });
+    }
+    res.locals.household = found.household;
+    next();
+  };
+}
+
 export function createHouseholdsRouter({ householdStore, now }) {
   const router = Router();
 
-  // Allow-list before any read: Express decodes %2F, and doc("a/b") would read another path (SEC-9).
-  // Every route therefore answers an unknown household with 404 before anything else.
-  router.param("householdId", async (req, res, next, householdId) => {
-    const household = ID_PATTERN.test(householdId)
-      ? await householdStore.getHousehold(householdId)
-      : null;
-    if (!household) {
-      return res.status(404).json({ error: "Household not found" });
-    }
-    res.locals.household = household;
-    next();
-  });
+  router.param("householdId", requireMember(householdStore));
 
   router.get("/:householdId", (req, res) => {
     res.json(res.locals.household);

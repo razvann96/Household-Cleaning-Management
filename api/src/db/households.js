@@ -11,14 +11,18 @@ export function createHouseholdStore(projectId) {
   const household = (householdId) =>
     getDb(projectId).collection("households").doc(householdId);
   return {
-    async getHousehold(householdId) {
+    // One read for the household and the membership check; null when the household does not exist.
+    async getMemberHousehold(householdId, uid) {
       const snapshot = await household(householdId).get();
       if (!snapshot.exists) {
         return null;
       }
       // Explicit pick: memberIds is an internal index and never leaves this module (API-9).
-      const { name, timezone, ownerId, members } = snapshot.data();
-      return { id: snapshot.id, name, timezone, ownerId, members };
+      const { name, timezone, ownerId, members, memberIds } = snapshot.data();
+      return {
+        household: { id: snapshot.id, name, timezone, ownerId, members },
+        isMember: (memberIds ?? []).includes(uid),
+      };
     },
     async listRooms(householdId) {
       const snapshot = await household(householdId)

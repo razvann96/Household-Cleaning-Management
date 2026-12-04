@@ -1,7 +1,10 @@
 const DEFAULT_PORT = 3000;
 
 export function loadConfig(env) {
-  return Object.freeze({ port: parsePort(env.PORT) });
+  return Object.freeze({
+    port: parsePort(env.PORT),
+    firebaseProjectId: parseProjectId(env.FIREBASE_PROJECT_ID),
+  });
 }
 
 function parsePort(value) {
@@ -14,4 +17,10 @@ function parsePort(value) {
     throw new Error(`PORT must be an integer from 1 to 65535, got "${value}"`);
   }
   return port;
+}
+
+// Optional, so the API starts without Firebase; Firebase itself validates the ID.
+function parseProjectId(value) {
+  const projectId = value?.trim();
+  return projectId ? projectId : null;
 }

@@ -36,7 +36,7 @@ verdict: pass            # pass | fail
 | --- | --- | --- |
 | R1 | clean install, build, check E8 | pass |
 | R2 | check E9 | pass |
-| R3 | checks E1–E3 | pass |
+| R3 | checks E1–E4 | pass |
 | R4 | T1–T3 | pass |
 | R5 | T4, T5, checks E4, E6, E7 | pass |
 | R6 | T4 (`en`), T5 (`ro`), check E4 (`ro`) | pass |
@@ -59,7 +59,9 @@ verdict: pass            # pass | fail
 | E9 | read `web/src/router/index.js` | `/` → `() => import("../views/HomeView.vue")` | as expected, one route | pass |
 | E10 | README manual checks against `http://localhost:3000` (200, 404, 400, 413) | the documented answers; API unchanged | 200 with `nosniff`, 404, 400, 413 with the documented bodies; one log line each | pass |
 | E11 | browser, open `http://localhost:5173/nope` | outside scope (no other pages yet); observed only | empty page, `[VUE_ROUTER_R0004] No match found for location "/nope"` warning | see known issues |
-| E12 | `npm audit` in `api/` and `web/` | no runtime vulnerability | 0 for runtime dependencies in both; 5 moderate in web dev dependencies | see known issues |
+| E12 | README manual check: `PORT=abc` in a temporary `api/.env`, `npm --prefix api run dev` | `PORT must be an integer from 1 to 65535, got "abc"`, no stack trace, exit code 1 | as expected, exit code 1 | pass |
+| E13 | README manual check: graceful shutdown with Ctrl+C in PowerShell | not run: needs an interactive SIGINT; `git diff main...HEAD -- api` is empty, so the API is unchanged since api-foundation | not run | not verified (no criterion of this task) |
+| E14 | `npm audit` in `api/` and `web/` | no runtime vulnerability | 0 for runtime dependencies in both; 5 moderate in web dev dependencies | see known issues |
 
 ## Failures
 

@@ -1,8 +1,0 @@
-{
-  "home": {
-    "checking": "Se verifică API-ul…",
-    "apiWorking": "API-ul funcționează",
-    "uptime": "Pornit de {seconds} s",
-    "apiUnreachable": "API-ul nu răspunde"
-  }
-}

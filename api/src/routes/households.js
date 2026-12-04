@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { dueState } from "../dates.js";
+import { ID_PATTERN } from "../db/firestore.js";
 
-export const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const DUE_VALUES = ["overdue", "today", "upcoming"];
 
 // TODO(TD-read-api-1): add authenticate and requireMember (auth-api); the routes are open until then.

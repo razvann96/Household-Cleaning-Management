@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import catalog from "../src/catalog/catalog.json" with { type: "json" };
 import ro from "../../web/src/i18n/locales/catalog/ro.json" with { type: "json" };
 import { nextDueAt } from "../src/recurrence.js";
-import { ID_PATTERN } from "../src/routes/households.js";
+import { ID_PATTERN } from "../src/db/firestore.js";
 import { generateDemoHouseholds } from "../src/seed/households.js";
 
 const NOW = new Date("2026-12-04T10:00:00Z");

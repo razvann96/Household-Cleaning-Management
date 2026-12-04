@@ -1,0 +1,23 @@
+{
+  "pages": {
+    "comingSoon": "Această pagină va fi disponibilă în curând.",
+    "today": { "title": "Azi" },
+    "rooms": { "title": "Camere" },
+    "history": { "title": "Istoric" },
+    "settings": {
+      "title": "Setări",
+      "status": {
+        "title": "Starea sistemului",
+        "checking": "Se verifică API-ul…",
+        "apiWorking": "API-ul funcționează",
+        "uptime": "Pornit de {seconds} s",
+        "apiUnreachable": "API-ul nu răspunde"
+      }
+    },
+    "notFound": {
+      "title": "Pagina nu a fost găsită",
+      "message": "Adresa nu există în aplicație.",
+      "back": "Înapoi la Azi"
+    }
+  }
+}

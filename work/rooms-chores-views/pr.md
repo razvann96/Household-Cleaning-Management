@@ -4,7 +4,7 @@ artifact: pr
 branch: rooms-chores-views
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/8
 ---
 
 # feat(web): add the rooms page and the room page

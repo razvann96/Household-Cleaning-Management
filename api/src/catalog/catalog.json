@@ -1,0 +1,945 @@
+{
+  "roomTypes": [
+    {
+      "id": "kitchen"
+    },
+    {
+      "id": "bathroom"
+    },
+    {
+      "id": "bedroom"
+    },
+    {
+      "id": "living-room"
+    },
+    {
+      "id": "hallway"
+    },
+    {
+      "id": "balcony"
+    },
+    {
+      "id": "office"
+    },
+    {
+      "id": "kids-room"
+    },
+    {
+      "id": "pantry"
+    }
+  ],
+  "appliances": [
+    {
+      "id": "fridge"
+    },
+    {
+      "id": "freezer"
+    },
+    {
+      "id": "oven"
+    },
+    {
+      "id": "stove"
+    },
+    {
+      "id": "hood"
+    },
+    {
+      "id": "microwave"
+    },
+    {
+      "id": "washing-machine"
+    },
+    {
+      "id": "dishwasher"
+    },
+    {
+      "id": "coffee-machine"
+    },
+    {
+      "id": "kettle"
+    },
+    {
+      "id": "air-conditioner"
+    },
+    {
+      "id": "radiators"
+    },
+    {
+      "id": "windows"
+    },
+    {
+      "id": "curtains"
+    },
+    {
+      "id": "mattress"
+    }
+  ],
+  "actions": [
+    {
+      "id": "vacuum"
+    },
+    {
+      "id": "mop"
+    },
+    {
+      "id": "dust"
+    },
+    {
+      "id": "wipe"
+    },
+    {
+      "id": "disinfect"
+    },
+    {
+      "id": "clean-windows"
+    },
+    {
+      "id": "defrost"
+    },
+    {
+      "id": "descale"
+    },
+    {
+      "id": "change-filters"
+    },
+    {
+      "id": "wash-textiles"
+    }
+  ],
+  "chores": [
+    {
+      "id": "kitchen-wipe-counters",
+      "roomType": "kitchen",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 1
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 3,
+      "notify": "never"
+    },
+    {
+      "id": "kitchen-disinfect-sink",
+      "roomType": "kitchen",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 3
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 3,
+      "notify": "never"
+    },
+    {
+      "id": "kitchen-mop-floor",
+      "roomType": "kitchen",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "kitchen-wipe-cabinets",
+      "roomType": "kitchen",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 20,
+      "effort": 2,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "bathroom-disinfect-toilet",
+      "roomType": "bathroom",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 3
+      },
+      "minutes": 10,
+      "effort": 2,
+      "importance": 3,
+      "notify": "never"
+    },
+    {
+      "id": "bathroom-wipe-sink",
+      "roomType": "bathroom",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 3
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 3,
+      "notify": "never"
+    },
+    {
+      "id": "bathroom-disinfect-shower",
+      "roomType": "bathroom",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 20,
+      "effort": 3,
+      "importance": 3,
+      "notify": "digest"
+    },
+    {
+      "id": "bathroom-mop-floor",
+      "roomType": "bathroom",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "bathroom-wash-towels",
+      "roomType": "bathroom",
+      "action": "wash-textiles",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 3,
+      "notify": "digest"
+    },
+    {
+      "id": "bathroom-descale-shower-head",
+      "roomType": "bathroom",
+      "action": "descale",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 90
+      },
+      "minutes": 15,
+      "effort": 1,
+      "importance": 1,
+      "notify": "push"
+    },
+    {
+      "id": "bedroom-wash-bedding",
+      "roomType": "bedroom",
+      "action": "wash-textiles",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 3,
+      "notify": "digest"
+    },
+    {
+      "id": "bedroom-vacuum",
+      "roomType": "bedroom",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "bedroom-dust",
+      "roomType": "bedroom",
+      "action": "dust",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "bedroom-mop-floor",
+      "roomType": "bedroom",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 14
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "living-room-vacuum",
+      "roomType": "living-room",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "living-room-dust",
+      "roomType": "living-room",
+      "action": "dust",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "living-room-mop-floor",
+      "roomType": "living-room",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 14
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "living-room-wash-throws",
+      "roomType": "living-room",
+      "action": "wash-textiles",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "hallway-vacuum",
+      "roomType": "hallway",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "hallway-mop-floor",
+      "roomType": "hallway",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "hallway-wipe-shoe-rack",
+      "roomType": "hallway",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "balcony-mop-floor",
+      "roomType": "balcony",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "balcony-wipe-railing",
+      "roomType": "balcony",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "office-dust-desk",
+      "roomType": "office",
+      "action": "dust",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "office-vacuum",
+      "roomType": "office",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "office-disinfect-keyboard",
+      "roomType": "office",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 14
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "kids-room-vacuum",
+      "roomType": "kids-room",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 3
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "never"
+    },
+    {
+      "id": "kids-room-dust",
+      "roomType": "kids-room",
+      "action": "dust",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "kids-room-disinfect-toys",
+      "roomType": "kids-room",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 14
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "kids-room-wash-bedding",
+      "roomType": "kids-room",
+      "action": "wash-textiles",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 3,
+      "notify": "digest"
+    },
+    {
+      "id": "pantry-wipe-shelves",
+      "roomType": "pantry",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 20,
+      "effort": 2,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "pantry-mop-floor",
+      "roomType": "pantry",
+      "action": "mop",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "fridge-wipe-shelves",
+      "appliance": "fridge",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 20,
+      "effort": 2,
+      "importance": 3,
+      "notify": "digest"
+    },
+    {
+      "id": "fridge-disinfect-seals",
+      "appliance": "fridge",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 90
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "freezer-defrost",
+      "appliance": "freezer",
+      "action": "defrost",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 180
+      },
+      "minutes": 60,
+      "effort": 3,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "oven-wipe-inside",
+      "appliance": "oven",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 30,
+      "effort": 3,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "stove-wipe",
+      "appliance": "stove",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 3
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 3,
+      "notify": "never"
+    },
+    {
+      "id": "hood-change-filters",
+      "appliance": "hood",
+      "action": "change-filters",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 90
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "hood-wipe",
+      "appliance": "hood",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "microwave-wipe-inside",
+      "appliance": "microwave",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "kettle-descale",
+      "appliance": "kettle",
+      "action": "descale",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "washing-machine-disinfect-drum",
+      "appliance": "washing-machine",
+      "action": "disinfect",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "washing-machine-wipe-seal",
+      "appliance": "washing-machine",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 14
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "dishwasher-wipe-filter",
+      "appliance": "dishwasher",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "dishwasher-descale",
+      "appliance": "dishwasher",
+      "action": "descale",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 60
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "coffee-machine-wipe",
+      "appliance": "coffee-machine",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 7
+      },
+      "minutes": 5,
+      "effort": 1,
+      "importance": 2,
+      "notify": "digest"
+    },
+    {
+      "id": "coffee-machine-descale",
+      "appliance": "coffee-machine",
+      "action": "descale",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 60
+      },
+      "minutes": 15,
+      "effort": 1,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "air-conditioner-change-filters",
+      "appliance": "air-conditioner",
+      "action": "change-filters",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 20,
+      "effort": 2,
+      "importance": 2,
+      "notify": "push"
+    },
+    {
+      "id": "radiators-dust",
+      "appliance": "radiators",
+      "action": "dust",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 15,
+      "effort": 2,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "windows-clean",
+      "appliance": "windows",
+      "action": "clean-windows",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 90
+      },
+      "minutes": 45,
+      "effort": 3,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "windows-wipe-sills",
+      "appliance": "windows",
+      "action": "wipe",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 30
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "curtains-wash",
+      "appliance": "curtains",
+      "action": "wash-textiles",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 180
+      },
+      "minutes": 30,
+      "effort": 2,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "curtains-vacuum",
+      "appliance": "curtains",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 60
+      },
+      "minutes": 10,
+      "effort": 1,
+      "importance": 1,
+      "notify": "digest"
+    },
+    {
+      "id": "mattress-vacuum",
+      "appliance": "mattress",
+      "action": "vacuum",
+      "recurrence": {
+        "type": "elastic",
+        "everyDays": 90
+      },
+      "minutes": 20,
+      "effort": 2,
+      "importance": 2,
+      "notify": "digest"
+    }
+  ],
+  "templates": [
+    {
+      "id": "studio",
+      "rooms": [
+        {
+          "roomType": "kitchen",
+          "appliances": ["fridge", "stove", "hood", "microwave", "kettle"]
+        },
+        {
+          "roomType": "bathroom",
+          "appliances": ["washing-machine"]
+        },
+        {
+          "roomType": "living-room",
+          "appliances": ["mattress", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "hallway",
+          "appliances": []
+        }
+      ]
+    },
+    {
+      "id": "apartment",
+      "rooms": [
+        {
+          "roomType": "kitchen",
+          "appliances": [
+            "fridge",
+            "freezer",
+            "oven",
+            "stove",
+            "hood",
+            "microwave",
+            "dishwasher",
+            "kettle",
+            "coffee-machine"
+          ]
+        },
+        {
+          "roomType": "bathroom",
+          "appliances": ["washing-machine"]
+        },
+        {
+          "roomType": "living-room",
+          "appliances": ["air-conditioner", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "bedroom",
+          "appliances": ["mattress", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "office",
+          "appliances": ["windows", "radiators"]
+        },
+        {
+          "roomType": "hallway",
+          "appliances": []
+        },
+        {
+          "roomType": "balcony",
+          "appliances": []
+        }
+      ]
+    },
+    {
+      "id": "house",
+      "rooms": [
+        {
+          "roomType": "kitchen",
+          "appliances": [
+            "fridge",
+            "freezer",
+            "oven",
+            "stove",
+            "hood",
+            "microwave",
+            "dishwasher",
+            "kettle",
+            "coffee-machine"
+          ]
+        },
+        {
+          "roomType": "pantry",
+          "appliances": []
+        },
+        {
+          "roomType": "bathroom",
+          "appliances": ["washing-machine"]
+        },
+        {
+          "roomType": "bathroom",
+          "appliances": []
+        },
+        {
+          "roomType": "living-room",
+          "appliances": ["air-conditioner", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "bedroom",
+          "appliances": [
+            "mattress",
+            "air-conditioner",
+            "windows",
+            "curtains",
+            "radiators"
+          ]
+        },
+        {
+          "roomType": "bedroom",
+          "appliances": ["mattress", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "kids-room",
+          "appliances": ["mattress", "windows", "curtains", "radiators"]
+        },
+        {
+          "roomType": "office",
+          "appliances": ["windows", "radiators"]
+        },
+        {
+          "roomType": "hallway",
+          "appliances": []
+        },
+        {
+          "roomType": "balcony",
+          "appliances": []
+        }
+      ]
+    }
+  ]
+}

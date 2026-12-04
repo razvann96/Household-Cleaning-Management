@@ -1,8 +1,10 @@
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import { createCatalogStore } from "./db/catalog.js";
 import { pingDatabase } from "./db/firestore.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { createCatalogRouter } from "./routes/catalog.js";
 import { createHealthRouter } from "./routes/health.js";
 
 const READY_TIMEOUT_MS = 3000;
@@ -24,6 +26,12 @@ export function createApp({
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/api/health", createHealthRouter({ checkDatabase, readyTimeoutMs }));
+  app.use(
+    "/api/catalog",
+    createCatalogRouter({
+      catalogStore: createCatalogStore(firebaseProjectId),
+    }),
+  );
 
   app.use(notFound);
   app.use(errorHandler);

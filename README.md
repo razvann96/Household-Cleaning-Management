@@ -9,7 +9,8 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Health check: `{ "status": "ok", "uptimeSeconds": <integer> }`, without touching any database | `GET /api/health` | api-foundation |
 | Errors as JSON `{ "error": "<message>" }`: 404 for unknown routes, 400 for invalid JSON, 413 for a JSON body over 100 kB, 500 for any unexpected error (the stack trace goes only to the server log) | every API route | api-foundation |
 | Security headers (helmet) on every response and one log line per request (morgan, `dev` format) | every API route | api-foundation |
-| Home page that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable"; shown in Romanian (the English messages exist; the language switcher arrives with `web-i18n`) | `http://localhost:5173/` | web-foundation |
+| Home page that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" | `http://localhost:5173/` | web-foundation |
+| Language switcher: RO and EN buttons in a header above every page; the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | header of every page | web-i18n |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
@@ -67,6 +68,9 @@ With `npm --prefix api run dev` and `npm --prefix web run dev` running:
 1. Open `http://localhost:5173/api/health`: the API's 200 JSON `{"status":"ok","uptimeSeconds":...}` comes through the proxy.
 2. Open `http://localhost:5173/`: "Household Cleaning" and "API-ul funcționează" with "Pornit de ... s"; no horizontal scroll at 360 px.
 3. Stop the API and reload: "API-ul nu răspunde" (the proxy answers 502 with a plain-text body). Start the API again and reload: the page recovers.
+4. With empty browser storage, RO is pressed. Click EN: the texts switch to English without a reload and `<html lang="en">`. Reload: still English. Click RO: back to Romanian.
+5. In DevTools → Application → Local Storage, set `household-cleaning.locale` to `fr` and reload: the page starts in Romanian.
+6. At 360, 768 and 1440 px the header stays on one line, without horizontal scroll, and the buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
 
 #### API
 

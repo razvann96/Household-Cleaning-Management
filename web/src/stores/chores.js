@@ -1,0 +1,44 @@
+import { defineStore } from "pinia";
+import { ref } from "vue";
+import { ApiError, get } from "@/api/http.js";
+import { getHouseholdId } from "@/config.js";
+
+export const useChoresStore = defineStore("chores", () => {
+  const chores = ref([]);
+  const timezone = ref(null); // the household's zone: dates are shown in it (D29)
+  const state = ref("idle"); // idle | loading | loaded | error
+  const errorStatus = ref(null);
+
+  function fail(status) {
+    state.value = "error";
+    errorStatus.value = status;
+  }
+
+  // The household request is part of the load: without its time zone the dates would be wrong.
+  async function load() {
+    const householdId = getHouseholdId();
+    if (!householdId) {
+      return fail(null);
+    }
+    state.value = "loading";
+    try {
+      const [choreList, household] = await Promise.all([
+        get(`/households/${householdId}/chores`),
+        get(`/households/${householdId}`),
+      ]);
+      chores.value = choreList;
+      timezone.value = household.timezone;
+      errorStatus.value = null;
+      state.value = "loaded";
+    } catch (error) {
+      fail(error instanceof ApiError ? error.status : null);
+    }
+  }
+
+  // Keeps the API's order (by due date, never-due last).
+  function byRoom(roomId) {
+    return chores.value.filter((chore) => chore.room?.id === roomId);
+  }
+
+  return { chores, timezone, state, errorStatus, load, byRoom };
+});

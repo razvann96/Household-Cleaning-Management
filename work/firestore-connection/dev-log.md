@@ -16,7 +16,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `api/package.json` (+ lock): `firebase-admin` ^14.5.1 (runtime), `firebase-tools` ^15.38.1 (dev)
 - Decisions: Temurin JDK 21.0.13 installed with `winget` (machine-wide, `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`); not part of the commit.
 - Tests: none new; the 7 existing pass.
-- Review focus: `npm audit` reports 14 issues (13 moderate, 1 high), all under `firebase-tools` (dev only; `npm audit --omit=dev`: 0). The only offered fix downgrades `firebase-tools` to 13.x.
+- Review focus: `npm audit` reports 14 issues (13 moderate, 1 high), all under `firebase-tools` (dev only; `npm audit --omit=dev`: 0). `npm audit fix` addresses part of them; the rest only by `--force`, which downgrades `firebase-tools` to 13.x. Not applied.
 - Deviation from the plan: none.
 
 ## Increment 2: step 2 "Configuration (R2)"
@@ -84,7 +84,7 @@ Size: 136 added, 11 removed lines in the 10 production files (rows 1–10 of the
 
 ## Notes for testing
 
-- Java: the JDK was installed in this session, so a shell opened before it may lack `java`. Open a new terminal, or set `JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot` and put its `bin` first on `PATH`.
-- The first `npm --prefix api test` or `run emulators` downloads the emulator JARs to `~/.cache/firebase/emulators` (already done on this machine).
+- Java: the installer set the machine `JAVA_HOME` and `PATH` (`C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`), but a terminal or Claude Code process started before the install does not see them: restart it.
+- The first emulator run downloads its files to `~/.cache/firebase/emulators`; the Firestore JAR is already there, the Emulator UI is fetched on the first `npm --prefix api run emulators`.
 - R7 manual check (not run here): `npm --prefix api run emulators`; copy `api/.env.example` to `api/.env`; `npm --prefix api run dev`; `curl -i http://localhost:3000/api/health/ready` → 200; stop the emulators → 503 within about 3 s, `GET /api/health` still 200.
 - The Emulator UI is on http://127.0.0.1:4000 while `run emulators` runs.

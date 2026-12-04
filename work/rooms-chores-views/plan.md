@@ -1,9 +1,9 @@
 ---
 task: rooms-chores-views
 artifact: plan
-version: 2
+version: 3
 scope_version: 1
-answers_critique_round: 1
+answers_critique_round: 2
 ---
 
 # Plan: Rooms page and Room page
@@ -16,7 +16,7 @@ The chores route of the API adds `due` to every chore (R1). In the web app, a co
 
 - `api/src/routes/households.js`: the chores route already computes `dueState` for the `?due=` filter; the `due` field reuses it. `dueState(null-date)` is not safe: it needs the `nextDueAt !== null` guard the route already has.
 - `web/src/api/http.js`: `get` and `ApiError { status }`. `BaseState` (`loading`/`empty`/`error`, optional `message`) and `BasePage` exist.
-- `web/src/__tests__/App.spec.js` mounts the app with `[createAppI18n, createAppVuetify, router]`, no Pinia, and mocks `@/api/http.js` as `{ get: vi.fn() }` (no `ApiError`). Once `/rooms` renders `RoomsView`, the stores need Pinia and the stores' `ApiError` import needs the mock to keep it, so this file changes (TEST-7, C1). With no household ID the rooms store goes to `error` without calling `get`; the page keeps its `<h1>` (`pages.rooms.title`), so its assertions hold.
+- `web/src/__tests__/App.spec.js` mounts the app with `[createAppI18n, createAppVuetify, router]`, no Pinia, and mocks `@/api/http.js` as `{ get: vi.fn() }` (no `ApiError`). Once `/rooms` renders `RoomsView`, the stores need Pinia and the stores' `ApiError` import needs the mock to keep it, so this file changes (TEST-7). The file must not depend on the machine: Vite loads the git-ignored `web/.env.local` in every mode, including `test`, so a developer who has set `VITE_DEMO_HOUSEHOLD_ID` would reach `get` (a `vi.fn()` that returns `undefined` after `vi.resetAllMocks()`). The file therefore mocks `@/config.js` with `getHouseholdId: () => null`; the rooms store then goes to `error` without calling `get`, and the page keeps its `<h1>` (`pages.rooms.title`), so the assertions hold (round-2 C1).
 - Stored room `appliances` has no fixed shape yet (the read-api test stores strings; the architecture says "type and name"). The page accepts both: a string, or `{ type, name }` (`rooms-write-api` fixes the shape).
 - Locales: one folder per feature, one top-level key (`rooms`), same keys in ro and en (VUE-5, D16); catalog keys are translated through `catalog.roomTypes.*` and `catalog.appliances.*` (D26).
 
@@ -35,7 +35,7 @@ The chores route of the API adds `due` to every chore (R1). In the web app, a co
 | 9 | `web/src/views/RoomView.vue` | create | one room: appliances and chores, with the states |
 | 10 | `web/src/router/index.js` | modify | `/rooms` and `/rooms/:roomId` use the new views (lazy) |
 | 11 | `web/src/i18n/locales/rooms/{ro,en}.json` | create | texts of both pages (data files) |
-| 12 | `web/src/__tests__/App.spec.js` | modify | add `createPinia()` to `mountApp`; mock `@/api/http.js` with `importOriginal` so `ApiError` stays (C1) |
+| 12 | `web/src/__tests__/App.spec.js` | modify | add `createPinia()` to `mountApp`; mock `@/api/http.js` with `importOriginal` so `ApiError` stays; mock `@/config.js` (`getHouseholdId: () => null`) so the result does not depend on `.env.local` (C1) |
 | 13 | `web/src/views/PlaceholderView.vue` | modify | one line: the `TODO(TD-web-layout-shell-1)` comment loses Rooms (S2) |
 | 14 | `web/src/__tests__/config.spec.js`, `stores/__tests__/`, `components/__tests__/ChoreRow.spec.js`, `views/__tests__/` | create | tests (see Tests) |
 
@@ -106,7 +106,7 @@ async function load() {
 
 Both views treat `idle` as `loading` (`const loading = computed(() => state === 'idle' || state === 'loading')`), because the first render runs before `onMounted` calls `load()`; the not-found and content branches run only when the stores they read are `loaded` (C2).
 
-`RoomsView.vue`: `onMounted` loads the rooms and chores stores (the card chore counts need the chores). `BasePage` titled `pages.rooms.title`; states: `loading` (rooms `idle` or `loading`) → `BaseState loading`; rooms `error` → `BaseState error` with `rooms.error.load` (never `error.message`, VUE-5); rooms `loaded` and empty → `BaseState empty` with `rooms.empty`. Otherwise a `v-row` of `v-col` (`cols=12 sm=6 md=4`) with a `v-card :to` per room: name, `catalog.roomTypes.<type>` (falls back to the stored type when the key is missing, via `te`), `rooms.card.appliances` and `rooms.card.chores` counts (`appliances.length`, `chores.byRoom(room.id).length`, plural `a | b`). A chores `error` or pending state does not block the cards: the chore count is then left out (the room list is the page's content). The card is a link, so it is at least 44 px high (VUE-6).
+`RoomsView.vue`: `onMounted` loads the rooms and chores stores (the card chore counts need the chores). `BasePage` titled `pages.rooms.title`; states: `loading` (rooms `idle` or `loading`) → `BaseState loading`; rooms `error` → `BaseState error` with `rooms.error.load` (never `error.message`, VUE-5); rooms `loaded` and empty → `BaseState empty` with `rooms.empty`. Otherwise a `v-row` of `v-col` (`cols=12 sm=6 md=4`) with a `v-card :to` per room: name, `catalog.roomTypes.<type>` (falls back to the stored type when the key is missing, via `te`), `rooms.card.appliances` and `rooms.card.chores` counts (`appliances.length`, `chores.byRoom(room.id).length`, plural `a | b`). A chores `error` or pending state does not block the cards: the chore count shows only when the chores store is `loaded`, so a pending request never flashes "0 chores" (S2); the room list is the page's content. The card is a link, so it is at least 44 px high (VUE-6).
 
 `RoomView.vue`: `onMounted` loads both stores in parallel (the room's existence is known only after the rooms load, and one extra chores request is cheap). Title `room.name`, or `rooms.notFound.title` when missing. States, in order: either store `idle` or `loading` → loading; either `error` → error (`rooms.error.load`); both `loaded` and `roomById(route.params.roomId)` missing → `BaseState empty` with `rooms.notFound.message` plus `v-btn to="/rooms"` (`rooms.notFound.back`). Otherwise the appliances (chips, `catalog.appliances.<type>` or the stored name; or `rooms.noAppliances`) and a `<ul>` of `ChoreRow`s from `chores.byRoom(id)`, or `rooms.noChores`.
 
@@ -136,13 +136,13 @@ Create `locales/rooms/{ro,en}.json` with the keys used above under `rooms`: `err
 | T6 | `web/src/views/__tests__/RoomView.spec.js` | overdue chore row (title, minutes, effort, "every 7 days", date, "Overdue"); first render with a pending request shows loading and does not throw; unknown room shows not-found with a link to `/rooms` | R6, R7 | new |
 | T7 | `web/src/components/__tests__/ChoreRow.spec.js` | `lastDoneAt: null` and `due: null` show "never done" and no badge; a non-`elastic` recurrence shows no recurrence text | R8 | new |
 | T8 | `web/src/i18n/__tests__/locales.spec.js` | the `rooms` files have the same keys in both languages | R8 | existing (covers the new files) |
-| T9 | `web/src/__tests__/App.spec.js`, rest of `api/test/` | shell, navigation and the other routes still pass | all | existing, adjusted (App.spec: Pinia plugin and an `http.js` mock that keeps `ApiError`); API tests unchanged |
+| T9 | `web/src/__tests__/App.spec.js`, rest of `api/test/` | shell, navigation and the other routes still pass | all | existing, adjusted (App.spec: Pinia plugin, an `http.js` mock that keeps `ApiError`, and a `config.js` mock returning `null`); API tests unchanged |
 
-The store and view tests (T3, T5, T6) use the same partial mock, `vi.mock("@/api/http.js", async (importOriginal) => ({ ...(await importOriginal()), get: vi.fn() }))`, so `ApiError` stays real, and mock `@/config.js`. They set a Pinia with `createPinia()` per test (TEST-4) and use a memory-history router with the real route table.
+The store and view tests (T3, T5, T6) use the same partial mock, `vi.mock("@/api/http.js", async (importOriginal) => ({ ...(await importOriginal()), get: vi.fn() }))`, so `ApiError` stays real, and mock `@/config.js` (`getHouseholdId` returns a fixed ID, or `null` in the no-ID test of T3), so no test reads `.env.local`. They set a Pinia with `createPinia()` per test (TEST-4) and use a memory-history router with the real route table.
 
 Commands: `npm --prefix api test`, `npm --prefix web run test:unit -- --run`, `npm --prefix api run lint && npm --prefix web run lint`, `npm --prefix web run build`.
 
-Manual check (no automatic test; needs the emulators and both dev servers): enter a household with two rooms and a few chores by hand in the emulator UI (`:4000`), put its ID in `web/.env.local`, open `/rooms` and a room in both languages, a missing ID (`/rooms/x`) and with the API stopped. Expected: cards, rows with badges, the not-found state, the error state, and the Rooms navigation item highlighted and bold on a room (the scoped `.nav-link[aria-current="page"]` rule may bold only an exact match: if the bold is missing, record it in `dev-log.md`, S3).
+Manual check (no automatic test; needs the emulators and both dev servers): enter a household with two rooms and a few chores by hand in the emulator UI (`:4000`), put its ID in `web/.env.local`, open `/rooms` and a room in both languages, a missing ID (`/rooms/x`) and with the API stopped. Run `npm --prefix web run test:unit -- --run` once more with the variable set in `web/.env.local` and record the result in `dev-log.md`: it must pass (S1). Expected: cards, rows with badges, the not-found state, the error state, and the Rooms navigation item highlighted and bold on a room (the scoped `.nav-link[aria-current="page"]` rule may bold only an exact match: if the bold is missing, record it in `dev-log.md`, S3).
 
 ## Placeholders and tech debt
 
@@ -168,7 +168,6 @@ Manual check (no automatic test; needs the emulators and both dev servers): ente
 
 ## Changes since the previous version
 
-- C1: `App.spec.js` is now in the Files table (row 12) and changes: `createPinia()` in `mountApp`, and an `importOriginal` mock that keeps `ApiError`. T9 is "existing, adjusted"; T3, T5 and T6 use the same partial mock (Tests paragraph).
-- C2: `idle` is treated as `loading` in both views, and the not-found and content branches run only when the stores are `loaded` (Step 5). T5 and T6 test the first render with a pending request.
-- S1: the developer reports real counts; a shared child for the repeated states is named as a possible cut (Size). S2: `PlaceholderView.vue` listed (row 13). S3: the bold check is added to the manual check. S4: "reloads on every `RoomView` mount, no caching" is stated in Step 4.
-- Also made explicit: `RoomsView` loads the chores store too, for the card chore counts; a chores failure leaves the count out and does not block the cards.
+- C1: `App.spec.js` mocks `@/config.js` (`getHouseholdId: () => null`), so it no longer depends on `web/.env.local`; the Context bullet is corrected (Vite loads `.env.local` in test mode), and row 12, T9 and the Tests paragraph say so. The store and view tests (T3, T5, T6) also mock the config, so no test reads `.env.local`.
+- S1: the manual check runs the web tests once with the variable set in `.env.local` and records it in `dev-log.md`. S2: the chore count on a room card shows only when the chores store is `loaded` (Step 5).
+- Round 1 (kept): C1 `App.spec.js` Pinia and `ApiError`-keeping mock; C2 `idle` is treated as `loading`, content only when `loaded`; S1–S4 as in v2.

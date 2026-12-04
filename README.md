@@ -11,7 +11,8 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Security headers (helmet) on every response and one log line per request (morgan, `dev` format) | every API route | api-foundation |
 | Readiness check: 200 `{ "status": "ready" }` when Firestore answers within 3 s; otherwise 503 `{ "error": "Database unavailable" }` (no project ID, a failed check or a timeout; the cause goes only to the server log). The API starts without any Firebase configuration | `GET /api/health/ready` | firestore-connection |
 | Firestore security rules that deny every read and write from browsers; only the API reaches the database, through the Admin SDK | `firestore.rules` | firestore-connection |
-| Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection |
+| Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them, in memory. `run emulators` imports `emulator-data/` (repository root, git-ignored) at start and exports to it when stopped with Ctrl+C, so the data survives between sessions | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection, seed-data |
+| Demo data command: writes two households to the emulator, `demo-apartment` (apartment template, 7 rooms, 3 members) and `demo-studio` (studio template, 4 rooms, 1 member), with Romanian room and chore names from the catalog, appliances, chores with elastic recurrence or a fixed iCal RRULE (weekly `BYDAY`, monthly `BYMONTHDAY`), an assignee or the shared pool, 60 days of completions (done, partial, skipped, postponed), `lastDoneAt` and `nextDueAt` (overdue, today and upcoming chores). Each run deletes and rewrites only the two demo households; other households stay. Refuses to run (exit 1, nothing written) without `FIRESTORE_EMULATOR_HOST` or with a project ID that does not start with `demo-` | `npm --prefix api run seed` | seed-data |
 | Settings page with a "system status" block that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" (it was the home page until `web-layout-shell`) | `http://localhost:5173/settings` | web-foundation, web-layout-shell |
 | Responsive app shell (Vuetify 4): from 960 px wide up a sidebar, below it a top bar plus a bottom navigation (links at least 44 px high), with Today, Rooms, History and Settings; each link has an icon and a visible label, the current page has `aria-current="page"` and is bold. Today and History are placeholders ("This page will be available soon") until their tasks | every page; routes `/`, `/rooms`, `/history`, `/settings` | web-layout-shell, rooms-chores-views |
 | Rooms page, read-only: one card per room of the household named by `VITE_DEMO_HOUSEHOLD_ID`, with its name, translated type, appliance count and chore count, each opening its room; loading, empty and error states (the API's message is never shown) | `http://localhost:5173/rooms` | rooms-chores-views |
@@ -51,17 +52,19 @@ cp web/.env.example web/.env.local  # PowerShell: Copy-Item web/.env.example web
 | `FIRESTORE_EMULATOR_HOST` (in `api/.env`) | address of the Firestore emulator, read by the Admin SDK; remove the line to use the real project | none (example: `127.0.0.1:8080`) |
 | `GOOGLE_APPLICATION_CREDENTIALS` (in `api/.env`) | real project only: path of the service-account key, which stays outside the repository; read by the Admin SDK | none (commented out in the example) |
 | `web/.env.local` | web app settings, created from `web/.env.example`, git-ignored, read by Vite in every mode (the Firebase web configuration joins it with `auth-web-google`) | none |
-| `VITE_DEMO_HOUSEHOLD_ID` (in `web/.env.local`) | ID of the household the Rooms pages show, entered by hand in the emulator until `seed-data`; unset or blank: the pages show their error state. Replaced by the signed-in user's household (TD-rooms-chores-views-1) | none |
+| `VITE_DEMO_HOUSEHOLD_ID` (in `web/.env.local`) | ID of the household the Rooms pages show: `demo-apartment` or `demo-studio` after `npm --prefix api run seed`; unset or blank: the pages show their error state. Replaced by the signed-in user's household (TD-rooms-chores-views-1) | none |
 
 ## Run
 
 ```bash
-npm --prefix api run emulators    # Firestore and Auth emulators, Emulator UI on http://127.0.0.1:4000; data in memory only
+npm --prefix api run emulators    # Firestore and Auth emulators, Emulator UI on http://127.0.0.1:4000; data kept in emulator-data/
+npm --prefix api run seed:catalog # the chore catalog (once, or after a change to catalog.json)
+npm --prefix api run seed         # the demo households demo-apartment and demo-studio
 npm --prefix api run dev          # API on http://localhost:3000/api, with api/.env loaded
 npm --prefix web run dev          # web app on http://localhost:5173, /api proxied to the API on port 3000
 ```
 
-Start the emulators first (with `api/.env` from the example, the API uses them), then write the catalog once per emulator session with `npm --prefix api run seed:catalog` (emulator data is in memory only), then the API: the web app's Settings page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
+Start the emulators first (with `api/.env` from the example, the API and both seed commands use them), then write the catalog and the demo households, then the API: the web app's Settings page asks it whether it answers, and the Rooms pages show the household named by `VITE_DEMO_HOUSEHOLD_ID`. Stop the emulators with Ctrl+C: they export their data to `emulator-data/` first (on Windows, answer `N` to "Terminate batch job?", which appears after the export), and the next `run emulators` imports it; delete the folder to start empty. Start the emulators before `run seed`: without them it waits with no output (KI-seed-data-1). `npm --prefix web run build` builds the web app into `web/dist/`.
 
 `npm --prefix api start` runs the API without loading `api/.env`. Ctrl+C stops the API cleanly: it prints `SIGINT received, shutting down`, closes the port and exits with code 0 (after 10 seconds it exits with code 1 if a request is still open).
 
@@ -90,7 +93,7 @@ With `npm --prefix api run dev` and `npm --prefix web run dev` running:
 6. At 360, 768 and 1440 px there is no horizontal scroll and the language buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
 7. Open `http://localhost:5173/rooms` at 1280 px: a sidebar with four links (icon and label), no bottom bar, only "Camere" bold with `aria-current="page"`. At 360 px: a top bar with RO and EN, a bottom bar with four links at least 44 px high and no sidebar. The layout changes between 959 px and 960 px.
 8. Open `http://localhost:5173/nope`: a not-found message and a link to Today inside the shell; the link opens `/`.
-9. Rooms, with the emulators running, a household written by hand as in the Households check below (a `timezone`, rooms, chores with `recurrence: { type: "elastic", everyDays }`) and its ID in `web/.env.local` as `VITE_DEMO_HOUSEHOLD_ID` (restart the web dev server after changing it): `/rooms` shows a card per room with its counts; a card opens the room with its appliances and chore rows with badges, in Romanian and English; `/rooms/x` shows "Camera nu a fost găsită" with a link back; with the API stopped both pages show a translated error.
+9. Rooms, with the emulators running, `npm --prefix api run seed` done and `VITE_DEMO_HOUSEHOLD_ID=demo-apartment` in `web/.env.local` (restart the web dev server after changing it): `/rooms` shows 7 room cards with their counts; a card opens the room with its appliances and chore rows with badges, in Romanian and English; `/rooms/x` shows "Camera nu a fost găsită" with a link back; with the API stopped both pages show a translated error.
 
 #### API
 
@@ -125,17 +128,18 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   # 404 {"error":"Template not found"}
   curl -i http://localhost:3000/api/catalog/templates/nope
   ```
-- Households, with the emulators running (the API reads the emulator when `api/.env` points to it) and a `households/h1` document with `name`, `timezone`, `ownerId`, `members`, plus `rooms` and `chores` subcollections written by hand (for example in the Emulator UI at `http://127.0.0.1:4000`; `seed-data` will fill them later):
+- Demo data, with the emulators running and `api/.env` from the example: `npm --prefix api run seed` prints `demo-apartment: 7 rooms, 56 chores, N completions` and `demo-studio: 4 rooms, 32 chores, N completions` (N depends on the day) and exits 0; a second run prints the same counts. With `FIRESTORE_EMULATOR_HOST` removed from `api/.env`, it prints the DATA-7 error and exits 1. Stop the emulators with Ctrl+C and start them again: the Emulator UI (`http://127.0.0.1:4000`) still shows both households and the `catalog*` collections; `git status` does not list `emulator-data/`.
+- Households, with the emulators running (the API reads the emulator when `api/.env` points to it) and `npm --prefix api run seed` done:
 
   ```bash
-  # 200 with id, name, timezone, ownerId, members; no memberIds
-  curl -i http://localhost:3000/api/households/h1
+  # 200 with id, name "Apartament demo", timezone Europe/Bucharest, ownerId, 3 members; no memberIds
+  curl -i http://localhost:3000/api/households/demo-apartment
   # 200, rooms by name with appliances and choreCount
-  curl -i http://localhost:3000/api/households/h1/rooms
+  curl -i http://localhost:3000/api/households/demo-apartment/rooms
   # 200, chores by nextDueAt (never-due last); only today's, by the household's time zone
-  curl -i "http://localhost:3000/api/households/h1/chores?due=today"
+  curl -i "http://localhost:3000/api/households/demo-apartment/chores?due=today"
   # 400 with fields.due
-  curl -i "http://localhost:3000/api/households/h1/chores?due=soon"
+  curl -i "http://localhost:3000/api/households/demo-apartment/chores?due=soon"
   # 404 {"error":"Household not found"}
   curl -i http://localhost:3000/api/households/nope
   ```

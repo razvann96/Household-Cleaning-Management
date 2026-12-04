@@ -25,9 +25,11 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
 | `api/src/catalog/` | `catalog.json`: the default library (data, keys are the document IDs); `templates.js`: builds one denormalized template document (rooms → appliances → chores); `seed.js`: the `seed:catalog` command | chore-catalog-api |
 | `api/src/db/catalog.js` | the storage module for the catalog (DATA-1): `write` (full `set`, one batch, idempotent), `listItems(kind)`, `listTemplateSummaries`, `getTemplate`; calls `getDb` only inside its methods | chore-catalog-api |
-| `api/src/dates.js` | `dayKey(date, timeZone)` and `dueState(nextDueAt, now, timeZone)`: calendar-day boundaries with the built-in `Intl.DateTimeFormat` (DATA-9) | read-api |
-| `api/src/db/households.js` | the storage module for households (DATA-1): `getHousehold` (explicit pick, no `memberIds`), `listRooms`, `getRoom`, `listChores` (ISO dates, sorted in memory, never-due last); calls `getDb` only inside its methods | read-api |
-| `api/src/routes/households.js` | `createHouseholdsRouter`: five `GET` routes under `/households/:householdId`; `router.param` allow-lists the ID segments before any read (SEC-9); the chores list adds `due` to every chore, then applies the `roomId` and `due` filters; open until `auth-api` (`TODO(TD-read-api-1)`) | read-api, rooms-chores-views |
+| `api/src/dates.js` | `dayKey(date, timeZone)` and `dueState(nextDueAt, now, timeZone)`: calendar-day boundaries with the built-in `Intl.DateTimeFormat` (DATA-9); `addDays(day, n)` on day keys and `startOfDay(day, timeZone)`, the instant of local midnight (offset read twice, so correct on a summer-time change day) | read-api, seed-data |
+| `api/src/recurrence.js` | `nextDueAt(recurrence, after, timeZone)` → local midnight of the next due day, or `null`: elastic = the day of `after` + `everyDays`; fixed = the next RRULE occurrence strictly after that day; an unknown type throws. Reused by `chores-write-api` and `daily-plan-api` | seed-data |
+| `api/src/seed/` | the demo data: `households.js` (`generateDemoHouseholds({ catalog, names, now })`, deterministic: fixed Faker seed, every date from `now`; members, rooms, chores, fixed rules), `history.js` (`buildHistory`: completions of the last 60 days, `lastDoneAt`, `nextDueAt`), `demo.js` (`seedDemo({ env, now, log })` → exit code: guards, generate, write, count lines), `cli.js` (the `seed` command) | seed-data |
+| `api/src/db/households.js` | the storage module for households (DATA-1): `getHousehold` (explicit pick, no `memberIds`), `listRooms`, `getRoom`, `listChores` (ISO dates, sorted in memory, never-due last); `replaceHousehold(demo)` (recursive delete of the household, then writes in batches of `MAX_BATCH` = 500; returns the counts); calls `getDb` only inside its methods | read-api, seed-data |
+| `api/src/routes/households.js` | `createHouseholdsRouter`: five `GET` routes under `/households/:householdId`; `router.param` allow-lists the ID segments with the exported `ID_PATTERN` before any read (SEC-9); the chores list adds `due` to every chore, then applies the `roomId` and `due` filters; open until `auth-api` (`TODO(TD-read-api-1)`) | read-api, rooms-chores-views |
 
 ### Firebase configuration
 
@@ -36,6 +38,7 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | `firebase.json` | rules file; Auth emulator 127.0.0.1:9099, Firestore 127.0.0.1:8080, Emulator UI 127.0.0.1:4000, single-project mode | firestore-connection |
 | `.firebaserc` | default project `demo-household-cleaning` (the `demo-` prefix keeps the emulators from real resources, DATA-7) | firestore-connection |
 | `firestore.rules` | deny every read and write from browsers (D6, SEC-11); the Admin SDK bypasses them | firestore-connection |
+| `emulator-data/` | git-ignored export of the development emulators, written on Ctrl+C and imported at start by `npm --prefix api run emulators` (D41); the test emulators never use it | seed-data |
 
 ### Web modules
 
@@ -55,14 +58,14 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 
 ## Data model
 
-Mostly planned; the catalog collections exist (`chore-catalog-api`); each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
+The catalog collections exist (`chore-catalog-api`); households with their rooms, chores and completions are written so far only by the demo seed (`seed-data`); users are planned. Each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
 
 | Entity | Fields | Stored in |
 | --- | --- | --- |
 | User | `displayName`, `email`, `locale`, `timeBudget` (minutes per weekday), `householdIds` | `users/{uid}` |
 | Household | `name`, `timezone`, `ownerId`, `members` (map: uid → name and role), `memberIds` | `households/{householdId}` |
-| Room | `name`, `type`, `appliances` (type and name of each), `choreCount` | `households/{householdId}/rooms/{roomId}` |
-| Chore | `title`, `action`, `room: { id, name }`, `appliance`, `recurrence`, `minutes`, `effort`, `importance`, `notify`, `assignee`, `lastDoneAt`, `nextDueAt` | `households/{householdId}/chores/{choreId}` |
+| Room | `name`, `type`, `appliances` (`[{ type, name }]`), `choreCount` | `households/{householdId}/rooms/{roomId}` |
+| Chore | `title`, `action`, `room: { id, name }`, `appliance` (`{ type, name }` or `null`), `recurrence` (`{ type: "elastic", everyDays }` or `{ type: "fixed", rule: "<RRULE without DTSTART>" }`), `minutes`, `effort`, `importance`, `notify`, `assignee` (a member uid, or `null` for the shared pool), `lastDoneAt`, `nextDueAt` (Timestamps, local midnight in the household's time zone) | `households/{householdId}/chores/{choreId}` |
 | Completion | `chore: { id, title }`, `room: { id, name }`, `by: { uid, name }`, `status`, `doneAt`, `minutes` | `households/{householdId}/completions/{completionId}` |
 | Catalog item | room types, appliances, actions: `key` (= document ID) and kind-specific fields; chores: `key`, room type or appliance, `action`, `recurrence: { type: "elastic", everyDays }`, `minutes`, `effort`, `importance`, `notify`; names only in the web locale files | `catalogRoomTypes`, `catalogAppliances`, `catalogActions`, `catalogChores` (document ID = key) |
 | Catalog template | `key`, `roomTypes`, the whole tree (rooms → appliances → default chores) in one document | `catalogTemplates/{key}` |
@@ -119,3 +122,8 @@ Each decision names the alternatives that were considered, as the course require
 | D34 | Until sign-in, the web app's household ID comes from `VITE_DEMO_HOUSEHOLD_ID` in `web/.env.local` (TD-rooms-chores-views-1) | no fake ID in committed code; removed with `auth-web-google` and `onboarding-ui` | a hard-coded ID; an API route listing households (an open list leaks data) | rooms-chores-views |
 | D35 | The chores list carries `due` on every chore, computed by the API (extends D29) | one request per page; no time-zone code in the browser | the web app calling `?due=` three times; the web app computing the badge from `nextDueAt` | rooms-chores-views |
 | D36 | The chores store loads all of a household's chores once and filters by room in memory; the room page takes its room from the rooms list | one request each, shared by the Rooms, Room and (later) Today pages; a household has tens of chores (D28) | `?roomId=` per room page; `GET .../rooms/:roomId` for the room page | rooms-chores-views |
+| D37 | Fixed recurrence is stored as an iCal RRULE string (no `DTSTART`) and computed with `rrule` 2.8 (the runtime dependency), wrapped in `recurrence.js`; rules run on floating days (a UTC-midnight date stands for a local day, no `tzid`), then `startOfDay` maps the day to the household's zone | RFC 5545, flexible, matches the later `ical-feed`; results do not depend on the machine's time zone | `{ weekdays }` / `{ monthDay }` maps (a custom format); `rrule-temporal` (bundles the Temporal polyfill); a hand-written RRULE subset | seed-data |
+| D38 | Demo data comes from `@faker-js/faker` 10.6.0 (`fakerRO`, dev dependency pinned exactly) with a fixed seed, in a generator whose dates all derive from a given "now" | Romanian names; the same "now" gives the same data, so tests compare two runs; seeded output changes between Faker versions | hand-written fixed data (little variety) | seed-data |
+| D39 | Two demo households with fixed IDs (`demo-apartment`, `demo-studio`); every run deletes them recursively and writes them again in batches of 500; other households are untouched | idempotent, and a stable `VITE_DEMO_HOUSEHOLD_ID`; a failed run is repaired by the next (batches are not atomic together) | N random households, or one per template (changing IDs, more data than needed) | seed-data |
+| D40 | The seed takes room, appliance and chore names from the web's Romanian catalog locale (`web/src/i18n/locales/catalog/ro.json`) and refuses to run without `FIRESTORE_EMULATOR_HOST` or with a project ID that does not start with `demo-` (DATA-7) | the data a user who picks a template gets; demo data can never reach a real project | names written in the API; only the host guard | seed-data |
+| D41 | `npm --prefix api run emulators` persists its data with `--import=../emulator-data --export-on-exit`; the test emulators stay in memory | the catalog and demo data survive a session; tests stay isolated | `emulators:export` by hand; no persistence (seed every session) | seed-data |

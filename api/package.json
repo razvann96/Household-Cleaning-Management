@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "seed:catalog": "node --env-file=.env src/catalog/seed.js",
     "seed": "node --env-file=.env src/seed/cli.js",
+    "token": "node --env-file=.env src/seed/token.js",
     "lint": "eslint . && prettier --check --log-level warn .",
     "format": "prettier --write .",
     "test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\"",

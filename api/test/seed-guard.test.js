@@ -2,6 +2,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { closeDb, getDb } from "../src/db/firestore.js";
 import { seedDemo } from "../src/seed/demo.js";
+import { printToken } from "../src/seed/token.js";
 
 // A project of its own, so no other test sees these documents (TEST-4, DATA-7).
 const PROJECT_ID = "demo-seed-guard";
@@ -42,4 +43,18 @@ test("the seed refuses a project without the demo- prefix", async () => {
 
   assert.equal(await seedDemo({ env, log }), 1);
   assert.match(errors[0], /must start with "demo-"/);
+});
+
+test("the token command refuses a missing Auth emulator host and a non-demo project", async () => {
+  const { errors, log } = recordingLog();
+  const noAuthHost = { FIREBASE_PROJECT_ID: PROJECT_ID };
+  const realProject = {
+    FIREBASE_AUTH_EMULATOR_HOST: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+    FIREBASE_PROJECT_ID: "household-cleaning",
+  };
+
+  assert.equal(await printToken({ env: noAuthHost, uid: "u1", log }), 1);
+  assert.equal(await printToken({ env: realProject, uid: "u1", log }), 1);
+  assert.match(errors[0], /FIREBASE_AUTH_EMULATOR_HOST is not set/);
+  assert.match(errors[1], /must start with "demo-"/);
 });

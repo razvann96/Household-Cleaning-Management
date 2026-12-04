@@ -21,8 +21,10 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | `api/src/server.js` | entry point: loads the configuration, passes `firebaseProjectId` to `createApp`, listens, shuts down on SIGINT/SIGTERM (forced exit after 10 s) | api-foundation, firestore-connection |
 | `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port, firebaseProjectId }` (`null` when unset or blank); the only module that interprets configuration values (`server.js` passes it `process.env`) | api-foundation, firestore-connection |
 | `api/src/db/firestore.js` | the only module that starts the Admin SDK (DATA-4): `getDb(projectId)` initializes it once, on first use, and throws without a project ID; `pingDatabase` lists the root collections; `closeDb` releases the client (tests). The SDK picks the emulator (`FIRESTORE_EMULATOR_HOST`) or the key (`GOOGLE_APPLICATION_CREDENTIALS`) by itself | firestore-connection |
-| `api/src/routes/` | one Express router per resource, mounted under `/api`: `health.js` (`createHealthRouter`: liveness `GET /`, readiness `GET /ready`) | api-foundation, firestore-connection |
+| `api/src/routes/` | one Express router per resource, mounted under `/api`: `health.js` (`createHealthRouter`: liveness `GET /`, readiness `GET /ready`), `catalog.js` (`createCatalogRouter`: public read-only `/catalog/...`) | api-foundation, firestore-connection |
 | `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
+| `api/src/catalog/` | `catalog.json`: the default library (data, keys are the document IDs); `templates.js`: builds one denormalized template document (rooms → appliances → chores); `seed.js`: the `seed:catalog` command | chore-catalog-api |
+| `api/src/db/catalog.js` | the storage module for the catalog (DATA-1): `write` (full `set`, one batch, idempotent), `listItems(kind)`, `listTemplateSummaries`, `getTemplate`; calls `getDb` only inside its methods | chore-catalog-api |
 
 ### Firebase configuration
 
@@ -47,7 +49,7 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 
 ## Data model
 
-Planned; each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
+Mostly planned; the catalog collections exist (`chore-catalog-api`); each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
 
 | Entity | Fields | Stored in |
 | --- | --- | --- |
@@ -56,6 +58,8 @@ Planned; each task that adds a collection confirms or changes it. Documents foll
 | Room | `name`, `type`, `appliances` (type and name of each), `choreCount` | `households/{householdId}/rooms/{roomId}` |
 | Chore | `title`, `action`, `room: { id, name }`, `appliance`, `recurrence`, `minutes`, `effort`, `importance`, `notify`, `assignee`, `lastDoneAt`, `nextDueAt` | `households/{householdId}/chores/{choreId}` |
 | Completion | `chore: { id, title }`, `room: { id, name }`, `by: { uid, name }`, `status`, `doneAt`, `minutes` | `households/{householdId}/completions/{completionId}` |
+| Catalog item | room types, appliances, actions: `key` (= document ID) and kind-specific fields; chores: `key`, room type or appliance, `action`, `recurrence: { type: "elastic", everyDays }`, `minutes`, `effort`, `importance`, `notify`; names only in the web locale files | `catalogRoomTypes`, `catalogAppliances`, `catalogActions`, `catalogChores` (document ID = key) |
+| Catalog template | `key`, `roomTypes`, the whole tree (rooms → appliances → default chores) in one document | `catalogTemplates/{key}` |
 
 ## Main flow
 
@@ -95,3 +99,6 @@ Each decision names the alternatives that were considered, as the course require
 | D22 | Readiness lists the root collections (`listCollections()`), bounded by a 3 s timeout | needs no document; cheap while there are few collections; the timeout bounds the SDK's retries | reading a fixed document | firestore-connection |
 | D23 | `firebase-tools` is a dev dependency of `api/`; `npm --prefix api test` runs `node --test` inside `firebase emulators:exec` (Firestore and Auth) | the CLI version is pinned per checkout and `install` provides it; tests never reach a real project (TEST-5) | the CLI installed globally (unpinned, one more prerequisite) | firestore-connection |
 | D24 | The rules are tested with a plain `fetch` to the emulator's REST endpoint | no dependency; "deny all" is all the rules say | `@firebase/rules-unit-testing` (a dev dependency plus the client SDK; may come with `realtime-today`) | firestore-connection |
+| D25 | The catalog lives in Firestore collections written by `npm run seed:catalog`; the routes are public and read-only | data in the database the course requires; reused by `seed-data` and `deploy`; the catalog holds no user data | a static module in the API (no Firestore); a write at API startup (against D20) | chore-catalog-api |
+| D26 | Catalog items carry keys only; the Romanian and English names live in `web/src/i18n/locales/catalog/` | one translation mechanism (D13, D16); short answers. `daily-digest` will need its own server-side copy | `{ ro, en }` in every item; a `?locale=` query | chore-catalog-api |
+| D27 | Each template is one denormalized document with its whole tree; the list routes read one collection each | one read per route, no joins (DATA-3); the write command keeps the copies in sync | one bundle route; list routes only (onboarding would combine collections) | chore-catalog-api |

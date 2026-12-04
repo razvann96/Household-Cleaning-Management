@@ -14,6 +14,9 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection |
 | Home page that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" | `http://localhost:5173/` | web-foundation |
 | Language switcher: RO and EN buttons in a header above every page; the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | header of every page | web-i18n |
+| Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
+| Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
+| Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
@@ -50,7 +53,7 @@ npm --prefix api run dev          # API on http://localhost:3000/api, with api/.
 npm --prefix web run dev          # web app on http://localhost:5173, /api proxied to the API on port 3000
 ```
 
-Start the emulators first (with `api/.env` from the example, the API uses them), then the API: the web app's home page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
+Start the emulators first (with `api/.env` from the example, the API uses them), then write the catalog once per emulator session with `npm --prefix api run seed:catalog` (emulator data is in memory only), then the API: the web app's home page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
 
 `npm --prefix api start` runs the API without loading `api/.env`. Ctrl+C stops the API cleanly: it prints `SIGINT received, shutting down`, closes the port and exits with code 0 (after 10 seconds it exits with code 1 if a request is still open).
 
@@ -101,6 +104,16 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   ```
 
   Stop the emulators and call it again: 503 `{"error":"Database unavailable"}` after about 3 s, the cause only in the API terminal; `GET /api/health` still answers 200. Start the emulators again without restarting the API: `/ready` answers 200 again (the first call may still answer 503, KI-firestore-connection-1). Against a real project, set `FIREBASE_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS`, remove `FIRESTORE_EMULATOR_HOST`, and run the same curl.
+- Catalog, with the emulators running and `npm --prefix api run seed:catalog` done (run it twice: the same counts, `9 room types, 15 appliances, 10 actions, 54 chores, 3 templates`):
+
+  ```bash
+  # 200 with 3 templates, each { id, roomTypes }, no chores
+  curl -i http://localhost:3000/api/catalog/templates
+  # 200 with the whole tree: rooms, appliances and chores
+  curl -i http://localhost:3000/api/catalog/templates/studio
+  # 404 {"error":"Template not found"}
+  curl -i http://localhost:3000/api/catalog/templates/nope
+  ```
 - Security rules: with the emulators running, a read without a token, `curl -i "http://127.0.0.1:8080/v1/projects/demo-household-cleaning/databases/(default)/documents/households/x"`, answers 403 `PERMISSION_DENIED`.
 - Invalid configuration: set `PORT=abc` in `api/.env` and run `npm --prefix api run dev`: it prints `PORT must be an integer from 1 to 65535, got "abc"`, without a stack trace, and exits with code 1. Set `PORT=3000` again afterwards.
 - Graceful shutdown: in PowerShell, in `api/`, run `node --env-file=.env src/server.js` and press Ctrl+C: it prints `SIGINT received, shutting down`, and `$LASTEXITCODE` then prints `0`. Git Bash's terminal may end node without running the handler, so check the exit code from PowerShell. Under `npm --prefix api run dev` the shutdown is the same, but npm sets its own exit code and `cmd` may ask `Terminate batch job (Y/N)?`. Windows cannot send SIGTERM to the process, so only SIGINT can be checked there.

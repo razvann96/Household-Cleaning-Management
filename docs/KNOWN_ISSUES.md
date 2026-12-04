@@ -5,3 +5,5 @@ Bugs and limitations that are known but not fixed. Each item names the task in w
 | ID | Description | Severity | Found in | Status |
 | --- | --- | --- | --- | --- |
 | KI-api-foundation-1 | A JSON body that is valid but not an object or array (`"hello"`, `123`) answers 400 `Request body is not valid JSON`, which misnames the cause (`express.json` strict mode); the error format is respected | low | api-foundation | open |
+| KI-web-foundation-1 | An unknown path such as `/nope` shows an empty page; the router has no catch-all (not-found) route yet (web-layout-shell) | low | web-foundation | open |
+| KI-web-foundation-2 | `npm audit` in `web/` reports 5 moderate advisories (`minimatch`, `glob`) in development dependencies only, through `@vue/test-utils` → `js-beautify` → `editorconfig`/`glob`; the fix is a forced breaking upgrade; runtime dependencies have none | low | web-foundation | open |

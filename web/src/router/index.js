@@ -14,8 +14,12 @@ export const routes = [
   {
     path: "/rooms",
     name: "rooms",
-    component: placeholder,
-    meta: { titleKey: "pages.rooms.title" },
+    component: () => import("../views/RoomsView.vue"),
+  },
+  {
+    path: "/rooms/:roomId",
+    name: "room",
+    component: () => import("../views/RoomView.vue"),
   },
   {
     path: "/history",

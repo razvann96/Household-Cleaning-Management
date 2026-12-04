@@ -141,6 +141,20 @@ test("the chores are sorted by nextDueAt, never-due last, with ISO dates", async
   assert.equal(body[0].lastDoneAt, null);
 });
 
+test("every chore carries its due state, and null when it was never scheduled", async () => {
+  const { body } = await get(`/${HOUSEHOLD}/chores`);
+
+  assert.deepEqual(
+    body.map((chore) => [chore.id, chore.due]),
+    [
+      ["c-overdue", "overdue"],
+      ["c-today", "today"],
+      ["c-upcoming", "upcoming"],
+      ["c-never", null],
+    ],
+  );
+});
+
 test("roomId keeps only the chores of that room", async () => {
   const { body } = await get(`/${HOUSEHOLD}/chores?roomId=bath`);
 

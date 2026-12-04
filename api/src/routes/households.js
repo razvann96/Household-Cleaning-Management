@@ -50,17 +50,22 @@ export function createHouseholdsRouter({ householdStore, now }) {
       });
     }
     const { timezone } = res.locals.household;
-    let chores = await householdStore.listChores(req.params.householdId);
+    const today = now();
+    let chores = (await householdStore.listChores(req.params.householdId)).map(
+      (chore) => ({
+        ...chore,
+        // new Date(null) is the epoch, so a never-due chore needs its own guard.
+        due:
+          chore.nextDueAt === null
+            ? null
+            : dueState(new Date(chore.nextDueAt), today, timezone),
+      }),
+    );
     if (typeof roomId === "string") {
       chores = chores.filter((chore) => chore.room?.id === roomId);
     }
     if (due !== undefined) {
-      const today = now();
-      chores = chores.filter(
-        (chore) =>
-          chore.nextDueAt !== null &&
-          dueState(new Date(chore.nextDueAt), today, timezone) === due,
-      );
+      chores = chores.filter((chore) => chore.due === due);
     }
     res.json(chores);
   });

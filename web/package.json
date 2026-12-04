@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "household-cleaning-web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,13 +9,15 @@
     "preview": "vite preview",
     "test:unit": "vitest",
     "lint": "run-s \"lint:*\"",
-    "lint:oxlint": "oxlint . --fix",
-    "lint:eslint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/"
+    "lint:oxlint": "oxlint .",
+    "lint:eslint": "eslint .",
+    "lint:prettier": "prettier --check --log-level warn .",
+    "format": "prettier --write ."
   },
   "dependencies": {
     "pinia": "^4.0.3",
     "vue": "^3.5.42",
+    "vue-i18n": "^11.4.25",
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
@@ -31,7 +33,7 @@
     "jsdom": "^30.0.1",
     "npm-run-all2": "^9.0.3",
     "oxlint": "~1.82.0",
-    "prettier": "3.9.6",
+    "prettier": "^3.10.2",
     "vite": "^8.2.2",
     "vite-plugin-vue-devtools": "^8.2.1",
     "vitest": "^4.1.11",

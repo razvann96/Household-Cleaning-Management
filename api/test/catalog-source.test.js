@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import catalog from "../src/catalog/catalog.json" with { type: "json" };
+
+const LIST_KINDS = [
+  "roomTypes",
+  "appliances",
+  "actions",
+  "chores",
+  "templates",
+];
+const NOTIFY_VALUES = ["never", "digest", "push"];
+
+const idsOf = (kind) => new Set(catalog[kind].map((item) => item.id));
+
+function isIntegerIn(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+test("the catalog source holds the MVP library with unique ids and valid references", () => {
+  for (const kind of LIST_KINDS) {
+    assert.equal(idsOf(kind).size, catalog[kind].length, `${kind} ids repeat`);
+  }
+  assert.equal(catalog.roomTypes.length, 9);
+  assert.equal(catalog.appliances.length, 15);
+  assert.equal(catalog.actions.length, 10);
+  assert.equal(catalog.templates.length, 3);
+  assert.ok(catalog.chores.length >= 50 && catalog.chores.length <= 60);
+
+  const roomTypes = idsOf("roomTypes");
+  const appliances = idsOf("appliances");
+  const actions = idsOf("actions");
+  for (const chore of catalog.chores) {
+    const inRoom = roomTypes.has(chore.roomType);
+    const onAppliance = appliances.has(chore.appliance);
+    assert.ok(inRoom !== onAppliance, `${chore.id}: not exactly one target`);
+    assert.ok(actions.has(chore.action), `${chore.id}: unknown action`);
+  }
+
+  const targets = new Set(
+    catalog.chores.map((chore) => chore.roomType ?? chore.appliance),
+  );
+  for (const id of [...roomTypes, ...appliances]) {
+    assert.ok(targets.has(id), `${id} has no chore`);
+  }
+
+  for (const template of catalog.templates) {
+    for (const room of template.rooms) {
+      assert.ok(roomTypes.has(room.roomType), `${template.id}: unknown room`);
+      for (const appliance of room.appliances) {
+        assert.ok(appliances.has(appliance), `${template.id}: ${appliance}`);
+      }
+    }
+  }
+});
+
+test("every catalog chore has exactly the required fields with allowed values", () => {
+  for (const chore of catalog.chores) {
+    const target = "roomType" in chore ? "roomType" : "appliance";
+    assert.deepEqual(
+      Object.keys(chore).sort(),
+      [
+        "action",
+        "effort",
+        "id",
+        "importance",
+        "minutes",
+        "notify",
+        "recurrence",
+        target,
+      ].sort(),
+      chore.id,
+    );
+    assert.deepEqual(Object.keys(chore.recurrence).sort(), [
+      "everyDays",
+      "type",
+    ]);
+    assert.equal(chore.recurrence.type, "elastic", chore.id);
+    assert.ok(isIntegerIn(chore.recurrence.everyDays, 1, 365), chore.id);
+    assert.ok(isIntegerIn(chore.minutes, 1, 240), chore.id);
+    assert.ok(isIntegerIn(chore.effort, 1, 3), chore.id);
+    assert.ok(isIntegerIn(chore.importance, 1, 3), chore.id);
+    assert.ok(NOTIFY_VALUES.includes(chore.notify), chore.id);
+  }
+});

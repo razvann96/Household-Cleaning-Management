@@ -1,9 +1,9 @@
 ---
 task: firestore-connection
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Firestore connection, readiness check and emulators
@@ -54,7 +54,7 @@ In `loadConfig`, add `firebaseProjectId: parseProjectId(env.FIREBASE_PROJECT_ID)
 
 ### Step 3. Firestore module (R1, DATA-4)
 
-`initializeApp({ projectId })` without a credential uses the application default credentials (`GOOGLE_APPLICATION_CREDENTIALS`), and with `FIRESTORE_EMULATOR_HOST` set the Firestore client goes to the emulator without credentials, so the module needs no branch on either variable. The app is created once per process; a second call returns the cached instance.
+`initializeApp({ projectId })` without a credential uses the application default credentials (`GOOGLE_APPLICATION_CREDENTIALS`), and with `FIRESTORE_EMULATOR_HOST` set the Firestore client goes to the emulator without credentials, so the module needs no branch on either variable. The app is created once per process; a second call returns the cached instance. The project ID is checked before the cache, so a caller without one fails even after another caller has initialized the database (C1).
 
 ```javascript
 import { deleteApp, initializeApp } from "firebase-admin/app";
@@ -65,10 +65,11 @@ let db;
 
 // Lazy, so the API and its liveness check start without any Firebase configuration.
 export function getDb(projectId) {
+  // Before the cache: an app without a project ID never gets a database another app opened.
+  if (!projectId) {
+    throw new Error("FIREBASE_PROJECT_ID is not set");
+  }
   if (!db) {
-    if (!projectId) {
-      throw new Error("FIREBASE_PROJECT_ID is not set");
-    }
     app = initializeApp({ projectId });
     db = getFirestore(app);
   }
@@ -103,7 +104,7 @@ router.get("/ready", async (req, res) => {
 
 ### Step 5. App and server
 
-`createApp({ logRequests = true, firebaseProjectId = null, checkDatabase = () => pingDatabase(firebaseProjectId), readyTimeoutMs = 3000 })` (`READY_TIMEOUT_MS` constant). The check is bound per app, with no module-level "configured" flag, so a bare `createApp({ logRequests: false })` answers 503 on `/ready` and nothing leaks between apps in one test file. `checkDatabase` and `readyTimeoutMs` are test seams only; `server.js` passes `{ firebaseProjectId: config.firebaseProjectId }`.
+`createApp({ logRequests = true, firebaseProjectId = null, checkDatabase = () => pingDatabase(firebaseProjectId), readyTimeoutMs = 3000 })` (`READY_TIMEOUT_MS` constant). The check is bound per app, with no module-level "configured" flag. The database itself is cached per process and shared by apps in one test file, but `getDb` rejects a missing project ID first (Step 3), so a bare `createApp({ logRequests: false })` answers 503 on `/ready` whatever ran before it (TEST-4). `checkDatabase` and `readyTimeoutMs` are test seams only; `server.js` passes `{ firebaseProjectId: config.firebaseProjectId }`.
 
 ### Step 6. Firebase files at the root (R5, R6)
 
@@ -113,7 +114,7 @@ router.get("/ready", async (req, res) => {
 
 ### Step 7. Scripts and `.env.example` (R6, R7)
 
-- `"test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\""` (double quotes work in `cmd` and POSIX shells; the tests pass the project ID explicitly, so no env syntax is needed). The CLI finds `../firebase.json` by searching upwards; if it does not, add `--config ../firebase.json`.
+- `"test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\""` (double quotes work in `cmd` and POSIX shells; the tests pass the project ID explicitly, so no env syntax is needed). The CLI finds `../firebase.json` by searching upwards; if it does not, add `--config ../firebase.json`. If the test count shows `node --test` ran outside `api/` (the CLI switched to the root), use `\"cd api && node --test\"` as the command (works in `cmd` and POSIX shells).
 - `"emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning"` (no `--import`/`--export-on-exit`: `seed-data`).
 - `.env.example`, active as copied, so R7 works with the emulators:
 
@@ -137,7 +138,7 @@ Write T1–T6 below; every emulator test uses the project `demo-household-cleani
 | `GET /api/health/ready` | 200 `{ "status": "ready" }` when `listCollections()` answers within 3 s; 503 `{ "error": "Database unavailable" }` when no project ID is set, the check fails or it times out; security headers on both |
 
 - Configuration: `FIREBASE_PROJECT_ID` (optional; `loadConfig` → `firebaseProjectId`, `null` when unset); `FIRESTORE_EMULATOR_HOST`, `GOOGLE_APPLICATION_CREDENTIALS` read by the Admin SDK.
-- Module: `getDb(projectId)` → `Firestore` (throws without a project ID), `pingDatabase(projectId)`, `closeDb()`. Later storage modules (DATA-1) take the database from `getDb(config.firebaseProjectId)`.
+- Module: `getDb(projectId)` → `Firestore` (throws without a project ID), `pingDatabase(projectId)`, `closeDb()`. `config` exists only in `server.js`: the project ID reaches the rest of the API as the `firebaseProjectId` option of `createApp`, which binds it into whatever needs the database (here the readiness check); later tasks pass it the same way to the storage modules (DATA-1).
 - Dependencies: `firebase-admin` ^14.5.1 (runtime, Node ≥ 22); `firebase-tools` ^15.38.1 (dev).
 - No data model change; no collection is created outside tests.
 - For task-doc-updates: a new decision "readiness answers 503 from the route, outside D9", API-3 has no 503 row (standards are humans-only), and the README curl for `/api/health/ready` (TEST-8).
@@ -146,11 +147,11 @@ Write T1–T6 below; every emulator test uses the project `demo-household-cleani
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `api/test/firestore.test.js` | a document written through `getDb` is read back with the same data; a second `getDb` call returns the same instance | R1 | new |
+| T1 | `api/test/firestore.test.js` | a document written through `getDb` is read back with the same data; a second `getDb` call returns the same instance; `getDb(null)` then still throws (C1) | R1 | new |
 | T2 | `api/test/config.test.js` | `FIREBASE_PROJECT_ID=x` → `"x"`; unset or `""` → `null` | R2 | new |
-| T3 | `api/test/health-ready.test.js` | `createApp({ firebaseProjectId: "demo-household-cleaning" })` → 200 `{ status: "ready" }` with `nosniff` | R3 | new |
-| T4 | `api/test/health-ready.test.js` | `createApp({ logRequests: false })` (no project ID) → 503, body exactly `{ error: "Database unavailable" }`, error logged (`console.error` mocked); `GET /api/health` on the same app → 200 | R4 | new |
-| T5 | `api/test/health-ready.test.js` | `checkDatabase: () => new Promise(() => {})`, `readyTimeoutMs: 50` → 503 with the same body | R4 | new |
+| T3 | `api/test/health-ready.test.js` | `createApp({ logRequests: false, firebaseProjectId: "demo-household-cleaning" })` → 200 `{ status: "ready" }` with `nosniff` | R3 | new |
+| T4 | `api/test/health-ready.test.js` | the failing-check case: `createApp({ logRequests: false })` (no project ID, so the default check throws) → 503, body exactly `{ error: "Database unavailable" }`, error logged (`console.error` mocked); `GET /api/health` on the same app → 200; passes before or after T3 | R4 | new |
+| T5 | `api/test/health-ready.test.js` | `checkDatabase: () => new Promise(() => {})`, `readyTimeoutMs: 50` → 503 with the same body (`console.error` mocked) | R4 | new |
 | T6 | `api/test/firestore-rules.test.js` | `fetch` without `Authorization` to `http://${FIRESTORE_EMULATOR_HOST}/v1/projects/demo-household-cleaning/databases/(default)/documents/test-firestore-rules/<id>`: GET → 403; PATCH with a field → 403 | R5 | new |
 | – | `app.test.js`, `config.test.js`, `errors.test.js` | the 7 existing tests, unchanged | TEST-7 | existing |
 
@@ -169,7 +170,7 @@ Commands:
 
 ## Size
 
-- Production code: about 110 changed lines in 10 files (rows 1–10; the lock file does not count); new runtime dependencies: `firebase-admin`
+- Production code: about 115 changed lines in 10 files (rows 1–10; the lock file does not count); new runtime dependencies: `firebase-admin`
 - Increment budget: fits (10 files is the limit)
 
 ## Risks
@@ -182,4 +183,8 @@ Commands:
 
 ## Changes since the previous version
 
-None (version 1).
+| Change | Answers |
+| --- | --- |
+| `getDb` checks the project ID before the cache (Step 3 snippet); Step 5 no longer claims nothing is shared; T1 asserts `getDb(null)` throws after caching; T4 passes in any order | C1 |
+| Interfaces: how the project ID reaches later storage modules (through `createApp`) | C1 |
+| T4 named the failing-check case; T3 `logRequests: false`; T5 mocks `console.error`; Step 7 `cd api` fallback | suggestions |

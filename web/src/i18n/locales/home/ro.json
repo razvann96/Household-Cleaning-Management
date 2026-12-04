@@ -1,7 +1,4 @@
 {
-  "app": {
-    "name": "Household Cleaning"
-  },
   "home": {
     "checking": "Se verifică API-ul…",
     "apiWorking": "API-ul funcționează",

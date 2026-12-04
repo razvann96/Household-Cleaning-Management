@@ -1,9 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get } from "@/api/http.js";
-import en from "@/i18n/en.json";
+import en from "@/i18n/locales/home/en.json";
 import { createAppI18n } from "@/i18n";
-import ro from "@/i18n/ro.json";
+import ro from "@/i18n/locales/home/ro.json";
 import HomeView from "../HomeView.vue";
 
 vi.mock("@/api/http.js", () => ({ get: vi.fn() }));

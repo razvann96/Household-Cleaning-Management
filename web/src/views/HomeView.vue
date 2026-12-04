@@ -25,7 +25,7 @@ onMounted(async () => {
 
 <template>
   <main>
-    <h1>{{ t("app.name") }}</h1>
+    <h1>{{ t("common.appName") }}</h1>
     <p role="status">
       <template v-if="status === 'loading'">{{ t("home.checking") }}</template>
       <template v-else-if="status === 'ok'">

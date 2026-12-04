@@ -1,10 +1,19 @@
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import { pingDatabase } from "./db/firestore.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
-import { healthRouter } from "./routes/health.js";
+import { createHealthRouter } from "./routes/health.js";
 
-export function createApp({ logRequests = true } = {}) {
+const READY_TIMEOUT_MS = 3000;
+
+// checkDatabase and readyTimeoutMs exist for tests; the server passes only the project ID.
+export function createApp({
+  logRequests = true,
+  firebaseProjectId = null,
+  checkDatabase = () => pingDatabase(firebaseProjectId),
+  readyTimeoutMs = READY_TIMEOUT_MS,
+} = {}) {
   const app = express();
 
   // First, so that 404, 413 and 500 responses carry the security headers too.
@@ -14,7 +23,7 @@ export function createApp({ logRequests = true } = {}) {
   }
   app.use(express.json({ limit: "100kb" }));
 
-  app.use("/api/health", healthRouter);
+  app.use("/api/health", createHealthRouter({ checkDatabase, readyTimeoutMs }));
 
   app.use(notFound);
   app.use(errorHandler);

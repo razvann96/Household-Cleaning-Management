@@ -11,3 +11,13 @@ test("loadConfig uses port 3000 when PORT is unset or empty, and a valid PORT ot
 test("loadConfig rejects a PORT that is not a number with an error naming PORT", () => {
   assert.throws(() => loadConfig({ PORT: "abc" }), /PORT/);
 });
+
+test("loadConfig reads FIREBASE_PROJECT_ID, and gives null when it is unset or empty", () => {
+  assert.equal(
+    loadConfig({ FIREBASE_PROJECT_ID: "demo-household-cleaning" })
+      .firebaseProjectId,
+    "demo-household-cleaning",
+  );
+  assert.equal(loadConfig({}).firebaseProjectId, null);
+  assert.equal(loadConfig({ FIREBASE_PROJECT_ID: "" }).firebaseProjectId, null);
+});

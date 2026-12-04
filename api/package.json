@@ -10,10 +10,12 @@
     "start": "node src/server.js",
     "lint": "eslint . && prettier --check --log-level warn .",
     "format": "prettier --write .",
-    "test": "node --test"
+    "test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\"",
+    "emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning"
   },
   "dependencies": {
     "express": "^5.3.0",
+    "firebase-admin": "^14.5.1",
     "helmet": "^8.3.0",
     "morgan": "^1.12.1"
   },
@@ -21,6 +23,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "firebase-tools": "^15.38.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.2"
   }

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import catalog from "../src/catalog/catalog.json" with { type: "json" };
 import { CATALOG_KEY_PATTERN } from "../src/routes/catalog.js";
 
@@ -85,5 +86,27 @@ test("every catalog chore has exactly the required fields with allowed values", 
     assert.ok(isIntegerIn(chore.effort, 1, 3), chore.id);
     assert.ok(isIntegerIn(chore.importance, 1, 3), chore.id);
     assert.ok(NOTIFY_VALUES.includes(chore.notify), chore.id);
+  }
+});
+
+// Relative to this file, since npm --prefix api runs the tests from api/.
+async function readCatalogLocale(locale) {
+  const url = new URL(
+    `../../web/src/i18n/locales/catalog/${locale}.json`,
+    import.meta.url,
+  );
+  return JSON.parse(await readFile(url, "utf8")).catalog;
+}
+
+test("every catalog key has a Romanian and an English name without vue-i18n message syntax", async () => {
+  for (const locale of ["ro", "en"]) {
+    const names = await readCatalogLocale(locale);
+    for (const kind of LIST_KINDS) {
+      for (const { id } of catalog[kind]) {
+        const name = names[kind]?.[id];
+        assert.equal(typeof name, "string", `${locale}: ${kind}.${id}`);
+        assert.match(name, /^[^{}@|]+$/, `${locale}: ${kind}.${id}`);
+      }
+    }
   }
 });

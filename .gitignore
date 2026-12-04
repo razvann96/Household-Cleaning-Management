@@ -17,6 +17,7 @@ serviceAccountKey.json
 .firebase/
 *-debug.log
 .emulator-data/
+emulator-data/
 
 # Personal agent settings
 .claude/settings.local.json

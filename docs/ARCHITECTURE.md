@@ -17,11 +17,20 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 
 | Module | Responsibility | Task |
 | --- | --- | --- |
-| `api/src/app.js` | `createApp({ logRequests })` builds the Express app without listening, so tests start it on port 0 (API-7) | api-foundation |
-| `api/src/server.js` | entry point: loads the configuration, listens, shuts down on SIGINT/SIGTERM (forced exit after 10 s) | api-foundation |
-| `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port }`; the only module that interprets configuration values (`server.js` passes it `process.env`) | api-foundation |
-| `api/src/routes/` | one Express router per resource, mounted under `/api` (`health.js`) | api-foundation |
+| `api/src/app.js` | `createApp({ logRequests, firebaseProjectId, checkDatabase, readyTimeoutMs })` builds the Express app without listening, so tests start it on port 0 (API-7); the project ID reaches the modules that need the database through it (`checkDatabase` and `readyTimeoutMs` are test seams) | api-foundation, firestore-connection |
+| `api/src/server.js` | entry point: loads the configuration, passes `firebaseProjectId` to `createApp`, listens, shuts down on SIGINT/SIGTERM (forced exit after 10 s) | api-foundation, firestore-connection |
+| `api/src/config.js` | pure `loadConfig(env)` → frozen `{ port, firebaseProjectId }` (`null` when unset or blank); the only module that interprets configuration values (`server.js` passes it `process.env`) | api-foundation, firestore-connection |
+| `api/src/db/firestore.js` | the only module that starts the Admin SDK (DATA-4): `getDb(projectId)` initializes it once, on first use, and throws without a project ID; `pingDatabase` lists the root collections; `closeDb` releases the client (tests). The SDK picks the emulator (`FIRESTORE_EMULATOR_HOST`) or the key (`GOOGLE_APPLICATION_CREDENTIALS`) by itself | firestore-connection |
+| `api/src/routes/` | one Express router per resource, mounted under `/api`: `health.js` (`createHealthRouter`: liveness `GET /`, readiness `GET /ready`) | api-foundation, firestore-connection |
 | `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
+
+### Firebase configuration
+
+| File | Responsibility | Task |
+| --- | --- | --- |
+| `firebase.json` | rules file; Auth emulator 127.0.0.1:9099, Firestore 127.0.0.1:8080, Emulator UI 127.0.0.1:4000, single-project mode | firestore-connection |
+| `.firebaserc` | default project `demo-household-cleaning` (the `demo-` prefix keeps the emulators from real resources, DATA-7) | firestore-connection |
+| `firestore.rules` | deny every read and write from browsers (D6, SEC-11); the Admin SDK bypasses them | firestore-connection |
 
 ### Web modules
 
@@ -80,3 +89,9 @@ Each decision names the alternatives that were considered, as the course require
 | D16 | Translation files per feature, merged per language with an eager `import.meta.glob` and a shallow merge | built into Vite, no dependency; each feature owns its texts | `@intlify/unplugin-vue-i18n` (a dev dependency and build setup for a few small files); lazy loading per language (async switch for a few kB) | web-i18n |
 | D17 | The language choice is saved in `localStorage`, allow-listed on read; Romanian when nothing valid is saved, no browser-language detection | synchronous, works before sign-in; the brief is Romanian-first | the member profile (`users/{uid}.locale`, comes with `member-settings-ui`); the browser language on the first visit | web-i18n |
 | D18 | The switcher is a RO/EN button group | one tap, visible state for two languages | a `<select>` (two taps; better only for many languages) | web-i18n |
+| D19 | `firebase-admin` is the Firestore client of the API | the course stack (D1); Firestore and, later, ID-token checks in one package | `@google-cloud/firestore` (a second package for Auth later) | firestore-connection |
+| D20 | The Admin SDK starts lazily; without a project ID the API still starts and only `/api/health/ready` answers 503 | liveness and the existing tests need no Firebase configuration | fail fast at startup (every run, tests included, would need Firebase configuration) | firestore-connection |
+| D21 | The readiness route sends its fixed 503 `Database unavailable` itself, outside the error handler | D9 stays true for unexpected errors (every 5xx answers 500); the cause goes only to the log | a 503 through `errorHandler` (would need an exception to D9) | firestore-connection |
+| D22 | Readiness lists the root collections (`listCollections()`), bounded by a 3 s timeout | needs no document; cheap while there are few collections; the timeout bounds the SDK's retries | reading a fixed document | firestore-connection |
+| D23 | `firebase-tools` is a dev dependency of `api/`; `npm --prefix api test` runs `node --test` inside `firebase emulators:exec` (Firestore and Auth) | the CLI version is pinned per checkout and `install` provides it; tests never reach a real project (TEST-5) | the CLI installed globally (unpinned, one more prerequisite) | firestore-connection |
+| D24 | The rules are tested with a plain `fetch` to the emulator's REST endpoint | no dependency; "deny all" is all the rules say | `@firebase/rules-unit-testing` (a dev dependency plus the client SDK; may come with `realtime-today`) | firestore-connection |

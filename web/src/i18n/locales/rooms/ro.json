@@ -1,0 +1,32 @@
+{
+  "rooms": {
+    "error": {
+      "load": "Camerele nu au putut fi încărcate. Încearcă din nou mai târziu."
+    },
+    "empty": "Nu există încă nicio cameră în această locuință.",
+    "noAppliances": "Niciun aparat în această cameră.",
+    "noChores": "Nicio treabă în această cameră.",
+    "card": {
+      "appliances": "niciun aparat | {n} aparat | {n} aparate",
+      "chores": "nicio treabă | {n} treabă | {n} treburi"
+    },
+    "sections": { "appliances": "Aparate", "chores": "Treburi" },
+    "chore": {
+      "minutes": "{n} min",
+      "effort": "Efort {n}/3",
+      "every": "La fiecare {interval}",
+      "lastDone": "Ultima dată: {date}",
+      "neverDone": "Niciodată făcută"
+    },
+    "due": {
+      "overdue": "Întârziată",
+      "today": "Azi",
+      "upcoming": "În curând"
+    },
+    "notFound": {
+      "title": "Camera nu a fost găsită",
+      "message": "Această cameră nu există în locuința ta.",
+      "back": "Înapoi la Camere"
+    }
+  }
+}

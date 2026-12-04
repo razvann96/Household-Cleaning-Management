@@ -1,0 +1,30 @@
+{
+  "rooms": {
+    "error": { "load": "The rooms could not be loaded. Try again later." },
+    "empty": "There are no rooms in this household yet.",
+    "noAppliances": "No appliances in this room.",
+    "noChores": "No chores in this room.",
+    "card": {
+      "appliances": "no appliances | {n} appliance | {n} appliances",
+      "chores": "no chores | {n} chore | {n} chores"
+    },
+    "sections": { "appliances": "Appliances", "chores": "Chores" },
+    "chore": {
+      "minutes": "{n} min",
+      "effort": "Effort {n}/3",
+      "every": "Every {interval}",
+      "lastDone": "Last done {date}",
+      "neverDone": "Never done"
+    },
+    "due": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "upcoming": "Upcoming"
+    },
+    "notFound": {
+      "title": "Room not found",
+      "message": "This room does not exist in your household.",
+      "back": "Back to Rooms"
+    }
+  }
+}

@@ -20,6 +20,7 @@ describe("createAppI18n and setLocale", () => {
 
   it("keeps the chosen language after a reload and sets it on <html lang>", () => {
     setLocale(createAppI18n().global.locale, "en");
+    document.documentElement.lang = ""; // a reload starts with a fresh document
 
     const reloaded = createAppI18n();
 

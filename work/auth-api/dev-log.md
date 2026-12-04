@@ -37,7 +37,7 @@ Order: the plan's steps are regrouped so that the tests pass after every commit 
 - Decisions: braces around the `throw` in `authenticate` (lint rule `curly: all`); `DEFAULT_LOCALE` constant in `users.js`. Before writing T1, a probe inside `emulators:exec` confirmed: an unsigned token with the right claims is accepted, a wrong `aud` gives `auth/argument-error`, a past `exp` `auth/id-token-expired`; emulator ID tokens carry `name` and `email`; Auth calls on a non-default project answer `auth/user-not-found`
 - Tests: T1 (401 for no header, `Basic`, a malformed bearer, wrong `aud`, expired), T2 (201 with `Location` and the new profile, then 200 with the refreshed name), T3 (404 and no document before `PUT`, 200 after; no `createdAt`)
 - Review focus: `authenticate` rethrows non-`auth/` errors (500); `upsertProfile` never writes `undefined`; `PUT` ignores the body
-- Deviation from the plan: none. Note: one of four test runs at this point reported 1 failure out of 45 that did not recur in the next three runs; the log was not kept, so the cause is unknown
+- Deviation from the plan: none. Note: the first test run at this commit reported 45 entries with 1 failure, while every later run reported 46 with none, so a whole file or hook failed rather than one assertion (a two-test file fits: `seed-demo.test.js` then). The log was not kept and the cause is unknown; the next four runs at this commit and five runs at the final commit (`d962346`, 50 entries) all passed
 
 ## Increment 4: plan step "7. Demo members in Auth and users"
 
@@ -69,7 +69,7 @@ Size: 12 files changed under `api/src`, `package.json` and `.env.example`, +278 
 
 ## Notes for testing
 
-- The local `api/.env` needs `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` (see `.env.example`); without it `npm run seed` and `npm run token` exit 1.
+- The local `api/.env` needs `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` (see `.env.example`); without it `npm run seed` and `npm run token` exit 1, and `npm run dev` answers 401 to every emulator token. The automated checks ran inside `emulators:exec`, which sets both hosts, so the `.env` path was not exercised.
 - Flow (Git Bash): `npm --prefix api run emulators`, `npm --prefix api run seed`, `npm --prefix api run dev`; then `TOKEN=$(npm --prefix api run --silent token -- demo-apartment-1)` and `curl -i -H "Authorization: Bearer $TOKEN" localhost:3000/api/households/demo-apartment` (200); `demo-studio-1`'s token gets 403; no header gets 401.
 - `PUT /api/me` with a token creates the profile (201), then refreshes it (200); `GET /api/me` answers 404 before the first `PUT`.
 - The web Rooms pages now get 401 until `auth-web-google` sends tokens (expected).

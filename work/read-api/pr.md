@@ -4,7 +4,7 @@ artifact: pr
 branch: read-api
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/6
 ---
 
 # feat(read-api): add read routes for households, rooms and chores

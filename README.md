@@ -13,14 +13,16 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Firestore security rules that deny every read and write from browsers; only the API reaches the database, through the Admin SDK | `firestore.rules` | firestore-connection |
 | Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection |
 | Settings page with a "system status" block that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" (it was the home page until `web-layout-shell`) | `http://localhost:5173/settings` | web-foundation, web-layout-shell |
-| Responsive app shell (Vuetify 4): from 960 px wide up a sidebar, below it a top bar plus a bottom navigation (links at least 44 px high), with Today, Rooms, History and Settings; each link has an icon and a visible label, the current page has `aria-current="page"` and is bold. Today, Rooms and History are placeholders ("This page will be available soon") until their tasks | every page; routes `/`, `/rooms`, `/history`, `/settings` | web-layout-shell |
+| Responsive app shell (Vuetify 4): from 960 px wide up a sidebar, below it a top bar plus a bottom navigation (links at least 44 px high), with Today, Rooms, History and Settings; each link has an icon and a visible label, the current page has `aria-current="page"` and is bold. Today and History are placeholders ("This page will be available soon") until their tasks | every page; routes `/`, `/rooms`, `/history`, `/settings` | web-layout-shell, rooms-chores-views |
+| Rooms page, read-only: one card per room of the household named by `VITE_DEMO_HOUSEHOLD_ID`, with its name, translated type, appliance count and chore count, each opening its room; loading, empty and error states (the API's message is never shown) | `http://localhost:5173/rooms` | rooms-chores-views |
+| Room page, read-only: the room's translated appliances and its chores in due order, each with title, minutes, effort, "every N days" (elastic recurrence only), last-done date in the household's time zone or "never done", and an Overdue / Today / Upcoming badge; an unknown room shows "Room not found" with a link back to Rooms | `http://localhost:5173/rooms/:roomId` | rooms-chores-views |
 | Not-found page for any unknown path, inside the shell, with a link back to Today | any other path, for example `/nope` | web-layout-shell |
 | Reusable `BasePage` (title and content) and `BaseState` (loading, empty or error message with the right ARIA role) components | `web/src/components/` | web-layout-shell |
 | Language switcher: RO and EN buttons inside the navigation (sidebar, or the top bar on small screens); the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | navigation of every page | web-i18n, web-layout-shell |
 | Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
 | Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
 | Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
-| Read routes, open until `auth-api`: a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), with `?roomId=<id>` and `?due=overdue\|today\|upcoming` (calendar day in the household's time zone). Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api |
+| Read routes, open until `auth-api`: a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), each with `due` (`overdue`, `today`, `upcoming`, or `null` when never due; calendar day in the household's time zone), with `?roomId=<id>` and `?due=overdue\|today\|upcoming`. Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api, rooms-chores-views |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
@@ -36,6 +38,7 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 npm --prefix api ci
 cp api/.env.example api/.env      # PowerShell: Copy-Item api/.env.example api/.env
 npm --prefix web ci
+cp web/.env.example web/.env.local  # PowerShell: Copy-Item web/.env.example web/.env.local
 ```
 
 ## Configuration
@@ -47,7 +50,8 @@ npm --prefix web ci
 | `FIREBASE_PROJECT_ID` (in `api/.env`) | Firebase project of the API; the example's `demo-household-cleaning` works only with the emulators. Unset or empty: the API still starts, and `/api/health/ready` answers 503 | none (example: `demo-household-cleaning`) |
 | `FIRESTORE_EMULATOR_HOST` (in `api/.env`) | address of the Firestore emulator, read by the Admin SDK; remove the line to use the real project | none (example: `127.0.0.1:8080`) |
 | `GOOGLE_APPLICATION_CREDENTIALS` (in `api/.env`) | real project only: path of the service-account key, which stays outside the repository; read by the Admin SDK | none (commented out in the example) |
-| `web/.env.local` | Firebase web configuration, created from `web/.env.example` (from `auth-web-google`) | none |
+| `web/.env.local` | web app settings, created from `web/.env.example`, git-ignored, read by Vite in every mode (the Firebase web configuration joins it with `auth-web-google`) | none |
+| `VITE_DEMO_HOUSEHOLD_ID` (in `web/.env.local`) | ID of the household the Rooms pages show, entered by hand in the emulator until `seed-data`; unset or blank: the pages show their error state. Replaced by the signed-in user's household (TD-rooms-chores-views-1) | none |
 
 ## Run
 
@@ -86,6 +90,7 @@ With `npm --prefix api run dev` and `npm --prefix web run dev` running:
 6. At 360, 768 and 1440 px there is no horizontal scroll and the language buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
 7. Open `http://localhost:5173/rooms` at 1280 px: a sidebar with four links (icon and label), no bottom bar, only "Camere" bold with `aria-current="page"`. At 360 px: a top bar with RO and EN, a bottom bar with four links at least 44 px high and no sidebar. The layout changes between 959 px and 960 px.
 8. Open `http://localhost:5173/nope`: a not-found message and a link to Today inside the shell; the link opens `/`.
+9. Rooms, with the emulators running, a household written by hand as in the Households check below (a `timezone`, rooms, chores with `recurrence: { type: "elastic", everyDays }`) and its ID in `web/.env.local` as `VITE_DEMO_HOUSEHOLD_ID` (restart the web dev server after changing it): `/rooms` shows a card per room with its counts; a card opens the room with its appliances and chore rows with badges, in Romanian and English; `/rooms/x` shows "Camera nu a fost găsită" with a link back; with the API stopped both pages show a translated error.
 
 #### API
 

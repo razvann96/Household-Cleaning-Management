@@ -15,3 +15,4 @@ Bugs and limitations that are known but not fixed. Each item names the task in w
 | KI-read-api-1 | The read routes are open: any caller reads any household until `auth-api` (TD-read-api-1) | medium | read-api | open |
 | KI-read-api-2 | `choreCount` is read as stored and stays 0 until `rooms-write-api` and `chores-write-api` maintain it | low | read-api | open |
 | KI-web-layout-shell-1 | In development, the first page load after a cold Vite cache logs `504 (Outdated Optimize Dep)` for `vuetify_components_VList.js` and `VNavigationDrawer.js`: Vite finds the Vuetify components late and re-optimizes; the next load is clean. The build and the tests are not affected | low | web-layout-shell | open |
+| KI-rooms-chores-views-1 | The Rooms navigation item is not highlighted (no `aria-current`, not bold) on `/rooms/:roomId`; it is only on `/rooms` | low | rooms-chores-views | open |

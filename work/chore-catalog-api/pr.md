@@ -4,7 +4,7 @@ artifact: pr
 branch: chore-catalog-api
 base: main
 updated_commit: none     # origin/main had no new commits; the branch was not updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/5
 ---
 
 # feat(api): serve the chore catalog from Firestore with read-only routes

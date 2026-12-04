@@ -16,7 +16,6 @@ A JSON source file holds the MVP chore library. A catalog storage module writes 
 
 - `api/src/db/firestore.js`: `getDb(projectId)` is lazy and caches one client per process; it throws without a project ID, so a store built from `createApp({})` fails per request and gives a 500 (R7, as in `health-ready.test.js`).
 - `api/src/app.js`: `createApp({ firebaseProjectId, … })` binds the project ID into what needs the database. Express 5 forwards rejected async handlers to `errorHandler`, which answers 500 `Internal server error` (D9).
-- `api/src/middleware/errors.js`: TD-api-foundation-F1 stays open, because this plan sends its 404 directly instead of throwing a 4xx error.
 - `api/package.json`: `dev` uses `node --env-file=.env`, and `api/.env.example` points at the emulator; the seed command reuses both.
 - `web/src/i18n/__tests__/locales.spec.js` already checks, for every `locales/<feature>/` folder, one top-level key named after the folder and the same keys in `ro` and `en`. The new catalog folder is covered without changes.
 - Checked with one-line commands: vue-i18n resolves hyphenated keys (`catalog.chores.kitchen-wipe-counters`); `import … with { type: "json" }` works on Node 24 without a warning; the Firestore emulator in `singleProjectMode` accepts a second `demo-` project ID.
@@ -120,7 +119,9 @@ export function createCatalogStore(projectId) {
       const snapshot = await collection("templates").doc(templateId).get(); // one read (R6)
       return snapshot.exists ? toRecord(snapshot) : null;
     },
-    write: (catalog) => writeCatalog(getDb(projectId), catalog),
+    async write(catalog) {
+      return writeCatalog(getDb(projectId), catalog); // async: a missing ID rejects, never throws (DATA-2)
+    },
   };
 }
 ```
@@ -148,19 +149,15 @@ router.get("/templates/:templateId", async (req, res) => {
 });
 ```
 
-The routes are public. The catalog holds no user or household data, and a comment says that `auth-api` may revisit this.
+The routes are public. The catalog holds no user or household data, and a comment says that `auth-api` may revisit this. In `app.js`, mount `app.use("/api/catalog", createCatalogRouter({ catalogStore: createCatalogStore(firebaseProjectId) }))` after the health router; `createApp` gets no new option.
 
-### Step 5. App wiring (`app.js`)
+### Step 5. Seed command (`seed.js`, `package.json`)
 
-Import `createCatalogStore` and `createCatalogRouter`, and mount `app.use("/api/catalog", createCatalogRouter({ catalogStore: createCatalogStore(firebaseProjectId) }))` after the health router. No new `createApp` option.
+`seed.js` imports the JSON (`with { type: "json" }`). Inside one `try`, it calls `loadConfig(process.env)`, which can also throw on a bad `PORT`. Without a project ID it throws `FIREBASE_PROJECT_ID is not set` before logging anything. Otherwise it logs `Writing the catalog to project <id>`, runs `createCatalogStore(id).write(catalog)` and logs the counts (`9 room types, 15 appliances, 10 actions, 54 chores, 3 templates`). `catch` logs `error.message` and sets `process.exitCode = 1`, and `finally` awaits `closeDb()`, so the process exits. "The emulator by default" means the environment of `dev`: only removing `FIRESTORE_EMULATOR_HOST` from `api/.env` reaches a real project, for `deploy`. The catalog is reference data the product needs, not demo data (DATA-7).
 
-### Step 6. Seed command (`seed.js`, `package.json`)
+### Step 6. Locale files
 
-`seed.js` imports the JSON (`with { type: "json" }`). It reads `loadConfig(process.env).firebaseProjectId` and logs `Writing the catalog to project <id>`. Then it runs `createCatalogStore(id).write(catalog)` and logs the counts (`9 room types, 15 appliances, 10 actions, 54 chores, 3 templates`). A failure, a missing project ID included, logs `error.message` and sets `process.exitCode = 1`. `finally` awaits `closeDb()`, so the process exits. "The emulator by default" means the environment of `dev`: `api/.env` from the example sets `FIRESTORE_EMULATOR_HOST`, and only removing that line reaches a real project, for `deploy`. The catalog is reference data the product needs, not demo data (DATA-7).
-
-### Step 7. Locale files
-
-`web/src/i18n/locales/catalog/{ro,en}.json` hold `{ "catalog": { "roomTypes": {}, "appliances": {}, "actions": {}, "chores": {}, "templates": {} } }`, with one entry per key in the source. Chores are named as short imperatives ("Șterge blaturile" / "Wipe the counters"). Templates: "Garsonieră" / "Studio", "Apartament cu 2–3 camere" / "2–3 room apartment", "Casă" / "House". No text may contain `{`, `}`, `@` or `|`, which are vue-i18n message syntax.
+`web/src/i18n/locales/catalog/{ro,en}.json` hold `{ "catalog": { "roomTypes": {}, "appliances": {}, "actions": {}, "chores": {}, "templates": {} } }`, with one entry per key in the source. Chores are named as short imperatives ("Șterge blaturile" / "Wipe the counters"). Templates: "Garsonieră" / "Studio", "Apartament cu 2–3 camere" / "2–3 room apartment", "Casă" / "House". No text may contain `{`, `}`, `@` or `|`, which are vue-i18n message syntax. Format with `npm --prefix web run format`.
 
 ## Interfaces and data
 
@@ -169,8 +166,7 @@ Import `createCatalogStore` and `createCatalogRouter`, and mount `app.use("/api/
 | `GET /api/catalog/room-types`, `/appliances`, `/actions` | 200 `[{ "id": "kitchen" }, …]`, in ID order; `[]` when nothing is written |
 | `GET /api/catalog/chores` | 200 `[{ "id", "roomType" or "appliance", "action", "recurrence": { "type": "elastic", "everyDays" }, "minutes", "effort", "importance", "notify" }, …]` |
 | `GET /api/catalog/templates` | 200 `[{ "id": "apartment", "roomTypes": ["kitchen", …] }, …]` |
-| `GET /api/catalog/templates/:templateId` | 200 `{ "id", "roomTypes", "rooms": [{ "roomType", "chores": [chore…], "appliances": [{ "appliance", "chores": [chore…] }] }] }`; 404 `{ "error": "Template not found" }` for an unknown or malformed ID |
-| any of the above, database failure | 500 `{ "error": "Internal server error" }` (D9) |
+| `GET /api/catalog/templates/:templateId` | 200 `{ "id", "roomTypes", "rooms": [{ "roomType", "chores": [chore…], "appliances": [{ "appliance", "chores": [chore…] }] }] }`; 404 `{ "error": "Template not found" }` for an unknown or malformed ID; any route: 500 on a database failure (D9) |
 
 - Data: five new root collections (Step 3); the planned household data model is unchanged.
 - Command: `npm --prefix api run seed:catalog` (needs `api/.env`). Dependencies: none.
@@ -199,7 +195,7 @@ None. TD-api-foundation-F1 stays open, because the 404 is sent directly and no c
 
 ## Size
 
-- Production code: about 140 changed lines in 6 files (`templates.js` ~20, `db/catalog.js` ~50, `routes/catalog.js` ~35, `seed.js` ~25, `app.js` ~5, `package.json` 1); data in 3 JSON files; new runtime dependencies: none
+- Production code: about 140 changed lines in 6 files (`templates.js` ~20, `db/catalog.js` ~52, `routes/catalog.js` ~35, `seed.js` ~25, `app.js` ~5, `package.json` 1); data in 3 JSON files; new runtime dependencies: none
 - Increment budget: fits
 
 ## Risks
@@ -207,7 +203,6 @@ None. TD-api-foundation-F1 stays open, because the 404 is sent directly and no c
 - A text with vue-i18n syntax breaks the message at runtime: T3 rejects `{`, `}`, `@`, `|`.
 - The source grows past one batch (500 writes): today it has 91; a comment at the batch names the limit.
 - Running the seed against a real project by mistake: it happens only without `FIRESTORE_EMULATOR_HOST` and with credentials, and the log names the project first.
-- Parallel test files share one emulator: only `catalog.test.js` writes the catalog collections, always with the same data, and the empty case uses its own project ID.
 
 ## Changes since the previous version
 

@@ -53,8 +53,8 @@ verdict: pass            # pass | fail
 | E8 | Accessibility tree of the header | Group with the translated label, pressed state | `banner > group "Language" > button "RO", button "EN" [pressed]` | pass |
 | E9 | Phone (user), `http://<LAN IP>:5173` | Header on one line, no sideways scroll, tap EN switches | works as expected (user's report) | pass |
 | E10 | Unknown route `/does-not-exist` | Header still shown | switcher shown above the empty view | pass |
-| E11 | README manual checks: `/api/health` through the proxy; API stopped, then EN | 200 JSON; "API-ul nu răspunde" → "API unreachable" | `{"status":"ok",…}`; texts as expected | pass |
-| E12 | Dev server (`npm --prefix web run dev`), storage blocked as in E5 | App starts | blank page: `@vue/devtools-kit` (`getTimelineLayersStateFromStorage`) throws before `main.js` mounts; production build unaffected (E5) | known issue, outside scope |
+| E11 | README manual checks: web 1–3 (health through the proxy; API stopped, then EN; API started again, reload); API curls for 200, 404, 400, 413. Not rerun: invalid `PORT` and graceful shutdown (API untouched by this task) | 200 JSON; "API-ul nu răspunde" → "API unreachable"; page recovers; the README's statuses and bodies | `{"status":"ok",…}`; texts as expected; "API-ul funcționează" after restart; 200 with `nosniff`, 404, 400, 413 with the README's bodies | pass |
+| E12 | Dev server (`npm --prefix web run dev`), storage blocked as in E5 (simulated by patching `Storage.prototype`; a real browser setting not tried) | App starts | blank page: `@vue/devtools-kit` (`getTimelineLayersStateFromStorage`) throws twice, from the devtools plugin and from the pre-bundled `@vue/devtools-api` that pinia and vue-router load in dev, before `main.js` mounts; production build unaffected (E5) | fail (outside scope, see Known issues) |
 
 ## Failures
 
@@ -66,7 +66,7 @@ verdict: pass            # pass | fail
 
 | Description | Severity |
 | --- | --- |
-| In development only, `vite-plugin-vue-devtools` (from `web-foundation`) reads `localStorage` unguarded, so with storage blocked the dev server shows a blank page; the production build works (E12) | low |
+| In development only, `@vue/devtools-kit` (loaded by `vite-plugin-vue-devtools` and by `@vue/devtools-api` through pinia and vue-router) reads `localStorage` unguarded, so with storage blocked the dev server shows a blank page; the production build works (E12). Predates this task: `web/package.json`, its lock file and `vite.config.js` are unchanged on this branch. Reproduced only with a patched `Storage.prototype` | low |
 
 ## Decision
 

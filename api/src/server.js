@@ -11,7 +11,8 @@ try {
   process.exit(1);
 }
 
-const server = createApp().listen(config.port, (error) => {
+const app = createApp({ firebaseProjectId: config.firebaseProjectId });
+const server = app.listen(config.port, (error) => {
   if (error) {
     console.error(`Could not listen on port ${config.port}: ${error.message}`);
     process.exit(1);

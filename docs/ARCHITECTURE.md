@@ -28,11 +28,13 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | Module | Responsibility | Task |
 | --- | --- | --- |
 | `web/vite.config.js` | dev server proxy from `/api` to `http://localhost:3000` (SEC-8); vue-i18n compile-time flags; `vitest.config.js` merges it | web-foundation |
-| `web/src/main.js` | creates the app with Pinia, vue-i18n and the router; `App.vue` holds only `<RouterView />` | web-foundation |
+| `web/src/main.js` | creates the app with Pinia, vue-i18n and the router | web-foundation |
+| `web/src/App.vue` | a header with the language switcher above `<RouterView />`, on every page | web-i18n |
 | `web/src/router/index.js` | routes, each page loaded lazily (VUE-4); today only `/` | web-foundation |
 | `web/src/views/` | one component per page (VUE-1): `HomeView.vue` shows whether the API answers | web-foundation |
 | `web/src/api/http.js` | the only module that calls the API (VUE-3): `request`, `get`, and `ApiError { status, message, fields }` for every error response or network failure (`status` 0) | web-foundation |
-| `web/src/i18n/` | `createAppI18n(locale)` (Composition API mode, `ro` default and fallback) and the messages `ro.json`, `en.json` with the same keys (VUE-5) | web-foundation |
+| `web/src/i18n/` | `createAppI18n(locale = saved choice or ro)` (Composition API mode, `ro` fallback; sets `<html lang>`); `setLocale(localeRef, locale)`, the only function that changes the language, `<html lang>` and the saved choice; messages in `locales/<feature>/{ro,en}.json` with the same keys, one top-level key per file, equal to the folder name (VUE-5) | web-foundation, web-i18n |
+| `web/src/components/` | reusable components: `LanguageSwitcher.vue`, a RO/EN button group with a translated `aria-label` and `aria-pressed` | web-i18n |
 
 ## Data model
 
@@ -75,3 +77,6 @@ Each decision names the alternatives that were considered, as the course require
 | D13 | vue-i18n (Composition API mode, `ro` default and fallback) arrives with `web-foundation` instead of `web-i18n` | the standard's library (VUE-5); no temporary hard-coded text; `web-i18n` keeps the switcher and the saved choice | a hand-written translation composable (pluralization, formatting and fallback by hand) | web-foundation |
 | D14 | `npm --prefix web run lint` runs oxlint, ESLint and `prettier --check` without `--fix` or `--cache`; Prettier defaults as in the API (D11) | the lint command of `AGENTS.md` only checks and changes no file; one style in both parts | create-vue's `lint` with `--fix` and `--cache` and its Prettier preset (no semicolons, single quotes) | web-foundation |
 | D15 | Keep the dependency ranges create-vue 3.24.0 generated; Vitest 5 waits for its own task | a tested set; `npm install` already resolves the latest vue, vue-router, pinia and vite | raise every range to npm's latest, including the Vitest 5 major | web-foundation |
+| D16 | Translation files per feature, merged per language with an eager `import.meta.glob` and a shallow merge | built into Vite, no dependency; each feature owns its texts | `@intlify/unplugin-vue-i18n` (a dev dependency and build setup for a few small files); lazy loading per language (async switch for a few kB) | web-i18n |
+| D17 | The language choice is saved in `localStorage`, allow-listed on read; Romanian when nothing valid is saved, no browser-language detection | synchronous, works before sign-in; the brief is Romanian-first | the member profile (`users/{uid}.locale`, comes with `member-settings-ui`); the browser language on the first visit | web-i18n |
+| D18 | The switcher is a RO/EN button group | one tap, visible state for two languages | a `<select>` (two taps; better only for many languages) | web-i18n |

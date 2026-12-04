@@ -26,7 +26,7 @@ Move the messages into `web/src/i18n/locales/<feature>/{ro,en}.json` (`common`, 
 
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
-| 1 | `web/src/i18n/index.js` | modify | `SUPPORTED_LOCALES`, `buildMessages`, `readSavedLocale`, `setLocale`; factory reads the saved choice and sets `<html lang>` (R2–R6) |
+| 1 | `web/src/i18n/index.js` | modify | `SUPPORTED_LOCALES`, `setLocale`, private `buildMessages` and `readSavedLocale`; factory reads the saved choice and sets `<html lang>` (R2–R6) |
 | 2 | `web/src/i18n/locales/common/ro.json`, `en.json` | create | `common.appName` (was `app.name`) and `common.language` (group label) (R6, R7) |
 | 3 | `web/src/i18n/locales/home/ro.json`, `en.json` | move (`git mv` from `i18n/ro.json`, `i18n/en.json`) and edit | keep only `home` (R6) |
 | 4 | `web/src/components/LanguageSwitcher.vue` | create | RO/EN button group (R1, R7) |
@@ -51,16 +51,19 @@ Production files: rows 1–6, 8 files. `main.js` is not touched.
 
 ### Step 2. `i18n/index.js`
 
-Keep `DEFAULT_LOCALE`; add the exports below. `buildMessages` is pure (JS-8); the storage and `document` side effects stay in `readSavedLocale`, `setLocale` and the factory.
+Keep `DEFAULT_LOCALE`; add the code below. Only `SUPPORTED_LOCALES` and `setLocale` are exported (JS-6). `buildMessages` is pure (JS-8); the storage and `document` side effects stay in `readSavedLocale`, `setLocale` and the factory.
 
 ```javascript
 export const SUPPORTED_LOCALES = ["ro", "en"];
 const STORAGE_KEY = "household-cleaning.locale";
 
 // Each feature's locales/<feature>/<locale>.json; one top-level key per file, so a shallow merge is enough.
-const localeFiles = import.meta.glob("./locales/*/*.json", { eager: true, import: "default" });
+const localeFiles = import.meta.glob("./locales/*/*.json", {
+  eager: true,
+  import: "default",
+});
 
-export function buildMessages(files) {
+function buildMessages(files) {
   const messages = Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, {}]));
   for (const [path, content] of Object.entries(files)) {
     const locale = path.match(/\/(\w+)\.json$/)?.[1];
@@ -71,7 +74,7 @@ export function buildMessages(files) {
 ```
 
 ```javascript
-export function readSavedLocale() {
+function readSavedLocale() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     return SUPPORTED_LOCALES.includes(saved) ? saved : DEFAULT_LOCALE;
@@ -96,8 +99,8 @@ Factory: `createAppI18n(locale = readSavedLocale())` sets `document.documentElem
 
 ### Step 3. `LanguageSwitcher.vue` (VUE-1)
 
-- `<script setup>`: `const { locale, t } = useI18n();` (global composer); import `SUPPORTED_LOCALES`, `setLocale` from `@/i18n`.
-- Template: `<div role="group" :aria-label="t('common.language')" class="language-switcher">` with one `<button type="button">` per code: `:key="code"`, `:aria-pressed="locale === code"` (renders `"true"`/`"false"`), `:lang="code"`, `@click="setLocale(locale, code)"`, text `{{ code.toUpperCase() }}` (language codes, not translatable text).
+- `<script setup>`: `const { locale, t } = useI18n();` (global composer); import `SUPPORTED_LOCALES`, `setLocale` from `@/i18n`; `function choose(code) { setLocale(locale, code); }`. The handler lives in the script because the template unwraps refs: `setLocale(locale, code)` written in the template would pass the string, not the ref.
+- Template: `<div role="group" :aria-label="t('common.language')" class="language-switcher">` with one `<button type="button">` per code: `:key="code"`, `:aria-pressed="locale === code"` (renders `"true"`/`"false"`), `:lang="code"`, `@click="choose(code)"`, text `{{ code.toUpperCase() }}` (language codes, not translatable text).
 - Scoped CSS: group `display: inline-flex; gap: 0.25rem`; buttons `min-width: 44px; min-height: 44px` (VUE-6), a visible border, and `[aria-pressed="true"]` with bold text and a filled background, so the state does not rely on colour alone.
 
 ### Step 4. `App.vue`
@@ -111,12 +114,12 @@ Scoped CSS: `.app-header { display: flex; justify-content: flex-end; align-items
 
 ### Step 5. Tests
 
-Write T1–T5 (below), update `HomeView.spec.js` imports to `@/i18n/locales/home/{en,ro}.json`. Run test and lint; then `npm --prefix web run build` once, to confirm the glob bundles the JSON.
+Write T1–T5 (below), update `HomeView.spec.js` imports to `@/i18n/locales/home/{en,ro}.json`. Run `npm --prefix web run format`, then test and lint; then `npm --prefix web run build` once, to confirm the glob bundles the JSON.
 
 ## Interfaces and data
 
 - UI: a header on every page with a button group (label `common.language`), buttons RO and EN; the active one has `aria-pressed="true"`.
-- `@/i18n` exports: `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `buildMessages(files) → { ro, en }`, `readSavedLocale() → "ro" | "en"`, `setLocale(localeRef, locale)`, `createAppI18n(locale = readSavedLocale())`.
+- `@/i18n` exports: `DEFAULT_LOCALE`, `SUPPORTED_LOCALES`, `setLocale(localeRef, locale)` (takes the ref, not its value), `createAppI18n(locale = saved choice or "ro")`.
 - Browser storage: `localStorage["household-cleaning.locale"]` = `"ro"` | `"en"`; any other value is ignored.
 - Messages: `app.name` → `common.appName`; new `common.language`. No new dependency; no API change.
 
@@ -128,7 +131,7 @@ Write T1–T5 (below), update `HomeView.spec.js` imports to `@/i18n/locales/home
 | T2 | `src/i18n/__tests__/index.spec.js` | `setLocale(createAppI18n().global.locale, "en")`, then a new `createAppI18n()` ("reload") has locale `en` and `<html lang>` `en` | R2, R5 | new |
 | T3 | same | with no saved value, and with `"fr"` saved, `createAppI18n()` has locale `ro` | R3 | new |
 | T4 | same | `vi.spyOn(Storage.prototype, "getItem" / "setItem")` throwing `DOMException`: `createAppI18n()` is `ro`; `expect(() => setLocale(i18n.global.locale, "en")).not.toThrow()` and the locale is `en` | R4 | new |
-| T5 | `src/i18n/__tests__/locales.spec.js` | over `import.meta.glob("../locales/*/*.json")`: every folder has `ro.json` and `en.json` with the same flattened keys, and each file's only top-level key is its folder name | R6 | existing, rewritten (the file layout is the changed requirement, TEST-7) |
+| T5 | `src/i18n/__tests__/locales.spec.js` | over `import.meta.glob("../locales/*/*.json", { eager: true, import: "default" })`: every folder has `ro.json` and `en.json` with the same flattened keys, and each file's only top-level key is its folder name | R6 | existing, rewritten (the file layout is the changed requirement, TEST-7) |
 | — | `src/views/__tests__/HomeView.spec.js`, `src/api/__tests__/http.spec.js` | unchanged behaviour; HomeView only gets the new import paths | — | existing |
 
 Isolation (TEST-4): `index.spec.js` and `App.spec.js` run `localStorage.clear()`, `document.documentElement.lang = ""` and `vi.restoreAllMocks()` in `afterEach` (`App.spec.js` also `vi.resetAllMocks()` for `get`).

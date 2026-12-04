@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import catalog from "../src/catalog/catalog.json" with { type: "json" };
+import { CATALOG_KEY_PATTERN } from "../src/routes/catalog.js";
 
 const LIST_KINDS = [
   "roomTypes",
@@ -20,6 +21,9 @@ function isIntegerIn(value, min, max) {
 test("the catalog source holds the MVP library with unique ids and valid references", () => {
   for (const kind of LIST_KINDS) {
     assert.equal(idsOf(kind).size, catalog[kind].length, `${kind} ids repeat`);
+    for (const { id } of catalog[kind]) {
+      assert.match(id, CATALOG_KEY_PATTERN);
+    }
   }
   assert.equal(catalog.roomTypes.length, 9);
   assert.equal(catalog.appliances.length, 15);

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { get } from "@/api/http.js";
@@ -11,7 +12,13 @@ import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import App from "../App.vue";
 
-vi.mock("@/api/http.js", () => ({ get: vi.fn() }));
+// ApiError stays real: the stores import it.
+vi.mock("@/api/http.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  get: vi.fn(),
+}));
+// No household ID, whatever web/.env.local holds on this machine: the rooms page goes to its error state.
+vi.mock("@/config.js", () => ({ getHouseholdId: () => null }));
 
 const originalWidth = window.innerWidth;
 
@@ -27,7 +34,7 @@ async function mountApp(path = "/", width = 1280) {
   const wrapper = mount(App, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n("ro"), createAppVuetify(), router],
+      plugins: [createAppI18n("ro"), createAppVuetify(), router, createPinia()],
     },
   });
   await flushPromises();

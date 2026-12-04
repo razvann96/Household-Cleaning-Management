@@ -9,10 +9,11 @@
     "dev": "node --env-file=.env src/server.js",
     "start": "node src/server.js",
     "seed:catalog": "node --env-file=.env src/catalog/seed.js",
+    "seed": "node --env-file=.env src/seed/cli.js",
     "lint": "eslint . && prettier --check --log-level warn .",
     "format": "prettier --write .",
     "test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\"",
-    "emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning"
+    "emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning --import=../emulator-data --export-on-exit"
   },
   "dependencies": {
     "express": "^5.3.0",

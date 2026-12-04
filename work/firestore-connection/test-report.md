@@ -27,7 +27,7 @@ verdict: pass            # pass | fail
 | T4 | yes (`api/test/health-ready.test.js`) | pass |
 | T5 | yes (`api/test/health-ready.test.js`) | pass |
 | T6 | yes (`api/test/firestore-rules.test.js`) | pass |
-| 7 existing (`app`, `config`, `errors`) | yes, unchanged | pass |
+| 7 existing (`app`, `config`, `errors`) | yes, unchanged (`git diff main -- api/test`: additions only) | pass |
 
 ## Acceptance criteria
 
@@ -54,11 +54,12 @@ verdict: pass            # pass | fail
 | E7 | user signed up on the Auth emulator; REST create and get with its ID token | 403 for both (deny all, signed in or not) | 403 `false for 'create'`, 403 `false for 'get'` | pass |
 | E8 | kill the emulators; `curl /api/health/ready` | 503 `{"error":"Database unavailable"}` within about 3 s; cause only in the server log | 503 with exactly that body after 3.1 s; log: `timed out after 3000 ms` with stack, nothing in the body | pass |
 | E9 | `curl /api/health` with the emulators down | 200 | 200 | pass |
-| E10 | restart the emulators; call `/ready` again, without restarting the API | 200 again | first call after "All emulators ready" 503 (timeout), next call 200 in 4 ms | pass |
+| E10 | restart the emulators; call `/ready` again, without restarting the API | 200 again | first call after the restart 503 (timeout), next call 200 in 4 ms | pass |
 | E11 | `PORT=3001 node src/server.js` with no `.env` (no project ID); `/ready`, `/health` | API starts; 503 fixed body; liveness 200 | starts; 503 `{"error":"Database unavailable"}`; log `FIREBASE_PROJECT_ID is not set`; 200 | pass |
 | E12 | Emulator UI while `run emulators` runs | http://127.0.0.1:4000 answers | 200 | pass |
+| E13 | the four manual curls in `README.md` (`/api/health`, `/api/missing`, invalid JSON, body over 100 kB) | 200, 404, 400, 413 in the error format | 200, 404, 400, 413 with the documented messages | pass |
 
-Cleanup: API servers, emulators and Java stopped (no listener on 3000, 3001, 4000, 8080, 9099); `api/.env` and the new `api/firebase-debug.log` deleted; emulator data was in memory only; `git status` clean.
+Cleanup: API servers, emulators and Java stopped (no listener on 3000, 3001, 4000, 8080, 9099); no `.env` was used for E13; `api/.env` and the new `api/firebase-debug.log` deleted; emulator data was in memory only; `git status` clean.
 
 ## Failures
 

@@ -35,7 +35,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Tests:
   - T2: `setLocale(…, "en")`, then a new `createAppI18n()` starts in `en` and `<html lang>` is `en`
   - T3: no saved value, then `"fr"` saved: both start in `DEFAULT_LOCALE` (`ro`)
-  - T4: `Storage.prototype.getItem`/`setItem` throw `SecurityError`: factory starts in `ro`, `setLocale` does not throw and switches to `en`; it also asserts both spies were called, so the blocked path is really exercised (Node 24 has its own `localStorage`; the jsdom one is the one in use)
+  - T4: `Storage.prototype.getItem`/`setItem` throw `SecurityError`: factory starts in `ro`, `setLocale` does not throw and switches to `en`; it also asserts both spies were called, so the blocked path is really exercised
 - Review focus: the two `try`/`catch` blocks around storage (R4); `setLocale` sets the locale and `<html lang>` before touching storage, so a blocked storage never stops the switch.
 - Deviation from the plan: none.
 
@@ -43,7 +43,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `b56290e` feat(i18n): add the RO/EN language switcher component
 - Changes: `web/src/components/LanguageSwitcher.vue`: new; `role="group"` with `aria-label` from `common.language`, one button per locale with `lang`, `aria-pressed`, text `RO`/`EN`; scoped CSS, buttons ≥ 44×44 px, active button bold on a filled background
-- Decisions: active colours `#1f2937` on `#ffffff`; inactive buttons inherit the text colour with a `currentColor` border, since the app has no theme yet (`web-layout-shell`).
+- Decisions: active button: white text on a `#1f2937` background; inactive buttons inherit the text colour with a `currentColor` border, since the app has no theme yet (`web-layout-shell`).
 - Tests: covered by T1 in increment 4 (the component is first rendered there).
 - Review focus: `choose` passes the ref (`locale`), not its value; written in the script on purpose.
 - Deviation from the plan: none.
@@ -57,6 +57,15 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: T1 follows critique S2 and S3: it starts in `ro` with the API mocked as unreachable, asserts the status text (not the `<h1>`, identical in both languages), clicks EN, then clicks RO again. Buttons are found by their `lang` attribute, not by text.
 - Tests: T1: Romanian status → click EN → English status, group `aria-label` = `en.common.language`, EN `aria-pressed="true"`, RO `"false"`, `<html lang>` `en` → click RO → Romanian status, RO pressed, `<html lang>` `ro`.
 - Review focus: `afterEach` resets the storage and `<html lang>`, since `setLocale` writes both (TEST-4).
+- Deviation from the plan: none.
+
+## Increment 5: step 2, T2 strengthened
+
+- Commit: `2894784` test(i18n): check that a reload sets html lang from the saved language
+- Changes: `web/src/i18n/__tests__/index.spec.js`: T2 clears `<html lang>` between `setLocale` and the second `createAppI18n()`
+- Decisions: found while checking the work: `setLocale` had already set `<html lang>` to `en`, so T2's assertion could not catch a factory that skips it. With the reset, T2 covers R5 at startup, as the plan assigns.
+- Tests: T2 (changed).
+- Review focus: none beyond the one line.
 - Deviation from the plan: none.
 
 ## Commands

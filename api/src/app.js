@@ -4,23 +4,29 @@ import morgan from "morgan";
 import { createCatalogStore } from "./db/catalog.js";
 import { pingDatabase } from "./db/firestore.js";
 import { createHouseholdStore } from "./db/households.js";
+import { createUserStore } from "./db/users.js";
+import { authenticate } from "./middleware/auth.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { createCatalogRouter } from "./routes/catalog.js";
 import { createHealthRouter } from "./routes/health.js";
 import { createHouseholdsRouter } from "./routes/households.js";
+import { createMeRouter } from "./routes/me.js";
 
 const READY_TIMEOUT_MS = 3000;
 
-// checkDatabase, readyTimeoutMs, householdStore and now exist for tests; the server passes only the project ID.
+// checkDatabase, readyTimeoutMs, householdStore, userStore and now exist for tests; the server passes
+// only the project ID.
 export function createApp({
   logRequests = true,
   firebaseProjectId = null,
   checkDatabase = () => pingDatabase(firebaseProjectId),
   readyTimeoutMs = READY_TIMEOUT_MS,
   householdStore = createHouseholdStore(firebaseProjectId),
+  userStore = createUserStore(firebaseProjectId),
   now = () => new Date(),
 } = {}) {
   const app = express();
+  const requireAuth = authenticate({ projectId: firebaseProjectId });
 
   // First, so that 404, 413 and 500 responses carry the security headers too.
   app.use(helmet());
@@ -36,6 +42,7 @@ export function createApp({
       catalogStore: createCatalogStore(firebaseProjectId),
     }),
   );
+  app.use("/api/me", requireAuth, createMeRouter({ userStore }));
   app.use("/api/households", createHouseholdsRouter({ householdStore, now }));
 
   app.use(notFound);

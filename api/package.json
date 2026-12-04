@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "lint": "eslint . && prettier --check --log-level warn .",
     "format": "prettier --write .",
-    "test": "node --test"
+    "test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\"",
+    "emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning"
   },
   "dependencies": {
     "express": "^5.3.0",

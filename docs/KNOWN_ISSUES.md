@@ -12,3 +12,5 @@ Bugs and limitations that are known but not fixed. Each item names the task in w
 | KI-firestore-connection-2 | A terminal or agent process started before the JDK install does not see `java`, so `npm --prefix api test` and `run emulators` fail until it is restarted | low | firestore-connection | open |
 | KI-firestore-connection-3 | `npm audit` in `api/` reports 14 advisories (13 moderate, 1 high), all through the development dependency `firebase-tools`; `npm audit fix --force` would downgrade it to 13.x; runtime dependencies have none (`npm audit --omit=dev`: 0) | low | firestore-connection | open |
 | KI-chore-catalog-api-1 | `GET /api/catalog/templates` returns the summaries in document-ID order (apartment, house, studio), not by size; `onboarding-ui` can sort on the client | low | chore-catalog-api | open |
+| KI-read-api-1 | The read routes are open: any caller reads any household until `auth-api` (TD-read-api-1) | medium | read-api | open |
+| KI-read-api-2 | `choreCount` is read as stored and stays 0 until `rooms-write-api` and `chores-write-api` maintain it | low | read-api | open |

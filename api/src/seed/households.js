@@ -28,7 +28,6 @@ export function generateDemoHouseholds({ catalog, names, now }) {
 }
 
 function generateHousehold(demo, { catalog, names, now }) {
-  // TODO(TD-seed-data-1): fake uids with no Auth user or users/{uid} profile (auth-api).
   const memberIds = Array.from(
     { length: demo.members },
     (_, index) => `${demo.id}-${index + 1}`,

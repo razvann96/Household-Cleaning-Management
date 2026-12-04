@@ -45,6 +45,18 @@ test("the seed refuses a project without the demo- prefix", async () => {
   assert.match(errors[0], /must start with "demo-"/);
 });
 
+test("the seed refuses to write without an Auth emulator host", async () => {
+  const { errors, log } = recordingLog();
+  const env = {
+    FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST,
+    FIREBASE_PROJECT_ID: PROJECT_ID,
+  };
+
+  assert.equal(await seedDemo({ env, log }), 1);
+  assert.match(errors[0], /FIREBASE_AUTH_EMULATOR_HOST is not set/);
+  assert.equal(await storedHouseholds(), 0);
+});
+
 test("the token command refuses a missing Auth emulator host and a non-demo project", async () => {
   const { errors, log } = recordingLog();
   const noAuthHost = { FIREBASE_PROJECT_ID: PROJECT_ID };

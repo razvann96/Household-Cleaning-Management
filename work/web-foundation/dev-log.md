@@ -30,7 +30,7 @@ Commit grouping (deviation, applies to all increments): the plan's steps are com
   - `web/.prettierrc.json`: `{}`; `web/.editorconfig`: `max_line_length = 100` removed; `web/.prettierignore`: new, `package-lock.json` and `coverage/`
   - `web/eslint.config.js`: `app/project-rules` (`eqeqeq`, `prefer-const`, `no-var`, `curly`) appended after `skipFormatting`
   - all other generated files (demo components, `main.js`, `vite.config.js`, …): reformatted by `npm run format` only
-- Decisions: `lint:prettier` is declared before `format`, so `run-s "lint:*"` runs oxlint, ESLint, then Prettier
+- Decisions: `run-s "lint:*"` runs in declaration order: oxlint, ESLint, then Prettier; `format` was moved after them only for readability
 - Tests: unchanged (`HelloWorld.spec.js`); `npx eslint --print-config src/main.js` shows the four rules active at level 2
 - Review focus: `package.json` scripts (no `--fix`, no `--cache`) and the rule block position in `eslint.config.js`; the rest of the diff is formatting
 - Deviation from the plan: committed together (see the note above)
@@ -59,7 +59,7 @@ Commit grouping (deviation, applies to all increments): the plan's steps are com
 - Changes: `web/src/i18n/index.js`: `DEFAULT_LOCALE`, `createAppI18n(locale)`; `web/src/i18n/ro.json`, `en.json`: the five keys of the plan; `web/src/i18n/__tests__/locales.spec.js`: new
 - Decisions: none
 - Tests: T6 flattened, sorted keys of `ro.json` and `en.json` are equal
-- Review focus: Romanian diacritics (ș/ț with comma below) and the `…` character in `ro.json`
+- Review focus: Romanian diacritics and the `…` character in `ro.json` (checked: comma-below ș/ț, no cedilla ş/ţ)
 - Deviation from the plan: none
 
 ## Increment 6: plan steps "2. Remove the demo content" and "8. App, router and home page"
@@ -91,5 +91,6 @@ Commit grouping (deviation, applies to all increments): the plan's steps are com
 ## Notes for testing
 
 - Start the API without `.env`: `PORT=3000 node api/src/server.js` (or `npm --prefix api run dev` with `api/.env` from `.env.example`), then `npm --prefix web run dev`.
-- Checked with curl through the dev server (no browser): `GET http://localhost:5173/api/health` with the API up → `200 {"status":"ok","uptimeSeconds":2}`; `GET http://localhost:5173/` → `lang="ro"` and the new title. With the API stopped, the proxy answers `502 Bad Gateway` with `Content-Type: text/plain` (the plan expected a 500); the client turns it into `ApiError` 502, so the page should show "API-ul nu răspunde".
-- Not checked: the rendered page in a browser (manual steps 2 and 3 in the plan), and the layout at 360 px.
+- Checked with curl through the dev server: `GET http://localhost:5173/api/health` with the API up → `200 {"status":"ok","uptimeSeconds":2}` (manual step 1); `GET http://localhost:5173/` → `lang="ro"` and the new title. With the API stopped, the proxy answers `502 Bad Gateway` with `Content-Type: text/plain` (the plan expected a 500).
+- Checked in a browser (Playwright, Chromium, 360 × 740): with the API up, `/` shows "Household Cleaning" and "API-ul funcționează / Pornit de 7 s", with no console warning (manual step 2); after stopping the API and reloading, "API-ul nu răspunde" (manual step 3). The only console entry is the browser's own "Failed to load resource … 502" for `/api/health`, which is expected.
+- Not checked: touch targets (the page has no interactive element yet).

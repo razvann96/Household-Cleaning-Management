@@ -31,7 +31,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: `writeCatalog` returns the counts for all five kinds from the source (`Object.fromEntries` over `COLLECTIONS`), used by the seed log and checked by T4.
 - Tests: T4: `store.write` twice; after the second write each list holds exactly the source ids, the template summaries hold the 3 template ids, and every list, summary and template read deep-equals the read after the first write; the returned counts are 9/15/10/54/3.
 - Review focus: `getDb` is called only inside the methods (D20); a full `set` without merge makes the second run identical (R3); `listItems(kind)` is only called with the four fixed kinds of the router.
-- Deviation from the plan: none.
+- Deviation from the plan: steps 2 and 3 share one commit, because T4 exercises both and `templates.js` has no caller before the store. Impact: none.
 
 ## Increment 3: step 4 "Router" + T5–T8
 

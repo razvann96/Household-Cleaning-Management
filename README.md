@@ -17,6 +17,7 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
 | Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
 | Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
+| Read routes, open until `auth-api`: a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), with `?roomId=<id>` and `?due=overdue\|today\|upcoming` (calendar day in the household's time zone). Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
@@ -113,6 +114,20 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   curl -i http://localhost:3000/api/catalog/templates/studio
   # 404 {"error":"Template not found"}
   curl -i http://localhost:3000/api/catalog/templates/nope
+  ```
+- Households, with the emulators running (the API reads the emulator when `api/.env` points to it) and a `households/h1` document with `name`, `timezone`, `ownerId`, `members`, plus `rooms` and `chores` subcollections written by hand (for example in the Emulator UI at `http://127.0.0.1:4000`; `seed-data` will fill them later):
+
+  ```bash
+  # 200 with id, name, timezone, ownerId, members; no memberIds
+  curl -i http://localhost:3000/api/households/h1
+  # 200, rooms by name with appliances and choreCount
+  curl -i http://localhost:3000/api/households/h1/rooms
+  # 200, chores by nextDueAt (never-due last); only today's, by the household's time zone
+  curl -i "http://localhost:3000/api/households/h1/chores?due=today"
+  # 400 with fields.due
+  curl -i "http://localhost:3000/api/households/h1/chores?due=soon"
+  # 404 {"error":"Household not found"}
+  curl -i http://localhost:3000/api/households/nope
   ```
 - Security rules: with the emulators running, a read without a token, `curl -i "http://127.0.0.1:8080/v1/projects/demo-household-cleaning/databases/(default)/documents/households/x"`, answers 403 `PERMISSION_DENIED`.
 - Invalid configuration: set `PORT=abc` in `api/.env` and run `npm --prefix api run dev`: it prints `PORT must be an integer from 1 to 65535, got "abc"`, without a stack trace, and exits with code 1. Set `PORT=3000` again afterwards.

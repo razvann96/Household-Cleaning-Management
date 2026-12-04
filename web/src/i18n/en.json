@@ -1,0 +1,11 @@
+{
+  "app": {
+    "name": "Household Cleaning"
+  },
+  "home": {
+    "checking": "Checking the API…",
+    "apiWorking": "API is working",
+    "uptime": "Up for {seconds} s",
+    "apiUnreachable": "API unreachable"
+  }
+}

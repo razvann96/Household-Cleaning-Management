@@ -41,10 +41,10 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `c09d62d` feat(api): generate the demo households with 60 days of history
 - Changes: `api/src/seed/households.js`: `generateDemoHouseholds`, members, rooms, chores, fixed rules; `api/src/seed/history.js`: `buildHistory`, completions, `lastDoneAt`, `nextDueAt`; `api/src/routes/households.js`: `export const ID_PATTERN` (from step 8, needed by T4); `api/test/seed-generate.test.js`: new
-- Decisions: `TIME_ZONE` and the seeded `faker` are passed to `buildHistory` rather than imported, to avoid a circular import between the two files. The latest completion of a fixed chore is `done` or `partial` (as for elastic chores), not always `done`; `lastDoneAt` stays correct either way. For fixed chores `nextDueAt` is the loop's first occurrence from today on, which equals `nextDueAt(recurrence, lastDoneAt)`. `doneAt` = local midnight + 08:00 to 21:59 (minute precision)
+- Decisions: `TIME_ZONE` and the seeded `faker` are passed to `buildHistory` rather than imported, to avoid a circular import between the two files. For fixed chores `nextDueAt` is the loop's first occurrence from today on, which equals `nextDueAt(recurrence, lastDoneAt)`. `doneAt` = local midnight + 08:00 to 21:59 (minute precision)
 - Tests: T3 two runs with the same `NOW` are `deepEqual`; T4 both recurrence types, every fixed rule gives a next date, titles and room copies, `choreCount`, `lastDoneAt` = latest done/partial `doneAt`, all four statuses, every `doneAt` in `[NOW − 60 days, NOW)`, every ID matches `ID_PATTERN`
 - Review focus: `elasticDays` (backwards from the due offset, jitter); `withFixedRules` counters (2nd, 4th... weekly and monthly chores); faker call order decides the output, so any reordering changes the data (T3 still passes)
-- Deviation from the plan: steps 4 and 5 in one commit (the generator calls `buildHistory`); the `ID_PATTERN` export moved here from step 8. Impact: none on behaviour
+- Deviation from the plan: steps 4 and 5 in one commit (the generator calls `buildHistory`); the `ID_PATTERN` export moved here from step 8 (impact: none on behaviour). The latest completion of a fixed chore is `done` or `partial`, like an elastic chore's, where Step 5 says `done` (impact: none on `lastDoneAt` or `nextDueAt`). The two files are 254 lines against about 160 planned, which puts the task over budget; the user accepted it (see Budget)
 
 ## Increment 5: plan step "6. Storage: replaceHousehold"
 
@@ -84,7 +84,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 ## Budget
 
-The task is over the line budget: 408 changed production lines (budget about 300; plan estimate 295) in 10 files. The generator files came to 254 lines against about 160 planned, because Prettier at 80 columns spreads calls over several lines and the files carry why-comments; the logic is as planned. The user accepted the overrun on 2026-12-04 rather than trimming or splitting the task.
+The task is over the line budget: 409 changed production lines (budget about 300; plan estimate 295) in 10 files. The generator files came to 254 lines against about 160 planned, because Prettier at 80 columns spreads calls over several lines and the files carry why-comments; the logic is as planned. The user accepted the overrun on 2026-12-04 rather than trimming or splitting the task.
 
 ## Commands
 
@@ -96,6 +96,7 @@ The task is over the line budget: 408 changed production lines (budget about 300
 ## Notes for testing
 
 - Create `api/.env` from `api/.env.example` (it has `FIREBASE_PROJECT_ID=demo-household-cleaning` and `FIRESTORE_EMULATOR_HOST`). Run `npm --prefix api run emulators`, then `npm --prefix api run seed`: it prints `demo-apartment: 7 rooms, 56 chores, … completions` and `demo-studio: 4 rooms, 32 chores, … completions` (completion counts depend on the day).
-- Checked during development: seed → `firebase emulators:export ../emulator-data` → restart: the import loads `demo-apartment`; `git status` does not list `emulator-data/`. Not checked: Ctrl+C on Windows through npm ("Terminate batch job?"), which should export on exit (answer `N`).
+- Checked during development, with no `api/.env` on this machine: `node src/seed/cli.js` with the variables inline (exit 0, both count lines), then `firebase emulators:export ../emulator-data`, then a restart with `npm run emulators`: the import loaded `demo-apartment`; `git status` does not list `emulator-data/`.
+- Not checked, left for testing: `npm --prefix api run seed` through the script and `.env`; `--export-on-exit` on Ctrl+C on Windows ("Terminate batch job?": answer `N`); `demo-studio` and the `catalog*` collections after a restart (the catalog was not seeded).
 - Without `FIRESTORE_EMULATOR_HOST` the command prints the DATA-7 error and exits 1.
 - The web app needs `VITE_DEMO_HOUSEHOLD_ID=demo-apartment` (or `demo-studio`) to show the seeded rooms.

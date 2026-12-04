@@ -12,8 +12,11 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Readiness check: 200 `{ "status": "ready" }` when Firestore answers within 3 s; otherwise 503 `{ "error": "Database unavailable" }` (no project ID, a failed check or a timeout; the cause goes only to the server log). The API starts without any Firebase configuration | `GET /api/health/ready` | firestore-connection |
 | Firestore security rules that deny every read and write from browsers; only the API reaches the database, through the Admin SDK | `firestore.rules` | firestore-connection |
 | Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection |
-| Home page that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" | `http://localhost:5173/` | web-foundation |
-| Language switcher: RO and EN buttons in a header above every page; the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | header of every page | web-i18n |
+| Settings page with a "system status" block that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" (it was the home page until `web-layout-shell`) | `http://localhost:5173/settings` | web-foundation, web-layout-shell |
+| Responsive app shell (Vuetify 4): from 960 px wide up a sidebar, below it a top bar plus a bottom navigation (links at least 44 px high), with Today, Rooms, History and Settings; each link has an icon and a visible label, the current page has `aria-current="page"` and is bold. Today, Rooms and History are placeholders ("This page will be available soon") until their tasks | every page; routes `/`, `/rooms`, `/history`, `/settings` | web-layout-shell |
+| Not-found page for any unknown path, inside the shell, with a link back to Today | any other path, for example `/nope` | web-layout-shell |
+| Reusable `BasePage` (title and content) and `BaseState` (loading, empty or error message with the right ARIA role) components | `web/src/components/` | web-layout-shell |
+| Language switcher: RO and EN buttons inside the navigation (sidebar, or the top bar on small screens); the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | navigation of every page | web-i18n, web-layout-shell |
 | Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
 | Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
 | Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
@@ -54,7 +57,7 @@ npm --prefix api run dev          # API on http://localhost:3000/api, with api/.
 npm --prefix web run dev          # web app on http://localhost:5173, /api proxied to the API on port 3000
 ```
 
-Start the emulators first (with `api/.env` from the example, the API uses them), then write the catalog once per emulator session with `npm --prefix api run seed:catalog` (emulator data is in memory only), then the API: the web app's home page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
+Start the emulators first (with `api/.env` from the example, the API uses them), then write the catalog once per emulator session with `npm --prefix api run seed:catalog` (emulator data is in memory only), then the API: the web app's Settings page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
 
 `npm --prefix api start` runs the API without loading `api/.env`. Ctrl+C stops the API cleanly: it prints `SIGINT received, shutting down`, closes the port and exits with code 0 (after 10 seconds it exits with code 1 if a request is still open).
 
@@ -76,11 +79,13 @@ npm --prefix web run format                 # rewrites the web files in Prettier
 With `npm --prefix api run dev` and `npm --prefix web run dev` running:
 
 1. Open `http://localhost:5173/api/health`: the API's 200 JSON `{"status":"ok","uptimeSeconds":...}` comes through the proxy.
-2. Open `http://localhost:5173/`: "Household Cleaning" and "API-ul funcționează" with "Pornit de ... s"; no horizontal scroll at 360 px.
+2. Open `http://localhost:5173/settings`: "Setări", a "Starea sistemului" block with "API-ul funcționează" and "Pornit de ... s"; no horizontal scroll at 360 px.
 3. Stop the API and reload: "API-ul nu răspunde" (the proxy answers 502 with a plain-text body). Start the API again and reload: the page recovers.
 4. With empty browser storage, RO is pressed. Click EN: the texts switch to English without a reload and `<html lang="en">`. Reload: still English. Click RO: back to Romanian.
 5. In DevTools → Application → Local Storage, set `household-cleaning.locale` to `fr` and reload: the page starts in Romanian.
-6. At 360, 768 and 1440 px the header stays on one line, without horizontal scroll, and the buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
+6. At 360, 768 and 1440 px there is no horizontal scroll and the language buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
+7. Open `http://localhost:5173/rooms` at 1280 px: a sidebar with four links (icon and label), no bottom bar, only "Camere" bold with `aria-current="page"`. At 360 px: a top bar with RO and EN, a bottom bar with four links at least 44 px high and no sidebar. The layout changes between 959 px and 960 px.
+8. Open `http://localhost:5173/nope`: a not-found message and a link to Today inside the shell; the link opens `/`.
 
 #### API
 

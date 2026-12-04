@@ -41,14 +41,15 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 
 | Module | Responsibility | Task |
 | --- | --- | --- |
-| `web/vite.config.js` | dev server proxy from `/api` to `http://localhost:3000` (SEC-8); vue-i18n compile-time flags; `vitest.config.js` merges it | web-foundation |
-| `web/src/main.js` | creates the app with Pinia, vue-i18n and the router | web-foundation |
-| `web/src/App.vue` | a header with the language switcher above `<RouterView />`, on every page | web-i18n |
-| `web/src/router/index.js` | routes, each page loaded lazily (VUE-4); today only `/` | web-foundation |
-| `web/src/views/` | one component per page (VUE-1): `HomeView.vue` shows whether the API answers | web-foundation |
+| `web/vite.config.js` | dev server proxy from `/api` to `http://localhost:3000` (SEC-8); vue-i18n compile-time flags and `vite-plugin-vuetify` (development tool); `vitest.config.js` merges it, inlines `vuetify` under `test.server.deps`, and loads `vitest.setup.js` (a `ResizeObserver` stub for jsdom) | web-foundation, web-layout-shell |
+| `web/src/main.js` | creates the app with Pinia, vue-i18n, the router and Vuetify | web-foundation, web-layout-shell |
+| `web/src/plugins/vuetify.js` | `createAppVuetify()`, a factory (a singleton would leak between tests, TEST-4): 960 px `mobileBreakpoint` and a calm light theme (primary `#2F6F6A`, AA contrast checked) | web-layout-shell |
+| `web/src/App.vue` | the `v-app` shell: `AppNavigation` (sidebar, or top bar plus bottom navigation) around a `<main>` with `<RouterView />`, on every page | web-i18n, web-layout-shell |
+| `web/src/router/index.js` | routes, each page loaded lazily (VUE-4): `/` (Today), `/rooms`, `/history`, `/settings` and a catch-all not-found route | web-foundation, web-layout-shell |
+| `web/src/views/` | one component per page (VUE-1): `PlaceholderView.vue` (Today, Rooms, History; `TD-web-layout-shell-1`), `SettingsView.vue` (the system status, `TD-web-layout-shell-2`), `NotFoundView.vue` | web-foundation, web-layout-shell |
 | `web/src/api/http.js` | the only module that calls the API (VUE-3): `request`, `get`, and `ApiError { status, message, fields }` for every error response or network failure (`status` 0) | web-foundation |
 | `web/src/i18n/` | `createAppI18n(locale = saved choice or ro)` (Composition API mode, `ro` fallback; sets `<html lang>`); `setLocale(localeRef, locale)`, the only function that changes the language, `<html lang>` and the saved choice; messages in `locales/<feature>/{ro,en}.json` with the same keys, one top-level key per file, equal to the folder name (VUE-5) | web-foundation, web-i18n |
-| `web/src/components/` | reusable components: `LanguageSwitcher.vue`, a RO/EN button group with a translated `aria-label` and `aria-pressed` | web-i18n |
+| `web/src/components/` | reusable components: `LanguageSwitcher.vue`, a RO/EN button group with a translated `aria-label` and `aria-pressed` (web-i18n); `AppNavigation.vue`, one items array rendered as a `v-navigation-drawer` or a `v-bottom-navigation` by `useDisplay().mobile`, with four inline-SVG icon components; `BasePage.vue` (title and content); `BaseState.vue` (loading, empty or error text, `role="alert"` only for errors) | web-i18n, web-layout-shell |
 
 ## Data model
 
@@ -68,7 +69,7 @@ Mostly planned; the catalog collections exist (`chore-catalog-api`); each task t
 
 Every request passes, in this order: `helmet` (so error responses carry the security headers too), `morgan`, `express.json` with a 100 kB limit, the routers, `notFound`, `errorHandler` (api-foundation).
 
-In the web app (web-foundation): the home page calls `get("/health")` from `api/http.js`; in development the Vite server proxies `/api` to the API; an error response or network failure arrives as `ApiError`, and the page shows a translated message, never `error.message`.
+In the web app (web-foundation, web-layout-shell): the Settings page calls `get("/health")` from `api/http.js`; in development the Vite server proxies `/api` to the API; an error response or network failure arrives as `ApiError`, and the page shows a translated message, never `error.message`.
 
 Planned: a click in the web app calls a Pinia action; the API client adds the ID token; an Express route runs `authenticate` and `requireMember`, validates the input and calls the storage functions, which read or write Firestore; the JSON response updates the store, and the page shows the change.
 
@@ -108,3 +109,6 @@ Each decision names the alternatives that were considered, as the course require
 | D28 | Chores are read whole and sorted and filtered (`roomId`, `due`) in memory; never-due chores sort last | Firestore `orderBy` skips documents without the field; a household has tens of chores; no composite index | `orderBy('nextDueAt')` plus queries (drops never-due chores, needs indexes) | read-api |
 | D29 | `due` (`overdue`, `today`, `upcoming`) is computed on the server by calendar day in the household's `timezone`, with `Intl.DateTimeFormat` | matches the badges of the web app; no client time-zone logic, no new dependency | `dueBefore=<ISO>` (time-zone logic in every client); Luxon or date-fns-tz (new dependency) | read-api |
 | D30 | `choreCount` is read as stored; the write APIs maintain it | one read per route (DATA-3) | counting chores at read time (extra reads) | read-api |
+| D31 | The UI library is Vuetify 4 (`vuetify` is the one runtime dependency; `vite-plugin-vuetify` is a development tool); its `mobileBreakpoint` is set to 960 px | the course's recommended library, with a ready sidebar, bottom navigation and breakpoints; Vuetify 4's default would switch at 1145 px | Tailwind v4 with hand-made components; plain CSS | web-layout-shell |
+| D32 | Navigation icons are four inline-SVG components passed to `v-icon`; no icon package | an icon package would be a second runtime dependency (over the budget) | `@mdi/font` or `@mdi/js`; `lucide-vue-next` | web-layout-shell |
+| D33 | Only one navigation is in the DOM (`v-if`/`v-else` on `useDisplay().mobile`); all text goes through vue-i18n, never Vuetify's own labels | no hidden duplicate links for assistive technology; one translation mechanism (D13) | CSS-only hiding of both navigations | web-layout-shell |

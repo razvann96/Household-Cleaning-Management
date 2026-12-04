@@ -9,22 +9,22 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Health check: `{ "status": "ok", "uptimeSeconds": <integer> }`, without touching any database | `GET /api/health` | api-foundation |
 | Errors as JSON `{ "error": "<message>" }`: 404 for unknown routes, 400 for invalid JSON, 413 for a JSON body over 100 kB, 500 for any unexpected error (the stack trace goes only to the server log) | every API route | api-foundation |
 | Security headers (helmet) on every response and one log line per request (morgan, `dev` format) | every API route | api-foundation |
+| Home page that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable"; shown in Romanian (the English messages exist; the language switcher arrives with `web-i18n`) | `http://localhost:5173/` | web-foundation |
+| Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
 
-- Node.js 22 or newer, with npm
+- Node.js 22.18 or a later 22.x, or 24.12 or newer, with npm (the range in `web/package.json`)
 - Java (JDK 21), for the Firebase emulators (from `firestore-connection`)
 - A Firebase project with Cloud Firestore and Authentication (Google sign-in) (from `firestore-connection` and the authentication tasks)
 - Git and the GitHub CLI (`gh`), for the pull requests of the workflow
 
 ## Setup
 
-The `web/` folder arrives with `web-foundation`; until then, install only the API.
-
 ```bash
 npm --prefix api ci
 cp api/.env.example api/.env      # PowerShell: Copy-Item api/.env.example api/.env
-npm --prefix web ci               # from web-foundation on
+npm --prefix web ci
 ```
 
 ## Configuration
@@ -34,14 +34,16 @@ npm --prefix web ci               # from web-foundation on
 | `api/.env` | API settings, created from `api/.env.example` and read by `npm --prefix api run dev`; the file must exist | none |
 | `PORT` (in `api/.env`) | port of the API, an integer from 1 to 65535; any other value stops the startup with a message naming `PORT`; the web app's proxy expects 3000 | 3000 |
 | `GOOGLE_APPLICATION_CREDENTIALS` (in `api/.env`) | path of the service-account key, which stays outside the repository (from `firestore-connection`) | none |
-| `web/.env.local` | Firebase web configuration, created from `web/.env.example` (from `web-foundation`) | none |
+| `web/.env.local` | Firebase web configuration, created from `web/.env.example` (from `auth-web-google`) | none |
 
 ## Run
 
 ```bash
 npm --prefix api run dev          # API on http://localhost:3000/api, with api/.env loaded
-npm --prefix web run dev          # from web-foundation on
+npm --prefix web run dev          # web app on http://localhost:5173, /api proxied to the API on port 3000
 ```
+
+Start the API first: the web app's home page asks it whether it answers. `npm --prefix web run build` builds the web app into `web/dist/`.
 
 `npm --prefix api start` runs the API without loading `api/.env`. Ctrl+C stops the API cleanly: it prints `SIGINT received, shutting down`, closes the port and exits with code 0 (after 10 seconds it exits with code 1 if a request is still open).
 
@@ -51,10 +53,22 @@ npm --prefix web run dev          # from web-foundation on
 npm --prefix api test                       # node:test; needs no api/.env
 npm --prefix api run lint                   # ESLint and Prettier; prints nothing when all is well
 npm --prefix api run format                 # rewrites the files in Prettier's format
-npm --prefix web run test:unit -- --run     # from web-foundation on
+npm --prefix web run test:unit -- --run     # Vitest, runs once and exits
+npm --prefix web run lint                   # oxlint, ESLint and prettier --check; changes no file
+npm --prefix web run format                 # rewrites the web files in Prettier's format
 ```
 
 ### Manual checks
+
+#### Web app
+
+With `npm --prefix api run dev` and `npm --prefix web run dev` running:
+
+1. Open `http://localhost:5173/api/health`: the API's 200 JSON `{"status":"ok","uptimeSeconds":...}` comes through the proxy.
+2. Open `http://localhost:5173/`: "Household Cleaning" and "API-ul funcționează" with "Pornit de ... s"; no horizontal scroll at 360 px.
+3. Stop the API and reload: "API-ul nu răspunde" (the proxy answers 502 with a plain-text body). Start the API again and reload: the page recovers.
+
+#### API
 
 Start the API with `npm --prefix api run dev`, then, from Git Bash (in PowerShell, write `curl.exe`):
 

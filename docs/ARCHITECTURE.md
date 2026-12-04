@@ -23,6 +23,17 @@ A Vue 3 single-page app (`web/`) and an Express 5 REST API (`api/`) in one repos
 | `api/src/routes/` | one Express router per resource, mounted under `/api` (`health.js`) | api-foundation |
 | `api/src/middleware/` | `notFound` and `errorHandler` (`errors.js`): the common error format (API-4, API-6) | api-foundation |
 
+### Web modules
+
+| Module | Responsibility | Task |
+| --- | --- | --- |
+| `web/vite.config.js` | dev server proxy from `/api` to `http://localhost:3000` (SEC-8); vue-i18n compile-time flags; `vitest.config.js` merges it | web-foundation |
+| `web/src/main.js` | creates the app with Pinia, vue-i18n and the router; `App.vue` holds only `<RouterView />` | web-foundation |
+| `web/src/router/index.js` | routes, each page loaded lazily (VUE-4); today only `/` | web-foundation |
+| `web/src/views/` | one component per page (VUE-1): `HomeView.vue` shows whether the API answers | web-foundation |
+| `web/src/api/http.js` | the only module that calls the API (VUE-3): `request`, `get`, and `ApiError { status, message, fields }` for every error response or network failure (`status` 0) | web-foundation |
+| `web/src/i18n/` | `createAppI18n(locale)` (Composition API mode, `ro` default and fallback) and the messages `ro.json`, `en.json` with the same keys (VUE-5) | web-foundation |
+
 ## Data model
 
 Planned; each task that adds a collection confirms or changes it. Documents follow the screens (`DATA-3`): a chore keeps a copy of its room's name, and a room keeps its appliances.
@@ -38,6 +49,8 @@ Planned; each task that adds a collection confirms or changes it. Documents foll
 ## Main flow
 
 Every request passes, in this order: `helmet` (so error responses carry the security headers too), `morgan`, `express.json` with a 100 kB limit, the routers, `notFound`, `errorHandler` (api-foundation).
+
+In the web app (web-foundation): the home page calls `get("/health")` from `api/http.js`; in development the Vite server proxies `/api` to the API; an error response or network failure arrives as `ApiError`, and the page shows a translated message, never `error.message`.
 
 Planned: a click in the web app calls a Pinia action; the API client adds the ID token; an Express route runs `authenticate` and `requireMember`, validates the input and calls the storage functions, which read or write Firestore; the JSON response updates the store, and the page shows the change.
 
@@ -58,3 +71,7 @@ Each decision names the alternatives that were considered, as the course require
 | D9 | Invalid and oversized JSON bodies answer fixed 400 and 413 messages; every 5xx answers a plain 500 `Internal server error` | the parser's own text echoes the request body and changes between versions; no internal detail reaches the client | the error's own message, as in the API-6 snippet | api-foundation |
 | D10 | `npm run dev` runs without `node --watch` | on Windows the watcher ends the process before the shutdown handler runs | `node --watch` in `dev`; a separate `dev:watch` script can come later | api-foundation |
 | D11 | Prettier with its defaults (double quotes, semicolons) for `api/`, checked by `npm run lint` together with ESLint; `eslint-config-prettier` turns off the clashing rules | one formatting check in the lint command of `AGENTS.md`; `web-foundation` aligns with it | ESLint stylistic rules only; no formatter | api-foundation |
+| D12 | In development the Vite server proxies `/api` to the API; the web app always calls the relative `/api` | one origin, so the API needs no CORS (SEC-8) | CORS on the API (more configuration, an open origin to secure); production hosting is decided in `deploy` | web-foundation |
+| D13 | vue-i18n (Composition API mode, `ro` default and fallback) arrives with `web-foundation` instead of `web-i18n` | the standard's library (VUE-5); no temporary hard-coded text; `web-i18n` keeps the switcher and the saved choice | a hand-written translation composable (pluralization, formatting and fallback by hand) | web-foundation |
+| D14 | `npm --prefix web run lint` runs oxlint, ESLint and `prettier --check` without `--fix` or `--cache`; Prettier defaults as in the API (D11) | the lint command of `AGENTS.md` only checks and changes no file; one style in both parts | create-vue's `lint` with `--fix` and `--cache` and its Prettier preset (no semicolons, single quotes) | web-foundation |
+| D15 | Keep the dependency ranges create-vue 3.24.0 generated; Vitest 5 waits for its own task | a tested set; `npm install` already resolves the latest vue, vue-router, pinia and vite | raise every range to npm's latest, including the Vitest 5 major | web-foundation |

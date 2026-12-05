@@ -38,7 +38,7 @@ export function buildNewHousehold({
 }
 
 // A room of a catalog type, with its default chores staggered among themselves only (D55).
-// Appliances come with appliances-write-api, so a new room has none and only room-type chores.
+// A new room has no appliances; they are added one by one (`buildNewAppliance`).
 export function buildNewRoom({
   catalog,
   names,
@@ -60,6 +60,30 @@ export function buildNewRoom({
     timezone,
   );
   return { room: { ...room, choreCount: chores.length }, chores };
+}
+
+// An appliance of a catalog type for an existing room, with its catalog chores staggered among
+// themselves only (D55). `room` is the stored { id, name, type }.
+export function buildNewAppliance({
+  catalog,
+  names,
+  room,
+  type,
+  name,
+  timezone,
+  now,
+}) {
+  const appliance = { type, name: name ?? names.appliances[type] };
+  // Room chores have `appliance: null`; only the new appliance's chores are kept.
+  const built = buildChores(
+    { ...room, appliances: [appliance] },
+    catalog,
+    names,
+  ).filter((chore) => chore.appliance !== null);
+  return {
+    appliance,
+    chores: scheduleChores(built, dayKey(now, timezone), timezone),
+  };
 }
 
 // Never done, first due days from `today` (a day key in `timeZone`): the elastic chores of one interval

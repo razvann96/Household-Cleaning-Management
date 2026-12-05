@@ -11,8 +11,11 @@ const toIso = (timestamp) => timestamp?.toDate().toISOString() ?? null;
 export const MAX_BATCH = 500;
 const SUBCOLLECTIONS = ["rooms", "chores", "completions"];
 export const MAX_OWNED = 10;
-// Keeps a household's chores far below MAX_BATCH, the writes of a time zone change.
+// Bounds the rooms list; the chores are bounded by MAX_CHORES.
 export const MAX_ROOMS = 30;
+// Bounds the time zone change transaction (10 MiB, 270 s), the in-memory chore reads (D28) and the
+// daily plan.
+export const MAX_CHORES = 400;
 const DATE_FIELDS = ["nextDueAt", "lastDoneAt"];
 
 // Explicit pick: memberIds is an internal index and never leaves this module (API-9).
@@ -48,6 +51,9 @@ export function createHouseholdStore(projectId) {
       .docs;
     return { roomRef, data: snapshot.data(), chores };
   }
+  // At most MAX_CHORES refs, read in a transaction: its size is the household's chore count up to the cap.
+  const choreCap = (householdId) =>
+    household(householdId).collection("chores").select().limit(MAX_CHORES);
   // "Has chores" is this filter on the query, never the stored choreCount (KI-read-api-2, D59).
   const ofType = (chores, type) =>
     chores.filter((chore) => chore.get("appliance")?.type === type);
@@ -143,9 +149,9 @@ export function createHouseholdStore(projectId) {
       return snapshot.exists ? toRoom(snapshot.id, snapshot.data()) : null;
     },
     // One transaction (DATA-5): the household (current time zone; a parallel time zone change
-    // conflicts), the profile (default names), the room cap; then the room and its chores.
+    // conflicts), the profile (default names), the room and chore caps; then the room and its chores.
     // `build({ roomId, timezone, profile })` returns { room, chores } with record IDs.
-    // Returns null (no household), { conflict: "limit" } or { room }.
+    // Returns null (no household), { conflict: "limit" | "choreLimit" } or { room }.
     async createRoom({ householdId, uid, build }) {
       const ref = household(householdId);
       const roomRef = ref.collection("rooms").doc(); // an auto-ID matches ID_PATTERN
@@ -160,6 +166,7 @@ export function createHouseholdStore(projectId) {
         if ((await tx.get(rooms)).size >= MAX_ROOMS) {
           return { conflict: "limit" };
         }
+        const choreTotal = (await tx.get(choreCap(householdId))).size;
         const {
           room: { id, ...room },
           chores,
@@ -168,6 +175,9 @@ export function createHouseholdStore(projectId) {
           timezone: snapshot.get("timezone"),
           profile,
         });
+        if (choreTotal + chores.length > MAX_CHORES) {
+          return { conflict: "choreLimit" };
+        }
         tx.set(roomRef, room);
         for (const { id: choreId, ...chore } of chores) {
           tx.set(ref.collection("chores").doc(choreId), chore);
@@ -215,7 +225,7 @@ export function createHouseholdStore(projectId) {
     // One transaction (DATA-5): the household (current time zone), the room and its chores, the
     // profile (default names); then the appliance and its chores. choreCount is recomputed from the
     // chore query. `build({ room, timezone, profile })` returns { appliance, chores } with record IDs.
-    // Returns { missing: "room" }, { conflict: "exists" } or { room }.
+    // Returns { missing: "room" }, { conflict: "exists" | "choreLimit" } or { room }.
     async addAppliance({ householdId, roomId, uid, type, build }) {
       return getDb(projectId).runTransaction(async (tx) => {
         const householdSnapshot = await tx.get(household(householdId));
@@ -230,6 +240,7 @@ export function createHouseholdStore(projectId) {
         if (appliances.some((item) => item.type === type)) {
           return { conflict: "exists" };
         }
+        const choreTotal = (await tx.get(choreCap(householdId))).size;
         const { appliance, chores } = build({
           room: { id: roomId, name: found.data.name, type: found.data.type },
           timezone: householdSnapshot.get("timezone"),
@@ -239,6 +250,9 @@ export function createHouseholdStore(projectId) {
         // lastDoneAt is history; it is counted once.
         const existing = new Set(found.chores.map((doc) => doc.id));
         const added = chores.filter((chore) => !existing.has(chore.id));
+        if (choreTotal + added.length > MAX_CHORES) {
+          return { conflict: "choreLimit" };
+        }
         const changes = {
           appliances: [...appliances, appliance],
           choreCount: existing.size + added.length,
@@ -298,6 +312,72 @@ export function createHouseholdStore(projectId) {
           appliances: appliances.filter((item) => item.type !== type),
           choreCount: found.chores.length - matching.length,
         });
+        return { deleted: true };
+      });
+    },
+    // One transaction, reads first (DATA-5): the household (its time zone; a parallel time zone change
+    // conflicts), the room with its chores, the chore cap; then the chore and the room's choreCount,
+    // recomputed from the query. `build({ room, appliance, timezone })` returns the chore without ID.
+    // Returns null (no household), { missing: "roomId" | "applianceType" }, { conflict: "limit" }
+    // or { chore }.
+    async createChore({ householdId, roomId, applianceType, build }) {
+      return getDb(projectId).runTransaction(async (tx) => {
+        const householdSnapshot = await tx.get(household(householdId));
+        if (!householdSnapshot.exists) {
+          return null;
+        }
+        const found = await readRoom(tx, householdId, roomId);
+        if (!found) {
+          return { missing: "roomId" };
+        }
+        const appliance =
+          applianceType === null
+            ? null
+            : (found.data.appliances ?? []).find(
+                (item) => item.type === applianceType,
+              );
+        if (appliance === undefined) {
+          return { missing: "applianceType" };
+        }
+        if ((await tx.get(choreCap(householdId))).size + 1 > MAX_CHORES) {
+          return { conflict: "limit" };
+        }
+        const chore = build({
+          room: { id: roomId, name: found.data.name },
+          appliance: appliance && {
+            type: appliance.type,
+            name: appliance.name,
+          },
+          timezone: householdSnapshot.get("timezone"),
+        });
+        const choreRef = household(householdId).collection("chores").doc(); // an auto-ID matches ID_PATTERN
+        tx.set(choreRef, chore);
+        tx.update(found.roomRef, { choreCount: found.chores.length + 1 });
+        return {
+          chore: {
+            id: choreRef.id,
+            ...chore,
+            nextDueAt: chore.nextDueAt.toISOString(),
+          },
+        };
+      });
+    },
+    // Completions stay (history, D61). The room's choreCount is recomputed from the query, read before
+    // the delete, so it still counts this chore. Returns null (no chore) or { deleted: true }.
+    async deleteChore(householdId, choreId) {
+      const choreRef = household(householdId).collection("chores").doc(choreId);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(choreRef);
+        if (!snapshot.exists) {
+          return null;
+        }
+        const roomId = snapshot.get("room")?.id;
+        // An orphan chore (its room gone) has no room to update: tx.update on a missing document throws.
+        const found = roomId ? await readRoom(tx, householdId, roomId) : null;
+        tx.delete(choreRef);
+        if (found) {
+          tx.update(found.roomRef, { choreCount: found.chores.length - 1 });
+        }
         return { deleted: true };
       });
     },

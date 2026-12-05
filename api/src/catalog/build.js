@@ -14,36 +14,13 @@ export function buildNewHousehold({
   owner,
   now,
 }) {
-  const today = dayKey(now, timezone);
   const template = catalog.templates.find(({ id }) => id === templateId);
   const rooms = buildRooms(template, names);
-  const built = rooms.flatMap((room) => buildChores(room, catalog, names));
-  const groupSize = new Map();
-  for (const { recurrence } of built) {
-    if (recurrence.type === "elastic") {
-      groupSize.set(
-        recurrence.everyDays,
-        (groupSize.get(recurrence.everyDays) ?? 0) + 1,
-      );
-    }
-  }
-  const slots = new Map();
-  const chores = built.map((chore) => {
-    const { everyDays } = chore.recurrence;
-    const slot = slots.get(everyDays) ?? 0;
-    slots.set(everyDays, slot + 1);
-    return {
-      ...chore,
-      lastDoneAt: null,
-      nextDueAt: firstDueAt(
-        chore.recurrence,
-        slot,
-        groupSize.get(everyDays),
-        today,
-        timezone,
-      ),
-    };
-  });
+  const chores = scheduleChores(
+    rooms.flatMap((room) => buildChores(room, catalog, names)),
+    dayKey(now, timezone),
+    timezone,
+  );
   return {
     household: {
       name,
@@ -58,6 +35,62 @@ export function buildNewHousehold({
     })),
     chores,
   };
+}
+
+// A room of a catalog type, with its default chores staggered among themselves only (D55).
+// Appliances come with appliances-write-api, so a new room has none and only room-type chores.
+export function buildNewRoom({
+  catalog,
+  names,
+  roomId,
+  type,
+  name,
+  timezone,
+  now,
+}) {
+  const room = {
+    id: roomId,
+    name: name ?? names.roomTypes[type],
+    type,
+    appliances: [],
+  };
+  const chores = scheduleChores(
+    buildChores(room, catalog, names),
+    dayKey(now, timezone),
+    timezone,
+  );
+  return { room: { ...room, choreCount: chores.length }, chores };
+}
+
+// Never done, first due days from `today` (a day key in `timeZone`): the elastic chores of one interval
+// are spread over its first cycle, counted within `built` only.
+export function scheduleChores(built, today, timeZone) {
+  const groupSize = new Map();
+  for (const { recurrence } of built) {
+    if (recurrence.type === "elastic") {
+      groupSize.set(
+        recurrence.everyDays,
+        (groupSize.get(recurrence.everyDays) ?? 0) + 1,
+      );
+    }
+  }
+  const slots = new Map();
+  return built.map((chore) => {
+    const { everyDays } = chore.recurrence;
+    const slot = slots.get(everyDays) ?? 0;
+    slots.set(everyDays, slot + 1);
+    return {
+      ...chore,
+      lastDoneAt: null,
+      nextDueAt: firstDueAt(
+        chore.recurrence,
+        slot,
+        groupSize.get(everyDays),
+        today,
+        timeZone,
+      ),
+    };
+  });
 }
 
 // Elastic: the k chores of one interval spread evenly over its whole first cycle (slot 0..k-1 → offset

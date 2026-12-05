@@ -54,3 +54,4 @@ export async function request(method, path, body) {
 }
 
 export const get = (path) => request("GET", path);
+export const put = (path, body) => request("PUT", path, body);

@@ -14,12 +14,12 @@ The web app gets Firebase Authentication (`firebase` 13.4.0, Auth only). A lazy 
 
 ## Context
 
-- `web/src/api/http.js`: `request(method, path, body)`, `get`, and `ApiError` (status 0 = no response). Every spec except `http.spec.js` mocks `get`, so only `http.spec.js` runs the real `request`.
-- `web/src/router/index.js`: exports `routes`; the specs build their own router from it (`createMemoryHistory`). A guard registered only on the default router would therefore never run in tests, so the guard is exported.
-- `web/src/App.vue` and `AppNavigation.vue`: the navigation (with `LanguageSwitcher`) shows on every page. `App.spec.js` expects four sidebar links on `/` and on the not-found page.
-- API (auth-api): `PUT /api/me` (body ignored) creates or refreshes the profile and returns 201 or 200. The dev API accepts emulator tokens only for project `demo-household-cleaning` (`.firebaserc`, README `FIREBASE_PROJECT_ID`).
-- Locales: `locales/<feature>/{ro,en}.json` hold one top-level key equal to the folder name, and `locales.spec.js` checks them automatically (D16).
-- `README.md` (R9: signing in as a demo member, the Rooms manual check) is written by task-doc-updates, as in the earlier tasks (`AGENTS.md`, project documents). This plan lists the steps it must contain (Tests, manual).
+- `web/src/api/http.js`: `request`, `get`, `ApiError` (status 0 = no response). Every spec but `http.spec.js` mocks `get`, so only `http.spec.js` runs the real `request`.
+- `web/src/router/index.js`: exports `routes`; specs build their own router from it, so a guard registered only on the default router would never run in tests: the guard is exported.
+- `App.vue`, `AppNavigation.vue`: the navigation (with `LanguageSwitcher`) is on every page; `App.spec.js` expects four sidebar links on `/` and on not-found.
+- API (auth-api): `PUT /api/me` (body ignored) answers 201 or 200. The dev API accepts emulator tokens only for project `demo-household-cleaning`.
+- Locales: one top-level key per `locales/<feature>/` folder, checked by `locales.spec.js` (D16).
+- `README.md` (R9) is written by task-doc-updates, as in earlier tasks (`AGENTS.md`); this plan lists the manual steps it must contain (Tests).
 
 ## Files
 
@@ -38,13 +38,9 @@ The web app gets Firebase Authentication (`firebase` 13.4.0, Auth only). A lazy 
 
 ## Steps
 
-### Step 1. Dependency
+### Step 1. Dependency and `firebase.js` (R1, VUE-8, SEC-12)
 
-Run `npm --prefix web install firebase@^13.4.0`. Import only from `firebase/app` and `firebase/auth`, with no Firestore client (SEC-12).
-
-### Step 2. `firebase.js` (R1, VUE-8)
-
-Nothing runs at import time, so the existing specs that import `http.js` transitively start no SDK. `env` is a parameter (JS-8), which lets the tests cover the production case.
+`npm --prefix web install firebase@^13.4.0`; import only `firebase/app` and `firebase/auth`. Nothing runs at import time, so specs that import `http.js` start no SDK; `env` is a parameter (JS-8), so tests cover the production case.
 
 ```js
 export function firebaseOptions(env) {
@@ -69,7 +65,7 @@ export function getAppAuth() {
 
 `connectAuthEmulator(auth, "http://127.0.0.1:9099")` follows the documented form (firebase.google.com/docs/emulator-suite/connect_auth).
 
-### Step 3. Auth store (R2, R3, VUE-2, SEC-3)
+### Step 2. Auth store (R2, R3, VUE-2, SEC-3)
 
 `user` is a plain `{ uid, displayName, email }` object. It never holds the Firebase `User`, which would become a reactive proxy and could leak the token. `init()` is idempotent and returns one promise that resolves on the first auth state.
 
@@ -101,14 +97,13 @@ async function signOut() { await firebaseSignOut(getAppAuth()); user.value = nul
 
 The listener sets `user` before `PUT /api/me` answers. So the sign-in page navigates only after `signIn()` resolves and never watches `user` (R3).
 
-### Step 4. `http.js` (R4, VUE-3)
+### Step 3. `http.js` (R4, VUE-3)
 
-- Import `getAppAuth` from `@/firebase.js`. Never import the store, to avoid a cycle with the store's `put`.
-- Inside the existing `try` around `fetch`, before the call: `const current = getAppAuth().currentUser; if (current) init.headers.Authorization = \`Bearer ${await current.getIdToken()}\`;`. A `getIdToken()` rejection then becomes `ApiError(0)`, like a network failure. The token is never stored (SEC-3) and never logged.
-- Add `export const put = (path, body) => request("PUT", path, body);`.
-- TD-web-foundation-F1: the comment should read "the dev proxy answers a stopped API with an error status and no JSON body".
+- Import `getAppAuth` from `@/firebase.js`, never the store (no cycle with the store's `put`).
+- Inside the existing `try` around `fetch`, before the call: `const current = getAppAuth().currentUser; if (current) init.headers.Authorization = \`Bearer ${await current.getIdToken()}\`;`, so a `getIdToken()` rejection becomes `ApiError(0)` like a network failure. The token is never stored (SEC-3) or logged.
+- Add `export const put = (path, body) => request("PUT", path, body);`; fix the comment (TD-web-foundation-F1): "the dev proxy answers a stopped API with an error status and no JSON body".
 
-### Step 5. Router (R6, R7, VUE-4)
+### Step 4. Router (R6, R7, VUE-4)
 
 - Add `{ path: "/sign-in", name: "sign-in", component: () => import("../views/SignInView.vue") }`, which is public. The not-found route stays public.
 - Merge `requiresAuth: true` into the `meta` of `today`, `rooms`, `room`, `history` and `settings`, keeping `titleKey`.
@@ -130,25 +125,21 @@ export async function authGuard(to) {
 }
 ```
 
-### Step 6. Sign-in page (R3, R5, VUE-1, VUE-5, VUE-6)
+### Step 5. Sign-in page (R3, R5, VUE-1, VUE-5, VUE-6)
 
-- The page uses `BasePage` with the title `auth.title`, a short intro (`auth.intro`), one `v-btn` (`auth.google`, `size="large"` so it is at least 44 px high, `:loading="pending"`) and a `LanguageSwitcher`, because a signed-out user sees no navigation.
-- On click: `pending = true; errorKey = null`, then `await auth.signIn()`, then `await router.replace(safeRedirect(route.query.redirect))`. On a caught error, set `errorKey = signInErrorKey(error)`. In `finally`, set `pending = false`.
-- `signInErrorKey` is local to the component. It returns `"auth.error.popup"` for the codes `auth/popup-closed-by-user`, `auth/cancelled-popup-request` and `auth/popup-blocked`, and `"auth.error.failed"` for anything else (an `ApiError` from `PUT /me` included). The page shows `BaseState type="error"` (`role="alert"`) with `t(errorKey)` and never shows `error.message`.
+- `BasePage` (`auth.title`), an intro (`auth.intro`), one `v-btn` (`auth.google`, `size="large"`, at least 44 px, `:loading="pending"`) and a `LanguageSwitcher` (a signed-out user has no navigation).
+- On click: `pending = true; errorKey = null`; `await auth.signIn()`; `await router.replace(safeRedirect(route.query.redirect))`; on error `errorKey = signInErrorKey(error)`; `finally` `pending = false`.
+- Local `signInErrorKey`: `"auth.error.popup"` for `auth/popup-closed-by-user`, `auth/cancelled-popup-request`, `auth/popup-blocked`; `"auth.error.failed"` for anything else (an `ApiError` from `PUT /me` included). Shown with `BaseState type="error"` (`role="alert"`); `error.message` never.
 
-### Step 7. Shell and navigation (R8)
+### Step 6. Shell and navigation (R8)
 
 - `App.vue`: `<AppNavigation v-if="auth.user" />`. The sign-in page and a signed-out not-found page have no navigation.
-- `AppNavigation.vue`: `name = auth.user.displayName ?? auth.user.email`. `signOut()` calls `await auth.signOut()` and then `router.push({ name: "sign-in" })`.
-  - Desktop: the drawer's `#append` shows the name (`text-truncate`), a `v-btn variant="text" data-testid="sign-out"` labelled `auth.signOut`, then the switcher.
-  - Mobile: the app bar shows the name (`text-truncate`, a max width so 360 px fits) and the same sign-out button before the switcher.
-  - The file stays under 200 lines (VUE-1).
+- `AppNavigation.vue`: `name = auth.user.displayName ?? auth.user.email`; `signOut()` awaits `auth.signOut()`, then `router.push({ name: "sign-in" })`. Desktop: the drawer's `#append` shows the name (`text-truncate`), a `v-btn variant="text" data-testid="sign-out"` (`auth.signOut`), then the switcher. Mobile: the app bar shows the name (`text-truncate`, a max width so 360 px fits) and the same button before the switcher. The file stays under 200 lines (VUE-1).
 
-### Step 8. Texts and configuration
+### Step 7. Texts and configuration
 
-- `auth/ro.json`, `auth/en.json` under `auth`: `title`, `intro`, `google`, `signOut`, `error.popup`, `error.failed`.
-- Romanian texts: "Autentificare", "Intră cu contul Google pentru a vedea treburile casei.", "Continuă cu Google", "Ieșire", "Fereastra Google s-a închis sau a fost blocată. Încearcă din nou.", "Autentificarea nu a reușit. Încearcă din nou."
-- `.env.example`: replace the stale comment. Keep `VITE_DEMO_HOUSEHOLD_ID=` (TD-rooms-chores-views-1) and add, with comments:
+- `auth/{ro,en}.json` under `auth`: `title`, `intro`, `google`, `signOut`, `error.popup`, `error.failed` (ro: "Autentificare", "Intră cu contul Google pentru a vedea treburile casei.", "Continuă cu Google", "Ieșire", "Fereastra Google s-a închis sau a fost blocată. Încearcă din nou.", "Autentificarea nu a reușit. Încearcă din nou.").
+- `.env.example`: replace the stale comment, keep `VITE_DEMO_HOUSEHOLD_ID=` (TD-rooms-chores-views-1) and add:
 
 ```ini
 # Firebase web configuration (public, SEC-6). For the emulators the API key can be any string,
@@ -162,11 +153,9 @@ VITE_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
 
 ## Interfaces and data
 
-- Screens: `/sign-in` is public. The app pages need a signed-in user and otherwise redirect to `/sign-in?redirect=<path>`. The navigation shows the user name and a sign-out button.
-- HTTP client: every request carries `Authorization: Bearer <ID token>` when a user is signed in. `put(path, body)` is new.
-- API calls: `PUT /api/me` after each popup sign-in. The API is unchanged.
-- Configuration: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_AUTH_EMULATOR_HOST` (dev only).
-- New runtime dependency: `firebase` ^13.4.0 (npm latest, checked 2026-12-05). There are no data model changes.
+- Screens: public `/sign-in`; the app pages redirect a signed-out user to `/sign-in?redirect=<path>`; the navigation shows the user's name and a sign-out button.
+- HTTP client: `Authorization: Bearer <ID token>` on every request while signed in; new `put(path, body)`. `PUT /api/me` after each popup sign-in; the API is unchanged.
+- Configuration: `VITE_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `VITE_FIREBASE_AUTH_EMULATOR_HOST` (dev only). New runtime dependency: `firebase` ^13.4.0 (npm latest, checked 2026-12-05). No data model changes.
 
 ## Tests
 
@@ -195,48 +184,23 @@ Commands: `npm --prefix web ci` (after the dependency is added), then `npm --pre
 Checks without a test, which task-doc-updates copies into the README (TEST-8):
 
 - **Production build (R1):** run `npm --prefix web run build`, then `grep -r "127.0.0.1:9099\|connectAuthEmulator" web/dist`. It finds nothing, because Vite replaces `import.meta.env.DEV` with `false`. If the minifier keeps the call, the test is that `emulatorUrl` returns `null`, and the developer notes it in `dev-log.md`.
-- **Sign-in in dev (R9):** start `npm --prefix api run emulators`, `npm --prefix api run seed`, the API, and `npm --prefix web run dev` with `.env.local` from the example and `VITE_DEMO_HOUSEHOLD_ID=demo-apartment`.
-  1. `/rooms` redirects to `/sign-in?redirect=/rooms`.
-  2. Sign in with Google. In the emulator popup, choose "Add new account" and enter the e-mail `demo-apartment-1@example.com`.
-  3. You land on `/rooms`, which shows 7 room cards; the navigation shows the member's name.
-  4. A reload stays on `/rooms`.
-  5. Sign out: you land on `/sign-in`, and `/rooms` redirects again.
-  6. Close the popup: the page shows a translated error.
-  7. With the API stopped, signing in shows `auth.error.failed` and you stay signed out.
+- **Sign-in in dev (R9):** with the emulators, `run seed`, the API and `npm --prefix web run dev` (`.env.local` from the example, `VITE_DEMO_HOUSEHOLD_ID=demo-apartment`): `/rooms` redirects to `/sign-in?redirect=/rooms`; in the emulator popup, "Add new account" with `demo-apartment-1@example.com` lands on `/rooms` with 7 room cards and the member's name in the navigation; a reload stays; sign-out lands on `/sign-in` and `/rooms` redirects again; closing the popup shows a translated error; with the API stopped, sign-in shows `auth.error.failed` and the user stays signed out.
 
 ## Placeholders and tech debt
 
-| Placeholder | Why | Removed by |
-| --- | --- | --- |
-| `VITE_DEMO_HOUSEHOLD_ID` stays (TD-rooms-chores-views-1, existing) | the household from the profile is out of scope | `onboarding-ui` |
-
-There are no new placeholders. TD-web-foundation-F1 and KI-auth-api-1 are closed by task-doc-updates.
+None new. `VITE_DEMO_HOUSEHOLD_ID` stays (TD-rooms-chores-views-1, `onboarding-ui`). task-doc-updates closes TD-web-foundation-F1 and KI-auth-api-1.
 
 ## Size
 
-- Production code: about 260 changed lines in 7 code files:
-
-  | File | Lines |
-  | --- | --- |
-  | `firebase.js` | 30 |
-  | `stores/auth.js` | 55 |
-  | `http.js` | 10 |
-  | router | 40 |
-  | `SignInView.vue` | 60 |
-  | `AppNavigation.vue` | 45 |
-  | `App.vue` | 5 |
-
-- Data and configuration: two translation files and `.env.example` (about 35 lines), plus `package.json` and the lock file.
-- New runtime dependencies: `firebase`.
+- Production code: about 260 changed lines in 7 code files (`firebase.js` 30, `stores/auth.js` 55, `http.js` 10, router 40, `SignInView.vue` 60, `AppNavigation.vue` 45, `App.vue` 5), plus two translation files and `.env.example` (data and configuration, about 35 lines) and `package.json`; new runtime dependencies: `firebase`.
 - Increment budget: fits (7 code files, 10 counting data and configuration, as in rooms-chores-views). The developer reports the real counts in `dev-log.md`.
 
 ## Risks
 
-- **Importing `firebase/app` and `firebase/auth` in jsdom has side effects.** `firebase.js` is lazy, and only `http.spec.js` runs the real `request`. If a spec still fails at import, add one default `vi.mock("@/firebase.js")` in `vitest.setup.js`, with `vi.unmock` in `firebase.spec.js`, and record it in `dev-log.md`.
-- **The emulator popup is blocked or opens a real Google page.** `connectAuthEmulator` runs before any sign-in, because `getAppAuth()` is the only entry point. T1 and the manual check cover it.
-- **Data stays in memory after sign-out.** Rooms and chores data stays in the Pinia stores. The next user's pages call `load()` again and render content only when `loaded` (a 403 shows the error state). The risk is low and is recorded in `dev-log.md` for task-doc-updates (a known issue).
-- **A sign-out in another tab is not seen.** The current page stays until the next navigation, when the guard sees `user` set to `null` by the listener. The API answers 401 meanwhile. Low.
-- **`PUT /me` fails after the popup.** The user signs in, then is signed out again (R3). A profile that was never created is retried on the next sign-in.
+- Importing `firebase/app` and `firebase/auth` in jsdom has side effects: `firebase.js` is lazy and only `http.spec.js` runs the real `request`. If a spec still fails at import, add one default `vi.mock("@/firebase.js")` in `vitest.setup.js` (`vi.unmock` in `firebase.spec.js`) and record it in `dev-log.md`.
+- The emulator popup opens a real Google page: `connectAuthEmulator` runs in `getAppAuth()`, the only entry point, before any sign-in. T1 and the manual check cover it.
+- Rooms and chores data stays in the Pinia stores after sign-out: the next user's pages call `load()` again and render content only when `loaded` (a 403 shows the error state). Low; recorded in `dev-log.md` for task-doc-updates (known issue).
+- A sign-out in another tab is seen only at the next navigation (the listener sets `user` to `null`, the guard redirects); the API answers 401 meanwhile. Low.
 
 ## Changes since the previous version
 

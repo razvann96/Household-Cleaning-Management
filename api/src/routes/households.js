@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { buildNewHousehold, buildNewRoom } from "../catalog/build.js";
+import {
+  buildNewAppliance,
+  buildNewHousehold,
+  buildNewRoom,
+} from "../catalog/build.js";
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
@@ -9,7 +13,9 @@ import { MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { requireRole } from "../middleware/roles.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
+  parseAddApplianceBody,
   parseCreateRoomBody,
+  parseRenameApplianceBody,
   parseRenameRoomBody,
 } from "../validation/rooms.js";
 
@@ -25,6 +31,13 @@ const ROOM_CONFLICTS = {
   limit: `A household has at most ${MAX_ROOMS} rooms`,
   chores: "The room still has chores; delete them first or use ?cascade=true",
 };
+const APPLIANCE_TYPES = catalog.appliances.map(({ id }) => id);
+const APPLIANCE_CONFLICTS = {
+  exists: "The room already has this appliance",
+  chores:
+    "The appliance still has chores; delete them first or use ?cascade=true",
+};
+const NOT_FOUND = { room: "Room not found", appliance: "Appliance not found" };
 
 // Allow-list before any read: Express decodes %2F, and doc("a/b") would read another path (SEC-9).
 // authenticate runs before this router, so every route answers 401, then 404, then 403 (SEC-5).
@@ -52,6 +65,14 @@ export function createHouseholdsRouter({ householdStore, now }) {
   router.param("roomId", (req, res, next, roomId) => {
     if (!ID_PATTERN.test(roomId)) {
       return res.status(404).json({ error: "Room not found" });
+    }
+    next();
+  });
+  // Runs after householdId and roomId: a non-catalog type answers 404 before the body is
+  // validated and before any read (SEC-9).
+  router.param("type", (req, res, next, type) => {
+    if (!APPLIANCE_TYPES.includes(type)) {
+      return res.status(404).json({ error: NOT_FOUND.appliance });
     }
     next();
   });
@@ -192,6 +213,95 @@ export function createHouseholdsRouter({ householdStore, now }) {
     }
     res.status(204).end();
   });
+
+  // Any member writes appliances, as rooms (D60). An appliance is identified by its catalog type.
+  router.post("/:householdId/rooms/:roomId/appliances", async (req, res) => {
+    const parsed = parseAddApplianceBody(req.body, APPLIANCE_TYPES);
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid appliance", fields: parsed.fields });
+    }
+    const { type, name, locale } = parsed.value;
+    const { householdId, roomId } = req.params;
+    const result = await householdStore.addAppliance({
+      householdId,
+      roomId,
+      uid: req.user.uid,
+      type,
+      // Runs inside the transaction: the household's current time zone, the profile's locale.
+      build: ({ room, timezone, profile }) =>
+        buildNewAppliance({
+          catalog,
+          names: NAMES[locale ?? profile?.locale] ?? NAMES.ro,
+          room,
+          type,
+          name,
+          timezone,
+          now: now(),
+        }),
+    });
+    if (result.missing) {
+      return res.status(404).json({ error: NOT_FOUND[result.missing] });
+    }
+    if (result.conflict) {
+      return res
+        .status(409)
+        .json({ error: APPLIANCE_CONFLICTS[result.conflict] });
+    }
+    res
+      .status(201)
+      .location(
+        `/api/households/${householdId}/rooms/${roomId}/appliances/${type}`,
+      )
+      .json(result.room);
+  });
+
+  router.patch(
+    "/:householdId/rooms/:roomId/appliances/:type",
+    async (req, res) => {
+      const parsed = parseRenameApplianceBody(req.body);
+      if (parsed.fields) {
+        return res
+          .status(400)
+          .json({ error: "Invalid appliance", fields: parsed.fields });
+      }
+      const { householdId, roomId, type } = req.params;
+      const result = await householdStore.renameAppliance(
+        householdId,
+        roomId,
+        type,
+        parsed.value.name,
+      );
+      if (result.missing) {
+        return res.status(404).json({ error: NOT_FOUND[result.missing] });
+      }
+      res.json(result.room);
+    },
+  );
+
+  router.delete(
+    "/:householdId/rooms/:roomId/appliances/:type",
+    async (req, res) => {
+      const { householdId, roomId, type } = req.params;
+      // Only the exact string cascades; any other value, or a repeated parameter (an array), does not.
+      const result = await householdStore.deleteAppliance(
+        householdId,
+        roomId,
+        type,
+        { cascade: req.query.cascade === "true" },
+      );
+      if (result.missing) {
+        return res.status(404).json({ error: NOT_FOUND[result.missing] });
+      }
+      if (result.conflict) {
+        return res
+          .status(409)
+          .json({ error: APPLIANCE_CONFLICTS[result.conflict] });
+      }
+      res.status(204).end();
+    },
+  );
 
   router.get("/:householdId/chores", async (req, res) => {
     const { due, roomId } = req.query;

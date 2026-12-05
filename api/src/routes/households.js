@@ -1,16 +1,18 @@
 import { Router } from "express";
 import {
   buildNewAppliance,
+  buildNewChore,
   buildNewHousehold,
   buildNewRoom,
 } from "../catalog/build.js";
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
-import { dueState } from "../dates.js";
+import { dayKey, dueState } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
-import { MAX_OWNED, MAX_ROOMS } from "../db/households.js";
+import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { requireRole } from "../middleware/roles.js";
+import { parseCreateChoreBody } from "../validation/chores.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -27,17 +29,38 @@ const CONFLICTS = {
   profile: "Create your profile first (PUT /api/me)",
   limit: `You already own ${MAX_OWNED} households`,
 };
+const CHORE_LIMIT = `A household has at most ${MAX_CHORES} chores`;
 const ROOM_CONFLICTS = {
   limit: `A household has at most ${MAX_ROOMS} rooms`,
   chores: "The room still has chores; delete them first or use ?cascade=true",
+  choreLimit: CHORE_LIMIT,
 };
 const APPLIANCE_TYPES = catalog.appliances.map(({ id }) => id);
 const APPLIANCE_CONFLICTS = {
   exists: "The room already has this appliance",
   chores:
     "The appliance still has chores; delete them first or use ?cascade=true",
+  choreLimit: CHORE_LIMIT,
 };
 const NOT_FOUND = { room: "Room not found", appliance: "Appliance not found" };
+const ACTIONS = catalog.actions.map(({ id }) => id);
+// References in a chore body, checked in the transaction: 400 on the field, not 404 (R7).
+const REFERENCE_ERRORS = {
+  roomId: "Room not found in this household",
+  applianceType: "The room has no such appliance",
+};
+
+// The chore as the chores list returns it. new Date(null) is the epoch, so a never-due chore
+// needs its own guard. `now` is a Date: dueState formats it in the household's zone.
+function withDue(chore, now, timezone) {
+  return {
+    ...chore,
+    due:
+      chore.nextDueAt === null
+        ? null
+        : dueState(new Date(chore.nextDueAt), now, timezone),
+  };
+}
 
 // Allow-list before any read: Express decodes %2F, and doc("a/b") would read another path (SEC-9).
 // authenticate runs before this router, so every route answers 401, then 404, then 403 (SEC-5).
@@ -73,6 +96,13 @@ export function createHouseholdsRouter({ householdStore, now }) {
   router.param("type", (req, res, next, type) => {
     if (!APPLIANCE_TYPES.includes(type)) {
       return res.status(404).json({ error: NOT_FOUND.appliance });
+    }
+    next();
+  });
+  // Runs after requireMember, like roomId (SEC-5, SEC-9).
+  router.param("choreId", (req, res, next, choreId) => {
+    if (!ID_PATTERN.test(choreId)) {
+      return res.status(404).json({ error: "Chore not found" });
     }
     next();
   });
@@ -315,14 +345,7 @@ export function createHouseholdsRouter({ householdStore, now }) {
     const { timezone } = res.locals.household;
     const today = now();
     let chores = (await householdStore.listChores(req.params.householdId)).map(
-      (chore) => ({
-        ...chore,
-        // new Date(null) is the epoch, so a never-due chore needs its own guard.
-        due:
-          chore.nextDueAt === null
-            ? null
-            : dueState(new Date(chore.nextDueAt), today, timezone),
-      }),
+      (chore) => withDue(chore, today, timezone),
     );
     if (typeof roomId === "string") {
       chores = chores.filter((chore) => chore.room?.id === roomId);
@@ -331,6 +354,62 @@ export function createHouseholdsRouter({ householdStore, now }) {
       chores = chores.filter((chore) => chore.due === due);
     }
     res.json(chores);
+  });
+
+  // Any member writes chores, as rooms and appliances (D60).
+  router.post("/:householdId/chores", async (req, res) => {
+    const { timezone, members } = res.locals.household;
+    const parsed = parseCreateChoreBody(req.body, {
+      actions: ACTIONS,
+      applianceTypes: APPLIANCE_TYPES,
+      members,
+      today: dayKey(now(), timezone),
+    });
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid chore", fields: parsed.fields });
+    }
+    const { roomId, applianceType, ...input } = parsed.value;
+    const { householdId } = req.params;
+    const result = await householdStore.createChore({
+      householdId,
+      roomId,
+      applianceType,
+      // Runs inside the transaction: today is recomputed in the household's current time zone.
+      build: ({ room, appliance, timezone: zone }) =>
+        buildNewChore({
+          input,
+          room,
+          appliance,
+          timezone: zone,
+          today: dayKey(now(), zone),
+        }),
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (result.missing) {
+      return res.status(400).json({
+        error: "Invalid chore",
+        fields: { [result.missing]: REFERENCE_ERRORS[result.missing] },
+      });
+    }
+    if (result.conflict) {
+      return res.status(409).json({ error: CHORE_LIMIT });
+    }
+    res
+      .status(201)
+      .location(`/api/households/${householdId}/chores/${result.chore.id}`)
+      .json(withDue(result.chore, now(), timezone));
+  });
+
+  router.delete("/:householdId/chores/:choreId", async (req, res) => {
+    const { householdId, choreId } = req.params;
+    if (!(await householdStore.deleteChore(householdId, choreId))) {
+      return res.status(404).json({ error: "Chore not found" });
+    }
+    res.status(204).end();
   });
 
   return router;

@@ -80,18 +80,19 @@ async createRoom({ householdId, uid, build }) {
     });
     tx.set(roomRef, room);
     for (const { id: choreId, ...chore } of chores) tx.set(ref.collection("chores").doc(choreId), chore);
-    return { room: { id, ...room } };
+    return { room: toRoom(id, room) };
   });
 }
 ```
 
-`MAX_ROOMS = 30`, exported. The returned room has the `toRoom` shape (`id, name, type, appliances, choreCount`).
+`MAX_ROOMS = 30`, exported. Writing a room needs no profile: without one, `profile` is `null` and the names fall back to Romanian.
 
 ### Step 4. Storage: `renameRoom` and `deleteRoom`
 
 A private `roomChores(householdId, roomId)` = `household(id).collection("chores").where("room.id", "==", roomId)` (single-field index on the map field, automatic).
 
-- `renameRoom(householdId, roomId, name)`: transaction; `tx.get(roomRef)` → `null` if missing; `tx.get(roomChores(...).select())`; `tx.update(roomRef, { name })`; `tx.update(chore.ref, { "room.name": name })` for each (DATA-8). Completions are not touched (scope decision). Returns `toRoom` of the merged data.
+- `toRoom(snapshot)` becomes `toRoom(id, data)`, like `toHousehold`; `listRooms` maps `(doc) => toRoom(doc.id, doc.data())`, `getRoom` and `createRoom` call it the same way.
+- `renameRoom(householdId, roomId, name)`: transaction; `tx.get(roomRef)` → `null` if missing; `tx.get(roomChores(...).select())`; `tx.update(roomRef, { name })`; `tx.update(chore.ref, { "room.name": name })` for each (DATA-8). Completions are not touched (scope decision). Returns `toRoom(roomId, { ...snapshot.data(), name })`.
 - `deleteRoom(householdId, roomId, { cascade })`: transaction; room missing → `null`; chores by the `room.id` query, never `choreCount` (KI-read-api-2); chores and no `cascade` → `{ conflict: "chores" }`; else `tx.delete` every chore, then the room → `{ deleted: true }`. Completions stay (history).
 
 ### Step 5. Routes
@@ -99,7 +100,7 @@ A private `roomChores(householdId, roomId)` = `household(id).collection("chores"
 - `router.param("roomId", …)`: 404 `Room not found` unless `ID_PATTERN.test(roomId)` (SEC-9). It runs after the `householdId` handler (Express runs param handlers in path order), so 401 → 404/403 household → 404 room. Drop the inline check from the GET room route.
 - `POST /:householdId/rooms`: `parseCreateRoomBody(req.body, ROOM_TYPES)` (`ROOM_TYPES = catalog.roomTypes.map(({ id }) => id)`) → 400 `Invalid room` with `fields`; `createRoom` with `build: ({ roomId, timezone, profile }) => buildNewRoom({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, roomId, type, name, timezone, now: now() })`; `null` → 404 household; `limit` → 409 `A household has at most 30 rooms`; else 201, `Location: /api/households/<hid>/rooms/<roomId>`, the room.
 - `PATCH /:householdId/rooms/:roomId`: `parseRenameRoomBody` → 400; `renameRoom` → `null` → 404; else 200 with the room.
-- `DELETE /:householdId/rooms/:roomId`: `cascade` must be `undefined`, `"true"` or `"false"` (a repeated parameter is an array → 400 `Invalid query`, as `due`); `deleteRoom(..., { cascade: cascade === "true" })`; `null` → 404; `conflict` → 409 `The room still has chores; delete them first or use ?cascade=true`; else `res.status(204).end()`.
+- `DELETE /:householdId/rooms/:roomId`: `deleteRoom(..., { cascade: req.query.cascade === "true" })`; any other value (or a repeated parameter, an array) means no cascade, the safe side; `null` → 404; `conflict` → 409 `The room still has chores; delete them first or use ?cascade=true`; else `res.status(204).end()`.
 - No `requireRole`: any member writes (scope).
 - TD-households-write-api-F2: in `POST /`, destructure `const { uid, name: userName, email } = req.user`.
 
@@ -113,25 +114,25 @@ Write `api/test/rooms-write.test.js` (T1–T8), run test and lint.
 | --- | --- | --- |
 | `POST /api/households/:householdId/rooms` | `{ type, name?, locale? }` | 201 + `Location` + `{ id, name, type, appliances: [], choreCount }`; 400 `fields`; 401; 403; 404; 409 (30 rooms) |
 | `PATCH /api/households/:householdId/rooms/:roomId` | `{ name }` | 200 + room; 400 `fields`; 401; 403; 404 |
-| `DELETE /api/households/:householdId/rooms/:roomId[?cascade=true]` | — | 204; 400 (`cascade` not `true`/`false`); 401; 403; 404; 409 (has chores) |
+| `DELETE /api/households/:householdId/rooms/:roomId[?cascade=true]` | — | 204; 401; 403; 404; 409 (has chores, and `cascade` is not exactly `true`) |
 
 Data model unchanged: new rooms have auto-IDs, chore IDs `<roomId>--<choreKey>`. Decisions for task-doc-updates: room delete = 409 or opt-in cascade (DATA-8 choice), completions keep their room copy on rename and delete, `MAX_ROOMS` = 30. No new dependency or configuration.
 
 ## Tests
 
-New file `api/test/rooms-write.test.js`: its own uids (`rooms-api-member`, `rooms-api-outsider`) and households seeded with `set` (TEST-4); `call` reads the body with `text()` so 204 works. `NOW` fixed through `createApp({ now })`.
+New file `api/test/rooms-write.test.js`: its own uids (`rooms-api-owner`, `rooms-api-member`, `rooms-api-outsider`), Auth emulator users from `createTestUser`, profiles from `PUT /api/me` in `before` (locale `ro`, the only value today), and households seeded with `set` (TEST-4); `call` reads the body with `text()` so 204 works. `NOW` fixed through `createApp({ now })`, household zone `Europe/Bucharest`.
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `rooms-write.test.js` | a member (role `member`) posts `{ type: "kitchen", locale: "en" }`: 201, `Location`, `name: "Kitchen"`, `appliances: []`, `choreCount` = chores of `?roomId=`; those are exactly the catalog's kitchen chores (keys), `room: { id, name }`, `lastDoneAt: null`; elastic chores with the same `everyDays` have distinct `nextDueAt` | R1, R2, R8 | new |
-| T2 | `rooms-write.test.js` | `{ type: "bathroom", name: "  Baia mare " }` without `locale`: name trimmed, chore titles in Romanian (profile locale) | R1, R2, R6 | new |
-| T3 | `rooms-write.test.js` | 400 naming the fields: POST `{ type: "garage" }`, `{ type: "kitchen", name: "" }`, `{ type: "kitchen", locale: "fr" }`; PATCH `{}`; DELETE `?cascade=yes`; the room count is unchanged | R6 | new |
+| T1 | `rooms-write.test.js` | the member (role `member`) posts `{ type: "kitchen", locale: "en" }`: 201, `Location`, `name: "Kitchen"`, `appliances: []`, `choreCount` = chores of `?roomId=`; those are exactly the catalog's kitchen chore keys, with `room: { id, name: "Kitchen" }`, English titles, `lastDoneAt: null` | R1, R2, R8 | new |
+| T2 | `rooms-write.test.js` | `{ type: "bathroom", name: "  Baia mare " }` without `locale`, in a household that already has a bathroom: name `Baia mare`, Romanian titles (profile locale); staggering within the new room only: the two 3-day chores due on today and today + 1, the three 7-day chores on today, + 2 and + 4 (bathroom groups: k = 2 of 3 days, k = 3 of 7 days) | R1, R2, R6 | new |
+| T3 | `rooms-write.test.js` | 400 naming the fields: POST `{ type: "garage" }`, `{ type: "kitchen", name: "" }`, `{ type: "kitchen", locale: "fr" }`; PATCH `{}`; the room count is unchanged | R6 | new |
 | T4 | `rooms-write.test.js` | a household seeded with 30 rooms: POST answers 409 and it still has 30 rooms and no new chores | R7 | new |
 | T5 | `rooms-write.test.js` | POST without a token 401, by an outsider 403 (nothing written), unknown household 404; PATCH and DELETE with an unknown `roomId` and a malformed one (`a.b`) 404 | R8 | new |
 | T6 | `rooms-write.test.js` | PATCH renames: 200 with the room, every chore of the room shows the new `room.name`, a chore of another room keeps its copy | R3 | new |
 | T7 | `rooms-write.test.js` | DELETE of a room seeded with no chores but a stale `choreCount: 3`: 204, GET of the room 404 | R4 | new |
 | T8 | `rooms-write.test.js` | DELETE of a room with chores: 409, room and chores unchanged; `?cascade=true`: 204, room and its chores gone, a seeded completion with that room remains | R5 | new |
-| — | `catalog-build.test.js`, `households-write.test.js`, `households.test.js` | `buildNewHousehold` output unchanged after the extraction; the GET room route still answers 404 for malformed IDs | — | existing |
+| — | `catalog-build.test.js`, `households-write.test.js`, `households.test.js` | `buildNewHousehold` still staggers first due days (`catalog-build.test.js:24`) after the extraction; the GET room route still answers 404 for `a%2Fb` (`households.test.js:209`) after its check moves to `router.param` | — | existing |
 
 Commands: `npm --prefix api test`, `npm --prefix api run lint` (the web part is untouched; its suite need not rerun).
 
@@ -145,12 +146,12 @@ TD-households-write-api-F2 is fixed (Step 5). TD-rooms-chores-views-2 and -F1 mo
 
 ## Size
 
-- Production code: about 230 changed lines in 5 files (`build.js` ~25, validation ~45, `db/households.js` ~85, `routes/households.js` ~75); new runtime dependencies: none
+- Production code: about 235 changed lines in 5 files (`build.js` ~25, validation ~45, `db/households.js` ~90 with the `toRoom` change, `routes/households.js` ~70); new runtime dependencies: none
 - Increment budget: fits
 
 ## Risks
 
-- Two parallel POSTs at 29 rooms both pass the cap: the rooms query is read in the transaction, and Firestore transactions are serializable, so the second retries and sees 30 (as D54 relies on for `MAX_OWNED`).
+- Two parallel POSTs at 29 rooms: the rooms query is read inside the transaction, so Firestore's serializable transactions (scope sources) should make one of them retry; no shared document is written, so this rests on query conflicts alone. At worst the household gets 31 rooms, still far below the 500-write limit the cap protects.
 - Param handler order (`roomId` before `householdId` would leak 404 before 403): Express runs them in path order; T5 checks an outsider gets 403 on POST and the route order is unchanged.
 - A member without a profile (`profile` null): names fall back to Romanian (`profile?.locale`), no 409, since writing rooms does not need a profile.
 - `scheduleChores` extraction changes `buildNewHousehold`: the existing build and write tests cover its output.

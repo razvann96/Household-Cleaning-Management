@@ -1,27 +1,27 @@
 ---
 task: rooms-write-api
 artifact: critique
-round: 2
-plan_version: 2
+round: 3
+plan_version: 3
 verdict: approved   # approved | changes-requested
 ---
 
-# Plan critique: rooms-write-api, round 2
+# Plan critique: rooms-write-api, round 3
 
 ## Checklist
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Every requirement in `scope.md` is covered | pass | unchanged from round 1: R1–R8 → Steps 1–5, T1–T8 |
-| One logical increment; existing behavior keeps working | pass | v2 changes only the 409 message source and the delete query projection |
-| Within the increment budget (files, lines, dependencies) | pass | still ~235 lines in 5 production files; the two edits add no lines worth counting; no dependency |
-| Testable: essential tests mapped to requirements, commands given | pass | T1–T8 unchanged; T4 checks the status and data, not the message text, so the template literal needs no new test |
-| Concise: under about 200 lines, snippets only for critical parts | pass | 164 lines |
-| Follows `docs/standards/` (rule IDs) | pass | DATA-5 / DATA-8 unchanged; KI-read-api-2 still honored (query, not `choreCount`) |
-| Consistent with `docs/ARCHITECTURE.md` | pass | as in round 1 |
-| No over-engineering | pass | no new abstraction; `MAX_ROOMS` imported next to `MAX_OWNED` (`routes/households.js:8`) |
+| Every requirement in `scope.md` is covered | pass | unchanged: R1–R8 → Steps 1–5, T1–T8 |
+| One logical increment; existing behavior keeps working | pass | v3 only moves the two room 409 messages into `ROOM_CONFLICTS`; `CONFLICTS` and the household POST (`routes/households.js:15`, `:66`) stay as they are |
+| Within the increment budget (files, lines, dependencies) | pass | a few more lines for the second map; still ~235 lines in 5 production files; no dependency |
+| Testable: essential tests mapped to requirements, commands given | pass | T4 / T8 check status and data, so the map's location needs no new test |
+| Concise: under about 200 lines, snippets only for critical parts | pass | 167 lines |
+| Follows `docs/standards/` (rule IDs) | pass | DATA-5, DATA-8, SEC-9, API-5 unchanged |
+| Consistent with `docs/ARCHITECTURE.md` | pass | as in rounds 1–2 |
+| No over-engineering | pass | a plain constant map next to the existing one; no new abstraction |
 | Placeholders recorded, with what removes them | pass | none needed |
-| Snippets correct and secure | pass | `.select()` in a transaction query mirrors `createHousehold` (`db/households.js:53`); refs are enough for `tx.delete` and for the emptiness check (`size`); `MAX_ROOMS` exported from `db/households.js` as Step 3 says |
+| Snippets correct and secure | pass | `ROOM_CONFLICTS` keys `limit` / `chores` match the storage results of Steps 3–4; `MAX_ROOMS` imported with `MAX_OWNED` (`routes/households.js:8`) |
 | Risks identified | pass | unchanged |
 
 ## Required changes
@@ -30,11 +30,11 @@ verdict: approved   # approved | changes-requested
 | --- | --- | --- | --- |
 | — | — | none | — |
 
-Round 1 had no required changes; both round 1 suggestions are applied (Step 5 message from `MAX_ROOMS`, Step 4 delete query with `.select()`).
+The round 2 suggestion is applied (Step 5, separate `ROOM_CONFLICTS`).
 
 ## Suggestions
 
-- Step 5: keep the two new 409 messages out of the existing `CONFLICTS` map (its `limit` key already means the owned-households cap), or give them distinct keys, so the household and room limits are not confused.
+- None.
 
 ## Decision
 

@@ -1,9 +1,9 @@
 ---
 task: appliances-write-api
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Appliances write API
@@ -72,7 +72,7 @@ Update the file's header comment ("creating and renaming a room or an appliance"
 ### Step 3. Storage
 
 1. `roomChores(householdId, roomId, ...fields)` → `.select(...fields)`; existing callers pass nothing (refs only, unchanged).
-2. A private in-transaction helper shared by the three methods:
+2. Two private helpers shared by the three methods, defined inside `createHouseholdStore` next to `roomChores` (they use the closure-local `household` and `roomChores`), not at module level:
 
 ```js
 // The room and its chores (each with its `appliance` copy), read first in a transaction (DATA-5).
@@ -105,7 +105,8 @@ return getDb(projectId).runTransaction(async (tx) => {
     timezone: householdSnap.get("timezone"),
     profile,
   });
-  // Never overwrite an existing chore (its lastDoneAt is history); count it once.
+  // Only an orphan chore (its appliance already gone) can match: never overwrite it
+  // (its lastDoneAt is history); count it once. No test (critique round 1).
   const existing = new Set(found.chores.map((doc) => doc.id));
   const added = chores.filter((chore) => !existing.has(chore.id));
   const changes = { appliances: [...appliances, appliance], choreCount: existing.size + added.length };
@@ -122,9 +123,9 @@ return getDb(projectId).runTransaction(async (tx) => {
 
 ### Step 4. Routes
 
-1. Constants: `APPLIANCE_TYPES = catalog.appliances.map(({ id }) => id)`; `APPLIANCE_CONFLICTS = { exists: "The room already has this appliance", chores: "The appliance still has chores; delete them first or use ?cascade=true" }`; `MISSING = { room: "Room not found", appliance: "Appliance not found" }`.
+1. Constants: `APPLIANCE_TYPES = catalog.appliances.map(({ id }) => id)`; `APPLIANCE_CONFLICTS = { exists: "The room already has this appliance", chores: "The appliance still has chores; delete them first or use ?cascade=true" }`; `NOT_FOUND = { room: "Room not found", appliance: "Appliance not found" }` (named like `ROOM_CONFLICTS` / `APPLIANCE_CONFLICTS`).
 2. `router.param("type", …)`: 404 `Appliance not found` unless `APPLIANCE_TYPES.includes(type)`. Express runs param handlers in path order (householdId, roomId, type), so a non-catalog type answers 404 before body validation and before any store read (SEC-9). Order for `PATCH …/appliances/robot` with `{}`: 404.
-3. `POST /:householdId/rooms/:roomId/appliances`: `parseAddApplianceBody(req.body, APPLIANCE_TYPES)` → 400 `Invalid appliance` with `fields`; `addAppliance` with `build: ({ room, timezone, profile }) => buildNewAppliance({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, room, type, name, timezone, now: now() })`; `missing` → 404 `MISSING[...]`; `conflict` → 409; else 201, `Location` `/api/households/${householdId}/rooms/${roomId}/appliances/${type}`, body the room.
+3. `POST /:householdId/rooms/:roomId/appliances`: `parseAddApplianceBody(req.body, APPLIANCE_TYPES)` → 400 `Invalid appliance` with `fields`; `addAppliance` with `build: ({ room, timezone, profile }) => buildNewAppliance({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, room, type, name, timezone, now: now() })`; `missing` → 404 `NOT_FOUND[...]`; `conflict` → 409; else 201, `Location` `/api/households/${householdId}/rooms/${roomId}/appliances/${type}`, body the room.
 4. `PATCH …/appliances/:type`: `parseRenameApplianceBody` → 400; `renameAppliance` → 404 / 200 with the room.
 5. `DELETE …/appliances/:type`: `cascade: req.query.cascade === "true"` (D59, same comment as the room route); 404 / 409 / 204.
 
@@ -135,6 +136,10 @@ return getDb(projectId).runTransaction(async (tx) => {
 ### Step 6. Tests
 
 Write `appliances-write.test.js` with the setup of `rooms-write.test.js` (own uids `appliances-api-*` and household IDs, TEST-4; `now: () => NOW`; seeded rooms `{ type: "kitchen", appliances: [...], choreCount }` and chores with an `appliance` copy). Fix TD-rooms-write-api-F1 in `rooms-write.test.js` T1: compare `choreCount` with the length of the `?roomId=` list. Change the `RoomView.spec.js` fixture (TEST-7: R9 changes the shape).
+
+### Step 7. Note for task-doc-updates (no code in this phase)
+
+DATA-8 asks that each entity's delete rule be in `docs/ARCHITECTURE.md`: record the appliance rule (409 while chores of that `appliance.type` exist in the room, unless exactly `?cascade=true`; "has chores" is the chore query, never `choreCount`), as a new decision row or an extension of D59.
 
 ## Interfaces and data
 
@@ -185,4 +190,9 @@ Closed: TD-rooms-chores-views-2, TD-rooms-chores-views-F1, TD-rooms-write-api-F1
 
 ## Changes since the previous version
 
-—
+Round 1 was approved with no required changes; v2 takes its four suggestions, at the user's request:
+
+- S1: `readRoom` and `ofType` live inside `createHouseholdStore`, next to `roomChores` (Step 3.2).
+- S2: the overwrite guard in `addAppliance` keeps a comment saying it only matters for an orphan appliance chore; no test for it (Step 3.3).
+- S3: the 404 messages constant is `NOT_FOUND`, not `MISSING` (Step 4.1, 4.3).
+- S4: the appliance delete rule goes into `docs/ARCHITECTURE.md` at task-doc-updates (Step 7).

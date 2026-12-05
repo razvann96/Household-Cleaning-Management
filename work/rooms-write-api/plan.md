@@ -1,9 +1,9 @@
 ---
 task: rooms-write-api
 artifact: plan
-version: 2               # +1 for every revision
+version: 3               # +1 for every revision
 scope_version: 1
-answers_critique_round: 1   # the critique round this version answers; 0 for the first version
+answers_critique_round: 2   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Rooms write API
@@ -97,10 +97,11 @@ A private `roomChores(householdId, roomId)` = `household(id).collection("chores"
 
 ### Step 5. Routes
 
+- A new `ROOM_CONFLICTS` map next to `CONFLICTS`, which stays for households only (its `limit` is the owned-households cap): `limit` → `` `A household has at most ${MAX_ROOMS} rooms` `` (`MAX_ROOMS` imported with `MAX_OWNED`, so the number lives in one place), `chores` → `"The room still has chores; delete them first or use ?cascade=true"`; the keys match the storage results `{ conflict: "limit" }` and `{ conflict: "chores" }`.
 - `router.param("roomId", …)`: 404 `Room not found` unless `ID_PATTERN.test(roomId)` (SEC-9). It runs after the `householdId` handler (Express runs param handlers in path order), so 401 → 404/403 household → 404 room. Drop the inline check from the GET room route.
-- `POST /:householdId/rooms`: `parseCreateRoomBody(req.body, ROOM_TYPES)` (`ROOM_TYPES = catalog.roomTypes.map(({ id }) => id)`) → 400 `Invalid room` with `fields`; `createRoom` with `build: ({ roomId, timezone, profile }) => buildNewRoom({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, roomId, type, name, timezone, now: now() })`; `null` → 404 household; `limit` → 409 `` `A household has at most ${MAX_ROOMS} rooms` `` (imported like `MAX_OWNED`, so the number lives in one place); else 201, `Location: /api/households/<hid>/rooms/<roomId>`, the room.
+- `POST /:householdId/rooms`: `parseCreateRoomBody(req.body, ROOM_TYPES)` (`ROOM_TYPES = catalog.roomTypes.map(({ id }) => id)`) → 400 `Invalid room` with `fields`; `createRoom` with `build: ({ roomId, timezone, profile }) => buildNewRoom({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, roomId, type, name, timezone, now: now() })`; `null` → 404 household; `{ conflict }` → 409 `ROOM_CONFLICTS[result.conflict]`; else 201, `Location: /api/households/<hid>/rooms/<roomId>`, the room.
 - `PATCH /:householdId/rooms/:roomId`: `parseRenameRoomBody` → 400; `renameRoom` → `null` → 404; else 200 with the room.
-- `DELETE /:householdId/rooms/:roomId`: `deleteRoom(..., { cascade: req.query.cascade === "true" })`; any other value (or a repeated parameter, an array) means no cascade, the safe side; `null` → 404; `conflict` → 409 `The room still has chores; delete them first or use ?cascade=true`; else `res.status(204).end()`.
+- `DELETE /:householdId/rooms/:roomId`: `deleteRoom(..., { cascade: req.query.cascade === "true" })`; any other value (or a repeated parameter, an array) means no cascade, the safe side; `null` → 404; `{ conflict }` → 409 `ROOM_CONFLICTS[result.conflict]`; else `res.status(204).end()`.
 - No `requireRole`: any member writes (scope).
 - TD-households-write-api-F2: in `POST /`, destructure `const { uid, name: userName, email } = req.user`.
 
@@ -162,3 +163,4 @@ TD-households-write-api-F2 is fixed (Step 5). TD-rooms-chores-views-2 and -F1 mo
 | --- | --- | --- |
 | The 409 message is built from `MAX_ROOMS` | Step 5 | critique round 1, suggestion 1 (user request) |
 | The delete's chore query uses `.select()`, like the rename's | Step 4 | critique round 1, suggestion 2 (user request) |
+| The two room 409 messages live in a separate `ROOM_CONFLICTS` map; `CONFLICTS` stays for households | Step 5 | critique round 2, suggestion 1 (user request) |

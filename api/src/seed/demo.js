@@ -1,6 +1,6 @@
 // Writes the demo households to the emulator; generated data never goes to a real project (DATA-7).
 import catalog from "../catalog/catalog.json" with { type: "json" };
-import ro from "../../../web/src/i18n/locales/catalog/ro.json" with { type: "json" };
+import ro from "../catalog/names/ro.json" with { type: "json" };
 import { loadConfig } from "../config.js";
 import { getAuthClient } from "../db/firestore.js";
 import { createHouseholdStore } from "../db/households.js";

@@ -26,7 +26,9 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Language switcher: RO and EN buttons inside the navigation (sidebar, or the top bar on small screens); the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | navigation of every page | web-i18n, web-layout-shell |
 | Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
 | Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
-| Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
+| Romanian and English name for every catalog key, in the web app and in an API copy that a test keeps equal to it (the API names new households and the demo data from its copy) | `web/src/i18n/locales/catalog/{ro,en}.json`, `api/src/catalog/names/{ro,en}.json` | chore-catalog-api, households-write-api |
+| Create a household: `POST /api/households` `{ name, timezone, templateId, locale? }` (template `studio`, `apartment` or `house`) writes, in one transaction, the household with the caller as `owner`, its rooms (`kitchen`, `bedroom-2`, …) with appliances and `choreCount`, its chores (`assignee` and `lastDoneAt` `null`) and the new ID in the caller's `householdIds`; 201 with `Location: /api/households/<id>` and the household. Names in `locale` (`ro` or `en`), else in the profile's language. First due days are spread over each chore's first interval (daily chores today), at local midnight in the household's time zone. The name is trimmed (1–60 characters), the time zone must be an IANA name and is stored in canonical form (`europe/bucharest` → `Europe/Bucharest`); unknown fields are ignored. 400 `{ error, fields }` names each invalid field and writes nothing; 409 without a profile (`PUT /api/me` first) or when the caller already owns 10 households | `POST /api/households` | households-write-api |
+| Edit a household, owner only: `PATCH` `{ name?, timezone? }` changes only the given fields (same checks; an empty body answers 400); a time zone change keeps every chore due on the same calendar day, at local midnight in the new zone (also `lastDoneAt`). 401, then 404 or 403 (not a member), then 403 `{ "error": "Only the household owner can do this" }`, then 400 | `PATCH /api/households/:householdId` | households-write-api |
 | Read routes, for members only: without a valid token 401, for an unknown or malformed household 404, for a caller who is not in the household 403 `{ "error": "Not a member of this household" }`. They return a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), each with `due` (`overdue`, `today`, `upcoming`, or `null` when never due; calendar day in the household's time zone), with `?roomId=<id>` and `?due=overdue\|today\|upcoming`. Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api, rooms-chores-views, auth-api |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
@@ -158,6 +160,19 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   curl -i http://localhost:3000/api/households/demo-apartment
   # 403 {"error":"Not a member of this household"}
   curl -i -H "Authorization: Bearer $OTHER" http://localhost:3000/api/households/demo-apartment
+  ```
+
+  Create and edit, with `TOKEN` and `AUTH` from above (`demo-apartment-1` has a profile and owns `demo-apartment`; a user without a profile gets 409 until `PUT /api/me`):
+
+  ```bash
+  # 201 with Location: /api/households/<id>, name "Casa", the caller as owner; GET .../rooms lists 11 rooms (Kitchen, bedroom-2, ...), GET .../chores 85 chores
+  curl -i -X POST -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"  Casa  ","timezone":"Europe/Bucharest","templateId":"house","locale":"en"}' http://localhost:3000/api/households
+  # 400 {"error":"Invalid household","fields":{"timezone":...,"templateId":...}}; nothing written
+  curl -i -X POST -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Casa","timezone":"Mars/Base","templateId":"castle"}' http://localhost:3000/api/households
+  # 200, the owner renames demo-apartment (run seed restores it); a time zone change keeps the chores' due days
+  curl -i -X PATCH -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Apartament nou"}' http://localhost:3000/api/households/demo-apartment
+  # 403 {"error":"Only the household owner can do this"} for demo-apartment-2, a member who is not the owner
+  curl -i -X PATCH -H "Authorization: Bearer $(npm --prefix api run --silent token -- demo-apartment-2)" -H "Content-Type: application/json" -d '{"name":"X"}' http://localhost:3000/api/households/demo-apartment
   ```
 
   `run token` exits 1 for an unknown uid (`User <uid> does not exist in the Auth emulator`), without `FIREBASE_AUTH_EMULATOR_HOST` and with a project ID that does not start with `demo-`.

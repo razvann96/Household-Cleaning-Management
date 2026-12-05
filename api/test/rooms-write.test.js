@@ -120,15 +120,15 @@ test("POST /api/households/:householdId/rooms by a member adds a room with its t
   assert.equal(created.status, 201);
   const { id } = created.body;
   assert.equal(created.location, `${path}/rooms/${id}`);
+  const chores = await choresOf(path, id);
   assert.deepEqual(created.body, {
     id,
     name: "Kitchen",
     type: "kitchen",
     appliances: [],
-    choreCount: 4,
+    choreCount: chores.length,
   });
   assert.deepEqual((await call("GET", created.location)).body, created.body);
-  const chores = await choresOf(path, id);
   const kitchenKeys = catalog.chores
     .filter((item) => item.roomType === "kitchen")
     .map((item) => item.id);

@@ -36,13 +36,14 @@ onMounted(() => {
   chores.load();
 });
 
-// The stored shape is not fixed yet: a string, or { type, name } (rooms-write-api).
-function applianceLabel(appliance) {
-  if (appliance?.name) {
-    return appliance.name;
+// The given name, else the catalog name of the type, else the type itself.
+function applianceLabel({ type, name }) {
+  if (name) {
+    return name;
   }
-  const key = typeof appliance === "string" ? appliance : appliance?.type;
-  return te(`catalog.appliances.${key}`) ? t(`catalog.appliances.${key}`) : key;
+  return te(`catalog.appliances.${type}`)
+    ? t(`catalog.appliances.${type}`)
+    : type;
 }
 </script>
 
@@ -61,7 +62,7 @@ function applianceLabel(appliance) {
     <template v-else>
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
       <div v-if="room.appliances?.length" class="d-flex flex-wrap ga-2 mb-6">
-        <v-chip v-for="(appliance, index) in room.appliances" :key="index">
+        <v-chip v-for="appliance in room.appliances" :key="appliance.type">
           {{ applianceLabel(appliance) }}
         </v-chip>
       </div>

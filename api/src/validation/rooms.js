@@ -1,4 +1,4 @@
-// Request bodies for creating and renaming a room (API-5, SEC-9). Each parser returns { value } or
+// Request bodies for creating and renaming a room or an appliance (API-5, SEC-9). Each parser returns { value } or
 // { fields }, one message per invalid field; unknown fields, such as appliances, are ignored.
 import { checkLocale, checkName, collect } from "./households.js";
 
@@ -17,3 +17,7 @@ export function parseRenameRoomBody(body) {
   const { name } = body ?? {};
   return collect({ name: checkName(name) });
 }
+
+// Same shapes as the room bodies (R7): { type, name?, locale? } with the appliance types, and { name }.
+export const parseAddApplianceBody = parseCreateRoomBody;
+export const parseRenameApplianceBody = parseRenameRoomBody;

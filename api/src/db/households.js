@@ -29,12 +29,28 @@ const reanchor = (timestamp, fromZone, toZone) =>
 export function createHouseholdStore(projectId) {
   const household = (householdId) =>
     getDb(projectId).collection("households").doc(householdId);
-  // Only the refs: the chores of a room, found by their copy of it (single-field index, automatic).
-  const roomChores = (householdId, roomId) =>
+  // The chores of a room, found by their copy of it (single-field index, automatic); only the refs
+  // and the given fields.
+  const roomChores = (householdId, roomId, ...fields) =>
     household(householdId)
       .collection("chores")
       .where("room.id", "==", roomId)
-      .select();
+      .select(...fields);
+  // The room and its chores (each with its `appliance` copy), read first in a transaction (DATA-5).
+  // The whole `appliance` map (null or { type, name }) avoids a nested field mask.
+  async function readRoom(tx, householdId, roomId) {
+    const roomRef = household(householdId).collection("rooms").doc(roomId);
+    const snapshot = await tx.get(roomRef);
+    if (!snapshot.exists) {
+      return null;
+    }
+    const chores = (await tx.get(roomChores(householdId, roomId, "appliance")))
+      .docs;
+    return { roomRef, data: snapshot.data(), chores };
+  }
+  // "Has chores" is this filter on the query, never the stored choreCount (KI-read-api-2, D59).
+  const ofType = (chores, type) =>
+    chores.filter((chore) => chore.get("appliance")?.type === type);
   return {
     // One read for the household and the membership check; null when the household does not exist.
     async getMemberHousehold(householdId, uid) {
@@ -193,6 +209,95 @@ export function createHouseholdStore(projectId) {
           tx.delete(chore.ref);
         }
         tx.delete(roomRef);
+        return { deleted: true };
+      });
+    },
+    // One transaction (DATA-5): the household (current time zone), the room and its chores, the
+    // profile (default names); then the appliance and its chores. choreCount is recomputed from the
+    // chore query. `build({ room, timezone, profile })` returns { appliance, chores } with record IDs.
+    // Returns { missing: "room" }, { conflict: "exists" } or { room }.
+    async addAppliance({ householdId, roomId, uid, type, build }) {
+      return getDb(projectId).runTransaction(async (tx) => {
+        const householdSnapshot = await tx.get(household(householdId));
+        const found =
+          householdSnapshot.exists && (await readRoom(tx, householdId, roomId));
+        if (!found) {
+          return { missing: "room" };
+        }
+        // null without a profile: the names fall back to Romanian.
+        const profile = await readProfileInTransaction(tx, projectId, uid);
+        const appliances = found.data.appliances ?? [];
+        if (appliances.some((item) => item.type === type)) {
+          return { conflict: "exists" };
+        }
+        const { appliance, chores } = build({
+          room: { id: roomId, name: found.data.name, type: found.data.type },
+          timezone: householdSnapshot.get("timezone"),
+          profile,
+        });
+        // Only an orphan chore (its appliance already gone) can match: never overwrite it, its
+        // lastDoneAt is history; it is counted once.
+        const existing = new Set(found.chores.map((doc) => doc.id));
+        const added = chores.filter((chore) => !existing.has(chore.id));
+        const changes = {
+          appliances: [...appliances, appliance],
+          choreCount: existing.size + added.length,
+        };
+        tx.update(found.roomRef, changes);
+        for (const { id, ...chore } of added) {
+          tx.set(household(householdId).collection("chores").doc(id), chore);
+        }
+        return { room: toRoom(roomId, { ...found.data, ...changes }) };
+      });
+    },
+    // The name and every chore's copy of it in one transaction (DATA-8); completions keep theirs (D61).
+    // Returns { missing: "room" | "appliance" } or { room }.
+    async renameAppliance(householdId, roomId, type, name) {
+      return getDb(projectId).runTransaction(async (tx) => {
+        const found = await readRoom(tx, householdId, roomId);
+        if (!found) {
+          return { missing: "room" };
+        }
+        const appliances = found.data.appliances ?? [];
+        if (!appliances.some((item) => item.type === type)) {
+          return { missing: "appliance" };
+        }
+        const changes = {
+          appliances: appliances.map((item) =>
+            item.type === type ? { ...item, name } : item,
+          ),
+          choreCount: found.chores.length,
+        };
+        tx.update(found.roomRef, changes);
+        for (const chore of ofType(found.chores, type)) {
+          tx.update(chore.ref, { "appliance.name": name });
+        }
+        return { room: toRoom(roomId, { ...found.data, ...changes }) };
+      });
+    },
+    // Completions stay (history). Returns { missing: "room" | "appliance" }, { conflict: "chores" }
+    // or { deleted: true }.
+    async deleteAppliance(householdId, roomId, type, { cascade }) {
+      return getDb(projectId).runTransaction(async (tx) => {
+        const found = await readRoom(tx, householdId, roomId);
+        if (!found) {
+          return { missing: "room" };
+        }
+        const appliances = found.data.appliances ?? [];
+        if (!appliances.some((item) => item.type === type)) {
+          return { missing: "appliance" };
+        }
+        const matching = ofType(found.chores, type);
+        if (matching.length > 0 && !cascade) {
+          return { conflict: "chores" };
+        }
+        for (const chore of matching) {
+          tx.delete(chore.ref);
+        }
+        tx.update(found.roomRef, {
+          appliances: appliances.filter((item) => item.type !== type),
+          choreCount: found.chores.length - matching.length,
+        });
         return { deleted: true };
       });
     },

@@ -19,7 +19,10 @@ const ROOM = {
   id: "a",
   name: "Cooking corner",
   type: "kitchen",
-  appliances: ["fridge"],
+  appliances: [
+    { type: "fridge", name: "" },
+    { type: "oven", name: "Old oven" },
+  ],
 };
 const CHORE = {
   id: "c1",
@@ -69,7 +72,8 @@ describe("RoomView", () => {
     await flushPromises();
 
     expect(wrapper.get("h1").text()).toBe("Cooking corner");
-    expect(wrapper.text()).toContain("Fridge");
+    expect(wrapper.text()).toContain("Fridge"); // empty name: the catalog name
+    expect(wrapper.text()).toContain("Old oven");
     const row = wrapper.get("li").text();
     expect(row).toContain("Defrost it all");
     expect(row).toContain("15 min");

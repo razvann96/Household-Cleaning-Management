@@ -1,5 +1,80 @@
 // Builds a household's rooms and chores from a catalog template. Production code imports this file,
 // so it must never import @faker-js/faker, a dev dependency; the demo seed adds its random parts itself.
+import { addDays, dayKey, startOfDay } from "../dates.js";
+import { nextDueAt } from "../recurrence.js";
+
+// A new household from a template, as { household, rooms, chores }; records carry their id, dates
+// are Dates. Pure: every date comes from `now` (JS-8).
+export function buildNewHousehold({
+  catalog,
+  names,
+  templateId,
+  name,
+  timezone,
+  owner,
+  now,
+}) {
+  const today = dayKey(now, timezone);
+  const template = catalog.templates.find(({ id }) => id === templateId);
+  const rooms = buildRooms(template, names);
+  const built = rooms.flatMap((room) => buildChores(room, catalog, names));
+  const groupSize = new Map();
+  for (const { recurrence } of built) {
+    if (recurrence.type === "elastic") {
+      groupSize.set(
+        recurrence.everyDays,
+        (groupSize.get(recurrence.everyDays) ?? 0) + 1,
+      );
+    }
+  }
+  const slots = new Map();
+  const chores = built.map((chore) => {
+    const { everyDays } = chore.recurrence;
+    const slot = slots.get(everyDays) ?? 0;
+    slots.set(everyDays, slot + 1);
+    return {
+      ...chore,
+      lastDoneAt: null,
+      nextDueAt: firstDueAt(
+        chore.recurrence,
+        slot,
+        groupSize.get(everyDays),
+        today,
+        timezone,
+      ),
+    };
+  });
+  return {
+    household: {
+      name,
+      timezone,
+      ownerId: owner.uid,
+      members: { [owner.uid]: { name: owner.name, role: "owner" } },
+      memberIds: [owner.uid],
+    },
+    rooms: rooms.map((room) => ({
+      ...room,
+      choreCount: chores.filter((chore) => chore.room.id === room.id).length,
+    })),
+    chores,
+  };
+}
+
+// Elastic: the k chores of one interval spread evenly over its whole first cycle (slot 0..k-1 → offset
+// 0..everyDays-1), so rare jobs do not arrive in one wave; daily ones are all due today. Fixed: first
+// occurrence from today on (nextDueAt is strictly after the day of `after`, so it starts from yesterday).
+// `today` is a day key (YYYY-MM-DD) in `timeZone`.
+export function firstDueAt(recurrence, slot, groupSize, today, timeZone) {
+  if (recurrence.type === "fixed") {
+    return nextDueAt(
+      recurrence,
+      startOfDay(addDays(today, -1), timeZone),
+      timeZone,
+    );
+  }
+  const offset = Math.floor((slot * recurrence.everyDays) / groupSize);
+  return startOfDay(addDays(today, offset), timeZone);
+}
 
 // Template order; a room type that repeats gets "-2", "-3"... so every room ID is unique.
 export function buildRooms(template, names) {

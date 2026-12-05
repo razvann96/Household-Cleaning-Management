@@ -1,11 +1,25 @@
 <script setup>
-import { h } from "vue";
+import { computed, h } from "vue";
 import { useDisplay } from "vuetify";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
+import { useAuthStore } from "@/stores/auth.js";
 
 const { mobile } = useDisplay();
 const { t } = useI18n();
+const router = useRouter();
+const auth = useAuthStore();
+
+// A Google account may have no display name.
+const userName = computed(
+  () => auth.user?.displayName ?? auth.user?.email ?? "",
+);
+
+async function signOut() {
+  await auth.signOut();
+  await router.push({ name: "sign-in" });
+}
 
 // A tiny inline-SVG icon from one path, so no icon font or icon set is needed.
 function icon(path) {
@@ -59,6 +73,14 @@ const items = [
   <template v-if="mobile">
     <v-app-bar flat height="56">
       <v-app-bar-title>{{ t("common.appName") }}</v-app-bar-title>
+      <span class="user-name text-truncate mr-1">{{ userName }}</span>
+      <v-btn
+        variant="text"
+        min-height="44"
+        data-testid="sign-out"
+        @click="signOut"
+        >{{ t("auth.signOut") }}</v-btn
+      >
       <LanguageSwitcher class="mr-2" />
     </v-app-bar>
     <v-bottom-navigation
@@ -98,12 +120,28 @@ const items = [
       />
     </v-list>
     <template #append>
-      <div class="pa-3"><LanguageSwitcher /></div>
+      <div class="pa-3">
+        <div class="text-truncate mb-2">{{ userName }}</div>
+        <v-btn
+          variant="text"
+          min-height="44"
+          class="mb-2"
+          data-testid="sign-out"
+          @click="signOut"
+          >{{ t("auth.signOut") }}</v-btn
+        >
+        <LanguageSwitcher />
+      </div>
     </template>
   </v-navigation-drawer>
 </template>
 
 <style scoped>
+/* The app bar must still fit on a 360px screen with the name, the button and the switcher. */
+.user-name {
+  max-width: 6rem;
+}
+
 /* The current page is bold, so it is not shown by colour alone (R4). */
 .nav-link[aria-current="page"],
 .nav-link[aria-current="page"] :deep(.v-list-item-title) {

@@ -3,6 +3,7 @@ import { createPinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { get } from "@/api/http.js";
+import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
@@ -10,6 +11,7 @@ import roNav from "@/i18n/locales/nav/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useAuthStore } from "@/stores/auth.js";
 import App from "../App.vue";
 
 // ApiError stays real: the stores import it.
@@ -17,10 +19,19 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
 }));
+// No real Firebase (TEST-5): mountApp sets the signed-in user in the store directly.
+vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));
+vi.mock("firebase/auth", () => ({
+  GoogleAuthProvider: vi.fn(),
+  onAuthStateChanged: vi.fn(),
+  signInWithPopup: vi.fn(),
+  signOut: vi.fn(),
+}));
 // No household ID, whatever web/.env.local holds on this machine: the rooms page goes to its error state.
 vi.mock("@/config.js", () => ({ getHouseholdId: () => null }));
 
 const originalWidth = window.innerWidth;
+const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
 
 // useDisplay() reads window.innerWidth when the plugin is created; jsdom has no layout.
 async function mountApp(path = "/", width = 1280) {
@@ -28,13 +39,16 @@ async function mountApp(path = "/", width = 1280) {
     value: width,
     configurable: true,
   });
+  // The navigation is shown only to a signed-in user.
+  const pinia = createPinia();
+  useAuthStore(pinia).user = ANA;
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push(path);
   await router.isReady();
   const wrapper = mount(App, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n("ro"), createAppVuetify(), router, createPinia()],
+      plugins: [createAppI18n("ro"), createAppVuetify(), router, pinia],
     },
   });
   await flushPromises();
@@ -144,5 +158,21 @@ describe("App shell", () => {
 
     expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
     expect(document.documentElement.lang).toBe("ro");
+  });
+
+  it("shows the signed-in user's name, and signing out lands on the sign-in page without the navigation", async () => {
+    const wrapper = await mountApp("/rooms");
+    const router = wrapper.vm.$router;
+
+    expect(wrapper.get('[data-testid="sidebar"]').text()).toContain("Ana");
+
+    await wrapper.get('[data-testid="sign-out"]').trigger("click");
+    // The sign-in page is loaded lazily, after more than one microtask round.
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe("sign-in"),
+    );
+    await flushPromises();
+    expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe(roAuth.auth.title);
   });
 });

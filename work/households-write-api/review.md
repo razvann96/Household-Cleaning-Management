@@ -23,8 +23,8 @@ verdict: approved   # approved | changes-requested
 | 3 | `c39d551` | 3. Shared builder | conforms; Faker call order kept (one `arrayElement` per chore, before `withFixedRules`), Step 0 hash equal per dev-log; `build.js` has no Faker import |
 | 4 | `5016a18` | 4. Staggered first due days (R4) | conforms to plan v2 (C1); `today` from `dayKey(now, timezone)`; T4 covers the spread, the bounds, determinism and the fixed branch |
 | 5 | `cf57b9d` | 5. Validation (R5) | conforms; pattern plus `resolvedOptions()` refuses `+01:00`, canonicalises case; non-strings fail every check; unknown fields dropped |
-| 6 | `0405623` | 6. Storage (R1, R6â€“R8) | conforms; all reads before writes; only `users.js` touches `users/{uid}` (DATA-1); `tx.update` writes only parsed fields (DATA-6); see F1 |
-| 7 | `121a3e1` | 7. Routes (R1, R2, R5â€“R8) | conforms; PATCH order 401 â†’ 404/403 â†’ 403 â†’ 400; `build` runs inside the transaction; see F2, F3 |
+| 6 | `0405623` | 6. Storage (R1, R6–R8) | conforms; all reads before writes; only `users.js` touches `users/{uid}` (DATA-1); `tx.update` writes only parsed fields (DATA-6); see F1 |
+| 7 | `121a3e1` | 7. Routes (R1, R2, R5–R8) | conforms; PATCH order 401 → 404/403 → 403 → 400; `build` runs inside the transaction; see F2, F3 |
 
 ## Findings
 
@@ -40,11 +40,11 @@ None (first round).
 
 ## Tech debt
 
-- Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (the plan has no placeholders; no `TODO(TD-â€¦)` in the diff)
+- Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (the plan has no placeholders; no `TODO(TD-…)` in the diff)
 - Accepted as debt in this review: F1, F2, F3
 
 Notes: production code is about 396 added lines, over the ~300 budget; the dev-log records that the user accepted the overshoot instead of splitting out PATCH. The dev-log's one unexplained early failure of `households.test.js` did not recur in this run.
 
 ## Decision
 
-Approved: no blocker or major finding. Continue with task-testing; task-doc-updates carries F1â€“F3 into `docs/TECH_DEBT.md`.
+Approved: no blocker or major finding. Continue with task-testing; task-doc-updates carries F1–F3 into `docs/TECH_DEBT.md`.

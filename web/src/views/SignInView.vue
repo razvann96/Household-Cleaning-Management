@@ -5,7 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
-import { safeRedirect } from "@/router";
+import { safeRedirect } from "@/router/redirect.js";
 import { useAuthStore } from "@/stores/auth.js";
 
 const POPUP_ERRORS = [

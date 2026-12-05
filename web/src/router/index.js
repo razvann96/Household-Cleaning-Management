@@ -48,16 +48,6 @@ export const routes = [
   },
 ];
 
-// Only an internal path: "//host" and "/\host" are protocol-relative URLs in browsers (R7).
-export function safeRedirect(value) {
-  return typeof value === "string" &&
-    value.startsWith("/") &&
-    !value.startsWith("//") &&
-    !value.startsWith("/\\")
-    ? value
-    : "/";
-}
-
 // Exported so tests add it to their own router (VUE-4).
 export async function authGuard(to) {
   const auth = useAuthStore();

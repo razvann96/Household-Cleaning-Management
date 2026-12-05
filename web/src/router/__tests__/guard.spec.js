@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { onAuthStateChanged } from "firebase/auth";
-import { authGuard, routes, safeRedirect } from "../index.js";
+import { authGuard, routes } from "../index.js";
 
 // No real Firebase (TEST-5): the listener reports the test's user in a microtask.
 vi.mock("firebase/auth", () => ({
@@ -52,21 +52,5 @@ describe("authGuard", () => {
     await router.push("/sign-in");
 
     expect(router.currentRoute.value.fullPath).toBe("/");
-  });
-});
-
-describe("safeRedirect", () => {
-  it("keeps an internal path", () => {
-    expect(safeRedirect("/rooms")).toBe("/rooms");
-  });
-
-  it.each([
-    "//evil.example",
-    "/\\evil.example",
-    "https://evil.example",
-    ["/a"],
-    undefined,
-  ])("replaces %j with /", (value) => {
-    expect(safeRedirect(value)).toBe("/");
   });
 });

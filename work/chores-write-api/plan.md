@@ -92,7 +92,7 @@ function checkRule(rule, today) {
 | `effort`, `importance` | integer 1–3 | 2 |
 | `notify` | `never`, `digest`, `push` | `"digest"` |
 | `assignee` | `null`, or a string with `Object.hasOwn(members, assignee)` (a plain lookup accepts `"constructor"`) | `null` |
-| `dueOn` | `YYYY-MM-DD`, a real day (`addDays(dueOn, 0) === dueOn`), `today` ≤ `dueOn` ≤ `addDays(today, 730)` (string compare) | absent |
+| `dueOn` | `YYYY-MM-DD`, a real day (`Date.parse` not NaN, else `addDays` throws; then `addDays(dueOn, 0) === dueOn`), `today` ≤ `dueOn` ≤ `addDays(today, 730)` (string compare) | absent |
 
 The assignee is checked here against the household `requireMember` already read (scope constraint), so a non-member gives 400 `fields.assignee` with the other fields at once.
 
@@ -112,7 +112,7 @@ function firstChoreDueAt(recurrence, dueOn, today, timeZone) {
 
 ### Step 5. Store: `MAX_CHORES`, `createChore`, `deleteChore`
 
-`export const MAX_CHORES = 400;` with the comment: bounds a time zone change's writes (400 + 1 < `MAX_BATCH`), in-memory reads (D28) and the daily plan. A private `choreCap = (householdId) => household(householdId).collection("chores").select().limit(MAX_CHORES)`.
+`export const MAX_CHORES = 400;` with the comment: bounds the time zone change transaction (10 MiB, 270 s), in-memory reads (D28) and the daily plan. A private `choreCap = (householdId) => household(householdId).collection("chores").select().limit(MAX_CHORES)`.
 
 `createChore({ householdId, roomId, applianceType, build })`, one transaction, reads first (DATA-5): the household (its time zone, so a parallel time zone change conflicts), `readRoom`, the cap query. Results: `null` (no household), `{ missing: "roomId" }`, `{ missing: "applianceType" }` (not in the room's `appliances`), `{ conflict: "limit" }`, `{ chore }`.
 
@@ -154,7 +154,7 @@ Cap in `createRoom` and `addAppliance`: read `choreCap` with the other reads; af
 | `DELETE /api/households/:householdId/chores/:choreId` | none | 204; 401, 404 (household, malformed or unknown chore), 403 |
 | `POST .../rooms`, `POST .../rooms/:roomId/appliances` | unchanged | new 409 `A household has at most 400 chores` |
 
-Data: `recurrence` gains `{ type: "once" }`; a new chore's ID is a Firestore auto-ID. Decision for docs: RRULE allow-list per frequency (Step 2) is narrower than RFC 5545: no 29–31 month days (use `-1` for the last day), `BYMONTH` only yearly, `BYSETPOS` ±1–4 with plain weekdays. No new dependency.
+Data: `recurrence` gains `{ type: "once" }`; a new chore's ID is a Firestore auto-ID. Declared deviation, narrower than R5's wording (SEC-9, measured in Context): bare `FREQ=MONTHLY` / `FREQ=YEARLY` refused (they need `BYDAY` or `BYMONTHDAY`), no 29–31 month days (`-1` is the last day), `BYMONTH` only yearly, `BYSETPOS` ±1–4 only with plain weekdays; R5's four examples hold. No new dependency.
 
 ## Tests
 
@@ -168,7 +168,7 @@ Data: `recurrence` gains `{ type: "once" }`; a new chore's ID is a Firestore aut
 | T6 | `chores-write.test.js` | household seeded with 400 chores → chore POST, room POST (`kitchen`), appliance POST (`fridge`) answer 409; chore count still 400 | R10 | new |
 | T7 | `chores-write.test.js` | outsider POST and DELETE → 403, nothing changed; no token → 401 | R11 | new |
 | T8 | `chores-validation.test.js` | rules: `FREQ=WEEKLY;BYDAY=MO` accepted; `FREQ=HOURLY`, `FREQ=WEEKLY;COUNT=3`, `FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30`, the slow `FREQ=DAILY;INTERVAL=7;BYDAY=TU` and `FREQ=MONTHLY;BYDAY=MO;BYSETPOS=6`, and `FREQ=YEARLY;INTERVAL=99;BYMONTH=1;BYMONTHDAY=1` (beyond 2 years) → `fields.recurrence` | R5 | new |
-| T9 | `chores-validation.test.js` | `dueOn` yesterday, `2026-02-30` → `fields.dueOn`; `assignee: "constructor"` and a non-member uid → `fields.assignee` | R6, R7 | new |
+| T9 | `chores-validation.test.js` | `dueOn` yesterday, `2026-02-30`, `2026-13-01` → `fields.dueOn`; `assignee: "constructor"` and a non-member uid → `fields.assignee` | R6, R7 | new |
 | T10 | `recurrence.test.js` | `nextDueAt({ type: "once" }, …)` → `null` | R4 | new |
 | — | `rooms-write.test.js`, `appliances-write.test.js`, `households-write.test.js`, `households.test.js`, `catalog-build.test.js`, `recurrence.test.js` | unchanged behavior | — | existing |
 
@@ -187,13 +187,14 @@ Docs (task-doc-updates): KI-read-api-2 and TD-households-write-api-F1 close; the
 ## Size
 
 - Production code: about 290 changed lines in 5 files (validation 120, store 80, routes 60, build 20, recurrence 5); new runtime dependencies: none
-- Increment budget: fits, near the limit; if it grows, `withDue` stays and the conflict maps share `CHORE_LIMIT` rather than adding code
+- Increment budget: fits, near the limit; if it grows, the cap in room and appliance POSTs moves to a follow-up with a `TODO(TD-chores-write-api-1)`
 
 ## Risks
 
 - A rule shape slips past the allow-list and scans for seconds: the table is built from measured defaults (start days 31 Jan, 29 Feb, 15 Feb, 5 Dec); T8 covers the measured slow rules.
 - Users cannot write some valid RFC 5545 rules (29–31, monthly `BYMONTH`): `-1` covers "last day of the month"; the web form (`chores-crud-ui`) offers only supported shapes.
 - `dueOn` and the 2-year check use the time zone from `requireMember`, `nextDueAt` the one read in the transaction: a parallel time zone change can shift the accepted range by a day; accepted.
+- `firstDueAt` runs a fixed rule from yesterday, so a rule whose phase follows the start day lands one interval after yesterday (`FREQ=WEEKLY` → Friday 11 Dec, `FREQ=DAILY;INTERVAL=3` → 7 Dec from Sat 5 Dec): the existing D55 behavior R6 names; `dueOn` sets the day exactly.
 
 ## Changes since the previous version
 

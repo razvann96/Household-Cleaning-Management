@@ -1,9 +1,9 @@
 ---
 task: chores-write-api
 artifact: plan
-version: 3               # +1 for every revision
+version: 4               # +1 for every revision
 scope_version: 1
-answers_critique_round: 1   # the critique round this version answers; 0 for the first version
+answers_critique_round: 2   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Chores write API (create and delete)
@@ -43,7 +43,7 @@ In `nextDueAt`, before the throw: `if (recurrence.type === "once") return null;`
 
 ### Step 2. Body parser in `validation/chores.js`
 
-`parseCreateChoreBody(body, { actions, applianceTypes, members, today })` → `{ value }` with every default applied, or `{ fields }` (uses `collect`). `members` is `res.locals.household.members`; `today` the household's day key. Small helpers `checkInteger(value, min, max, fallback)` and `checkChoice(value, choices, fallback)` cover the numeric and enum fields (`undefined` → default).
+`parseCreateChoreBody(body, { actions, applianceTypes, members, today })` → `{ value }` with every default applied, or `{ fields }` (uses `collect`). `members` is `res.locals.household.members`; `today` the household's day key. Small helpers `checkInteger(value, min, max, fallback)` and `checkChoice(value, choices, fallback)` cover the numeric and enum fields (`undefined` → default). `checkChoice` serves `applianceType` (`[null, ...applianceTypes]`), `action` (`[null, ...actions]`) and `notify` alike, with no separate checks.
 
 | Field | Check | Default |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ Cap in `createRoom` and `addAppliance`: read `choreCap` with the other reads; af
 
 ### Step 5. Routes
 
-- `const CHORE_LIMIT = \`A household has at most ${MAX_CHORES} chores\``; add `choreLimit: CHORE_LIMIT` to `ROOM_CONFLICTS` and `APPLIANCE_CONFLICTS`; `ACTIONS` from `catalog.actions`; `REFERENCE_ERRORS = { roomId: "Room not found in this household", applianceType: "The room has no such appliance" }`.
+- `const CHORE_LIMIT = \`A household has at most ${MAX_CHORES} chores\``; add `choreLimit: CHORE_LIMIT` to `ROOM_CONFLICTS` and `APPLIANCE_CONFLICTS`; `const ACTIONS = catalog.actions.map(({ id }) => id)` (an array of `{ id }`, as `APPLIANCE_TYPES`); `REFERENCE_ERRORS = { roomId: "Room not found in this household", applianceType: "The room has no such appliance" }`.
 - `router.param("choreId")`: 404 `Chore not found` unless `ID_PATTERN` (runs after `requireMember`).
 - `withDue(chore, now, timezone)` extracted from the GET handler (with its `null` guard); GET and POST use it. The second parameter is a `Date`: passing the day key string to `dueState` would throw (critique suggestion).
 - `POST /:householdId/chores`: `today = dayKey(now(), household.timezone)`; parse (400 `Invalid chore` with `fields`); `createChore` with `build` calling `buildNewChore({ input, room, appliance, timezone, today })`, where `today` is recomputed with the transaction's `timezone`; `null` → 404; `missing` → 400 with `fields: { [missing]: REFERENCE_ERRORS[missing] }`; conflict → 409 `CHORE_LIMIT`; 201 with `Location` `/api/households/<id>/chores/<choreId>` and `withDue(result.chore, now(), timezone)`.
@@ -152,11 +152,13 @@ Commands: `npm --prefix api test`, `npm --prefix api run lint`. Manual check: `c
 | `TODO(TD-chores-write-api-1)` in `checkRecurrence`: a `fixed` recurrence answers 400 "Fixed repeat rules are not supported yet". Not delivered: R4's `fixed` type, all of R5 (its "`FREQ=WEEKLY;BYDAY=MO` is accepted" criterion now answers 400), the fixed branch of R6, and "fixed" in the scope Goal | budget (C1): the RRULE allow-list is ~95 lines; the user chose to move it | `chores-fixed-rules`: the allow-list, the slow-rule measurements and tests of plan v2 (commit `1b6b3a0`), first due day through `firstDueAt` |
 | PATCH | separate task; existing chores need no change | `chores-edit-api` |
 
-Docs (task-doc-updates): KI-read-api-2 and TD-households-write-api-F1 close; `MAX_CHORES` becomes a decision; `chores-fixed-rules` is added to the roadmap.
+`scope.md` (v1) still lists `fixed` in the Goal, R4, R5 and R6. task-testing tests those criteria as the 400 placeholder (T8), not as accepted rules; `pr.md` (task-gitops) and the roadmap entry of `chores-fixed-rules` (task-doc-updates) say that they moved.
+
+Docs (task-doc-updates): KI-read-api-2 and TD-households-write-api-F1 close; `MAX_CHORES` becomes a decision; `chores-fixed-rules` is added to the roadmap with the moved criteria.
 
 ## Size
 
-- Production code, counted with wrapped and blank lines (Context, calibration): validation ~105, store ~100 (createChore ~45, deleteChore ~30, room and appliance cap ~15, constants ~10), routes ~90 (POST ~45, DELETE ~10, param ~8, constants ~10, `withDue` net ~5, imports ~5), build ~20, recurrence ~3: about 320 lines in 5 files (createChore checked against `createRoom`, 31 lines, and `addAppliance`, 36); new runtime dependencies: none
+- Production code, counted with wrapped and blank lines (Context, calibration): validation ~95 (one `checkChoice` for the three enum fields), store ~100 (createChore ~45, deleteChore ~30, room and appliance cap ~15, constants ~10), routes ~90 (POST ~45, DELETE ~10, param ~8, constants ~10, `withDue` net ~5, imports ~5), build ~20, recurrence ~3: about 310 lines in 5 files (createChore checked against `createRoom`, 31 lines, and `addAppliance`, 36); new runtime dependencies: none
 - Increment budget: fits "about 300"; the split is made (fixed rules → `chores-fixed-rules`), no further fallback planned
 
 ## Risks
@@ -167,5 +169,8 @@ Docs (task-doc-updates): KI-read-api-2 and TD-households-write-api-F1 close; `MA
 
 ## Changes since the previous version
 
-- C1: re-estimated per file with the appliances-write-api calibration (~400 lines). With the user, moved R5 (RRULE allow-list) and the fixed branch of R6 to `chores-fixed-rules`; `fixed` answers 400 with TD-chores-write-api-1. Removed old Step 2, the rule measurements, the `nextOccurrenceDay` export and the fixed tests (old T3 part, T8); new T8 pins the placeholder.
-- Suggestions: `withDue(chore, now, timezone)`; `MAX_ROOMS` comment updated in Step 4.
+Round 2 suggestions, at the user's request:
+
+- `ACTIONS` maps `catalog.actions` to IDs (Step 5).
+- `checkChoice` covers `applianceType`, `action` and `notify` (Step 2); validation estimate ~95, total ~310.
+- The moved `fixed` criteria of `scope.md` are named for task-testing, `pr.md` and the roadmap (Placeholders).

@@ -91,4 +91,15 @@ describe("auth store", () => {
     expect(firebaseSignOut).toHaveBeenCalledWith(fakeAuth);
     expect(auth.user).toBeNull();
   });
+
+  it("signIn keeps the profile error and clears the user when the sign-out fails too", async () => {
+    put.mockRejectedValue(new ApiError(500, "boom"));
+    firebaseSignOut.mockRejectedValue(new Error("network"));
+    const auth = useAuthStore();
+    auth.user = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
+
+    await expect(auth.signIn()).rejects.toBeInstanceOf(ApiError);
+
+    expect(auth.user).toBeNull();
+  });
 });

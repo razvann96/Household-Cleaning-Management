@@ -43,7 +43,12 @@ export const useAuthStore = defineStore("auth", () => {
     try {
       await put("/me"); // creates or refreshes the profile (auth-api)
     } catch (error) {
-      await signOut(); // no half-signed-in user without a profile (R3)
+      // No half-signed-in user without a profile (R3), even when the sign-out fails too.
+      try {
+        await signOut();
+      } catch {
+        user.value = null; // the profile error below is the one the caller must see
+      }
       throw error;
     }
   }

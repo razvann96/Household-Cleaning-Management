@@ -12,25 +12,28 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Readiness check: 200 `{ "status": "ready" }` when Firestore answers within 3 s; otherwise 503 `{ "error": "Database unavailable" }` (no project ID, a failed check or a timeout; the cause goes only to the server log). The API starts without any Firebase configuration | `GET /api/health/ready` | firestore-connection |
 | Firestore security rules that deny every read and write from browsers; only the API reaches the database, through the Admin SDK | `firestore.rules` | firestore-connection |
 | Local Firebase emulators (Firestore on 8080, Auth on 9099, Emulator UI on 4000, all on 127.0.0.1) for the project `demo-household-cleaning`; the API tests run inside them, in memory. `run emulators` imports `emulator-data/` (repository root, git-ignored) at start and exports to it when stopped with Ctrl+C, so the data survives between sessions | `npm --prefix api run emulators`, `npm --prefix api test` | firestore-connection, seed-data |
-| Demo data command: writes two households to the emulator, `demo-apartment` (apartment template, 7 rooms, 3 members) and `demo-studio` (studio template, 4 rooms, 1 member), with Romanian room and chore names from the catalog, appliances, chores with elastic recurrence or a fixed iCal RRULE (weekly `BYDAY`, monthly `BYMONTHDAY`), an assignee or the shared pool, 60 days of completions (done, partial, skipped, postponed), `lastDoneAt` and `nextDueAt` (overdue, today and upcoming chores). Each run deletes and rewrites only the two demo households; other households stay. Refuses to run (exit 1, nothing written) without `FIRESTORE_EMULATOR_HOST` or with a project ID that does not start with `demo-` | `npm --prefix api run seed` | seed-data |
+| Demo data command: writes two households to the emulator, `demo-apartment` (apartment template, 7 rooms, 3 members) and `demo-studio` (studio template, 4 rooms, 1 member), with Romanian room and chore names from the catalog, appliances, chores with elastic recurrence or a fixed iCal RRULE (weekly `BYDAY`, monthly `BYMONTHDAY`), an assignee or the shared pool, 60 days of completions (done, partial, skipped, postponed), `lastDoneAt` and `nextDueAt` (overdue, today and upcoming chores). Each demo member (uids `demo-apartment-1`…`3`, `demo-studio-1`) also gets an Auth emulator user (name, `<uid>@example.com`) and a `users/{uid}` profile listing its household. Each run deletes and rewrites only the two demo households and updates the demo users; other data stays. Refuses to run (exit 1, nothing written) without `FIRESTORE_EMULATOR_HOST`, with a project ID that does not start with `demo-`, or without `FIREBASE_AUTH_EMULATOR_HOST` | `npm --prefix api run seed` | seed-data, auth-api |
+| Token command: prints only the ID token of an existing Auth emulator user, for curl. Refuses (exit 1) without a uid, without `FIREBASE_AUTH_EMULATOR_HOST`, with a project ID that does not start with `demo-`, or for a uid that does not exist in the Auth emulator | `npm --prefix api run --silent token -- <uid>` | auth-api |
+| Authentication: `/api/me` and every household route need `Authorization: Bearer <Firebase ID token>`, verified with the Admin SDK; a missing, malformed, forged or expired token answers 401 `{ "error": ... }` before any data is read. Tokens never appear in the logs. The catalog and health routes stay public | every `/api/me` and `/api/households/...` route | auth-api |
+| Profile: `PUT /api/me` (body ignored) creates the caller's profile, 201 with `Location: /api/me` and `{ id, displayName, email, locale: "ro", householdIds: [] }`, or refreshes the name and e-mail from the token (200). `GET /api/me` returns the profile, or 404 `{ "error": "Profile not found" }` without writing | `GET /api/me`, `PUT /api/me` | auth-api |
 | Settings page with a "system status" block that calls the API's health check and shows "checking", "API is working" with the uptime, or "API unreachable" (it was the home page until `web-layout-shell`) | `http://localhost:5173/settings` | web-foundation, web-layout-shell |
 | Responsive app shell (Vuetify 4): from 960 px wide up a sidebar, below it a top bar plus a bottom navigation (links at least 44 px high), with Today, Rooms, History and Settings; each link has an icon and a visible label, the current page has `aria-current="page"` and is bold. Today and History are placeholders ("This page will be available soon") until their tasks | every page; routes `/`, `/rooms`, `/history`, `/settings` | web-layout-shell, rooms-chores-views |
-| Rooms page, read-only: one card per room of the household named by `VITE_DEMO_HOUSEHOLD_ID`, with its name, translated type, appliance count and chore count, each opening its room; loading, empty and error states (the API's message is never shown) | `http://localhost:5173/rooms` | rooms-chores-views |
-| Room page, read-only: the room's translated appliances and its chores in due order, each with title, minutes, effort, "every N days" (elastic recurrence only), last-done date in the household's time zone or "never done", and an Overdue / Today / Upcoming badge; an unknown room shows "Room not found" with a link back to Rooms | `http://localhost:5173/rooms/:roomId` | rooms-chores-views |
+| Rooms page, read-only: one card per room of the household named by `VITE_DEMO_HOUSEHOLD_ID`, with its name, translated type, appliance count and chore count, each opening its room; loading, empty and error states (the API's message is never shown). Since `auth-api` it shows its error state, because the web app sends no token yet (KI-auth-api-1) | `http://localhost:5173/rooms` | rooms-chores-views |
+| Room page, read-only: the room's translated appliances and its chores in due order, each with title, minutes, effort, "every N days" (elastic recurrence only), last-done date in the household's time zone or "never done", and an Overdue / Today / Upcoming badge; an unknown room shows "Room not found" with a link back to Rooms. Error state since `auth-api` (KI-auth-api-1) | `http://localhost:5173/rooms/:roomId` | rooms-chores-views |
 | Not-found page for any unknown path, inside the shell, with a link back to Today | any other path, for example `/nope` | web-layout-shell |
 | Reusable `BasePage` (title and content) and `BaseState` (loading, empty or error message with the right ARIA role) components | `web/src/components/` | web-layout-shell |
 | Language switcher: RO and EN buttons inside the navigation (sidebar, or the top bar on small screens); the texts change without a reload, `<html lang>` follows the language, and the choice is saved in the browser (`localStorage`, key `household-cleaning.locale`) for the next visit. Romanian when nothing valid is saved; with storage blocked the switch still works for the visit | navigation of every page | web-i18n, web-layout-shell |
 | Chore catalog, public and read-only: 9 room types, 15 appliances, 10 action categories, 54 default chores (elastic recurrence, minutes, effort 1–3, importance 1–3, notify `never`/`digest`/`push`) and 3 home templates (studio, apartment, house), by stable keys; 404 `{ "error": "Template not found" }` for an unknown or malformed template ID, `[]` for an unwritten catalog | `GET /api/catalog/room-types`, `/appliances`, `/actions`, `/chores`, `/templates` (summaries, no chores), `/templates/:templateId` (whole tree) | chore-catalog-api |
 | Catalog command: writes the library to Firestore (the emulator by default), document ID = key; running it twice gives the same result | `npm --prefix api run seed:catalog` | chore-catalog-api |
 | Romanian and English name for every catalog key | `web/src/i18n/locales/catalog/{ro,en}.json` | chore-catalog-api |
-| Read routes, open until `auth-api`: a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), each with `due` (`overdue`, `today`, `upcoming`, or `null` when never due; calendar day in the household's time zone), with `?roomId=<id>` and `?due=overdue\|today\|upcoming`. Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api, rooms-chores-views |
+| Read routes, for members only: without a valid token 401, for an unknown or malformed household 404, for a caller who is not in the household 403 `{ "error": "Not a member of this household" }`. They return a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), each with `due` (`overdue`, `today`, `upcoming`, or `null` when never due; calendar day in the household's time zone), with `?roomId=<id>` and `?due=overdue\|today\|upcoming`. Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api, rooms-chores-views, auth-api |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
 ## Requirements
 
 - Node.js 22.18 or a later 22.x, or 24.12 or newer, with npm (the range in `web/package.json`)
 - Java (JDK 21) on `PATH`, for the Firebase emulators that `npm --prefix api test` and `npm --prefix api run emulators` start; on Windows: `winget install EclipseAdoptium.Temurin.21.JDK`, then open a new terminal. The first emulator run downloads the emulator files once (Internet needed); the Firebase CLI comes with `npm --prefix api ci`
-- A real Firebase project with Cloud Firestore and Authentication (Google sign-in): not needed for development and tests, which use the emulators; needed from the authentication tasks and `deploy`
+- A real Firebase project with Cloud Firestore and Authentication (Google sign-in): not needed for development and tests, which use the emulators (the Auth emulator included); needed from `auth-web-google` and `deploy`
 - Git and the GitHub CLI (`gh`), for the pull requests of the workflow
 
 ## Setup
@@ -48,8 +51,9 @@ cp web/.env.example web/.env.local  # PowerShell: Copy-Item web/.env.example web
 | --- | --- | --- |
 | `api/.env` | API settings, created from `api/.env.example` and read by `npm --prefix api run dev`; the file must exist | none |
 | `PORT` (in `api/.env`) | port of the API, an integer from 1 to 65535; any other value stops the startup with a message naming `PORT`; the web app's proxy expects 3000 | 3000 |
-| `FIREBASE_PROJECT_ID` (in `api/.env`) | Firebase project of the API; the example's `demo-household-cleaning` works only with the emulators. Unset or empty: the API still starts, and `/api/health/ready` answers 503 | none (example: `demo-household-cleaning`) |
+| `FIREBASE_PROJECT_ID` (in `api/.env`) | Firebase project of the API; the example's `demo-household-cleaning` works only with the emulators, and must equal the emulators' project (`.firebaserc`), or emulator tokens fail with 401. Unset or empty: the API still starts, and `/api/health/ready` answers 503 | none (example: `demo-household-cleaning`) |
 | `FIRESTORE_EMULATOR_HOST` (in `api/.env`) | address of the Firestore emulator, read by the Admin SDK; remove the line to use the real project | none (example: `127.0.0.1:8080`) |
+| `FIREBASE_AUTH_EMULATOR_HOST` (in `api/.env`) | address of the Auth emulator, read by the Admin SDK: while it is set, the API accepts emulator (unsigned) tokens, so remove it for the real project (TD-auth-api-F2). `run seed` and `run token` refuse to run without it. An `api/.env` created before `auth-api` needs this line added | none (example: `127.0.0.1:9099`) |
 | `GOOGLE_APPLICATION_CREDENTIALS` (in `api/.env`) | real project only: path of the service-account key, which stays outside the repository; read by the Admin SDK | none (commented out in the example) |
 | `web/.env.local` | web app settings, created from `web/.env.example`, git-ignored, read by Vite in every mode (the Firebase web configuration joins it with `auth-web-google`) | none |
 | `VITE_DEMO_HOUSEHOLD_ID` (in `web/.env.local`) | ID of the household the Rooms pages show: `demo-apartment` or `demo-studio` after `npm --prefix api run seed`; unset or blank: the pages show their error state. Replaced by the signed-in user's household (TD-rooms-chores-views-1) | none |
@@ -64,7 +68,7 @@ npm --prefix api run dev          # API on http://localhost:3000/api, with api/.
 npm --prefix web run dev          # web app on http://localhost:5173, /api proxied to the API on port 3000
 ```
 
-Start the emulators first (with `api/.env` from the example, the API and both seed commands use them), then write the catalog and the demo households, then the API: the web app's Settings page asks it whether it answers, and the Rooms pages show the household named by `VITE_DEMO_HOUSEHOLD_ID`. Stop the emulators with Ctrl+C: they export their data to `emulator-data/` first (on Windows, answer `N` to "Terminate batch job?", which appears after the export), and the next `run emulators` imports it; delete the folder to start empty. Start the emulators before `run seed`: without them it waits with no output (KI-seed-data-1). `npm --prefix web run build` builds the web app into `web/dist/`.
+Start the emulators first (with `api/.env` from the example, the API and both seed commands use them), then write the catalog and the demo households, then the API: the web app's Settings page asks it whether it answers. The Rooms pages show their error state until `auth-web-google` sends tokens (KI-auth-api-1); use `run token` and curl to read a household. Stop the emulators with Ctrl+C: they export their data to `emulator-data/` first (on Windows, answer `N` to "Terminate batch job?", which appears after the export), and the next `run emulators` imports it; delete the folder to start empty. Start the emulators before `run seed`: without them it waits with no output (KI-seed-data-1). `npm --prefix web run build` builds the web app into `web/dist/`.
 
 `npm --prefix api start` runs the API without loading `api/.env`. Ctrl+C stops the API cleanly: it prints `SIGINT received, shutting down`, closes the port and exits with code 0 (after 10 seconds it exits with code 1 if a request is still open).
 
@@ -93,7 +97,7 @@ With `npm --prefix api run dev` and `npm --prefix web run dev` running:
 6. At 360, 768 and 1440 px there is no horizontal scroll and the language buttons are 44 px high; Tab reaches RO, then EN, and Enter switches the language.
 7. Open `http://localhost:5173/rooms` at 1280 px: a sidebar with four links (icon and label), no bottom bar, only "Camere" bold with `aria-current="page"`. At 360 px: a top bar with RO and EN, a bottom bar with four links at least 44 px high and no sidebar. The layout changes between 959 px and 960 px.
 8. Open `http://localhost:5173/nope`: a not-found message and a link to Today inside the shell; the link opens `/`.
-9. Rooms, with the emulators running, `npm --prefix api run seed` done and `VITE_DEMO_HOUSEHOLD_ID=demo-apartment` in `web/.env.local` (restart the web dev server after changing it): `/rooms` shows 7 room cards with their counts; a card opens the room with its appliances and chore rows with badges, in Romanian and English; `/rooms/x` shows "Camera nu a fost găsită" with a link back; with the API stopped both pages show a translated error.
+9. Rooms, with the emulators running, `npm --prefix api run seed` done and `VITE_DEMO_HOUSEHOLD_ID=demo-apartment` in `web/.env.local` (restart the web dev server after changing it): since `auth-api` both pages show a translated error, because the API answers 401 to the web app (KI-auth-api-1). From `auth-web-google` on: `/rooms` shows 7 room cards with their counts; a card opens the room with its appliances and chore rows with badges, in Romanian and English; `/rooms/x` shows "Camera nu a fost găsită" with a link back; with the API stopped both pages show a translated error.
 
 #### API
 
@@ -128,20 +132,42 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   # 404 {"error":"Template not found"}
   curl -i http://localhost:3000/api/catalog/templates/nope
   ```
-- Demo data, with the emulators running and `api/.env` from the example: `npm --prefix api run seed` prints `demo-apartment: 7 rooms, 56 chores, N completions` and `demo-studio: 4 rooms, 32 chores, N completions` (N depends on the day) and exits 0; a second run prints the same counts. With `FIRESTORE_EMULATOR_HOST` removed from `api/.env`, it prints the DATA-7 error and exits 1. Stop the emulators with Ctrl+C and start them again: the Emulator UI (`http://127.0.0.1:4000`) still shows both households and the `catalog*` collections; `git status` does not list `emulator-data/`.
-- Households, with the emulators running (the API reads the emulator when `api/.env` points to it) and `npm --prefix api run seed` done:
+- Demo data, with the emulators running and `api/.env` from the example: `npm --prefix api run seed` prints `demo-apartment: 7 rooms, 56 chores, N completions, 3 members` and `demo-studio: 4 rooms, 32 chores, N completions, 1 members` (N depends on the day; "1 members" is KI-auth-api-2) and exits 0; a second run prints the same counts, and the Emulator UI's Authentication tab lists the 4 demo users once each. With `FIRESTORE_EMULATOR_HOST` or `FIREBASE_AUTH_EMULATOR_HOST` removed from `api/.env`, it prints the DATA-7 error and exits 1. Stop the emulators with Ctrl+C and start them again: the Emulator UI (`http://127.0.0.1:4000`) still shows both households and the `catalog*` collections; `git status` does not list `emulator-data/`.
+- Households, with the emulators running (the API reads the emulators when `api/.env` points to them) and `npm --prefix api run seed` done:
 
   ```bash
+  TOKEN=$(npm --prefix api run --silent token -- demo-apartment-1)   # a member of demo-apartment
+  OTHER=$(npm --prefix api run --silent token -- demo-studio-1)      # not a member of demo-apartment
+  AUTH="Authorization: Bearer $TOKEN"
   # 200 with id, name "Apartament demo", timezone Europe/Bucharest, ownerId, 3 members; no memberIds
-  curl -i http://localhost:3000/api/households/demo-apartment
+  curl -i -H "$AUTH" http://localhost:3000/api/households/demo-apartment
   # 200, rooms by name with appliances and choreCount
-  curl -i http://localhost:3000/api/households/demo-apartment/rooms
+  curl -i -H "$AUTH" http://localhost:3000/api/households/demo-apartment/rooms
   # 200, chores by nextDueAt (never-due last); only today's, by the household's time zone
-  curl -i "http://localhost:3000/api/households/demo-apartment/chores?due=today"
+  curl -i -H "$AUTH" "http://localhost:3000/api/households/demo-apartment/chores?due=today"
   # 400 with fields.due
-  curl -i "http://localhost:3000/api/households/demo-apartment/chores?due=soon"
+  curl -i -H "$AUTH" "http://localhost:3000/api/households/demo-apartment/chores?due=soon"
   # 404 {"error":"Household not found"}
-  curl -i http://localhost:3000/api/households/nope
+  curl -i -H "$AUTH" http://localhost:3000/api/households/nope
+  # 401 {"error":"Authentication required"}, also for /nope
+  curl -i http://localhost:3000/api/households/demo-apartment
+  # 403 {"error":"Not a member of this household"}
+  curl -i -H "Authorization: Bearer $OTHER" http://localhost:3000/api/households/demo-apartment
+  ```
+
+  `run token` exits 1 for an unknown uid (`User <uid> does not exist in the Auth emulator`), without `FIREBASE_AUTH_EMULATOR_HOST` and with a project ID that does not start with `demo-`.
+- Profile: create a new emulator user in the Emulator UI's Authentication tab (for example uid `alice`, with a display name), then `TOKEN=$(npm --prefix api run --silent token -- alice)`:
+
+  ```bash
+  # 404 {"error":"Profile not found"}; no users/alice document is created
+  curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/me
+  # 201 with Location: /api/me and { id, displayName, email, locale: "ro", householdIds: [] }; a body is ignored
+  curl -i -X PUT -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/me
+  # 200, the same profile
+  curl -i -X PUT -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/me
+  curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/me
+  # 401 without the header
+  curl -i http://localhost:3000/api/me
   ```
 - Security rules: with the emulators running, a read without a token, `curl -i "http://127.0.0.1:8080/v1/projects/demo-household-cleaning/databases/(default)/documents/households/x"`, answers 403 `PERMISSION_DENIED`.
 - Invalid configuration: set `PORT=abc` in `api/.env` and run `npm --prefix api run dev`: it prints `PORT must be an integer from 1 to 65535, got "abc"`, without a stack trace, and exits with code 1. Set `PORT=3000` again afterwards.

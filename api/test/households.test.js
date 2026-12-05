@@ -4,16 +4,20 @@ import { once } from "node:events";
 import { Timestamp } from "firebase-admin/firestore";
 import { createApp } from "../src/app.js";
 import { closeDb, getDb } from "../src/db/firestore.js";
+import { PID, createTestUser, idTokenFor } from "./helpers/auth.js";
 
-// A project of its own, so no other test sees these documents (TEST-4, DATA-7).
-// The emulator in single-project mode writes a "Multiple projectIds" warning to firestore-debug.log; not a failure.
-const PROJECT_ID = "demo-read-api";
-const HOUSEHOLD = "h1";
+// The emulator's default project, where the tokens are valid; IDs and uids of this file only (TEST-4).
+const PROJECT_ID = PID;
+const HOUSEHOLD = "read-api-h1";
+const MEMBER = "read-api-member";
+const OUTSIDER = "read-api-outsider";
 // 2026-12-10T22:30Z is already 11 December in Auckland (UTC+13), but still the 10th in UTC.
 const NOW = new Date("2026-12-10T22:30:00Z");
 
 const servers = [];
 let baseUrl;
+let memberToken;
+let outsiderToken;
 
 async function startApp(options) {
   const server = createApp({ logRequests: false, ...options }).listen(0); // port 0: the system picks a free port
@@ -46,9 +50,9 @@ before(async () => {
   await household.set({
     name: "Home",
     timezone: "Pacific/Auckland",
-    ownerId: "u1",
-    members: [{ uid: "u1", name: "Ana", role: "owner" }],
-    memberIds: ["u1"],
+    ownerId: MEMBER,
+    members: [{ uid: MEMBER, name: "Ana", role: "owner" }],
+    memberIds: [MEMBER],
   });
   await household
     .collection("rooms")
@@ -74,6 +78,15 @@ before(async () => {
   await chores
     .doc("c-today")
     .set(chore("Today", "bath", at("2026-12-10T20:00:00Z"))); // 11 Dec 09:00 local
+  for (const uid of [MEMBER, OUTSIDER]) {
+    await createTestUser(PROJECT_ID, {
+      uid,
+      displayName: uid,
+      email: `${uid}@example.com`,
+    });
+  }
+  memberToken = await idTokenFor(MEMBER);
+  outsiderToken = await idTokenFor(OUTSIDER);
   baseUrl = await startApp({ firebaseProjectId: PROJECT_ID, now: () => NOW });
 });
 
@@ -84,8 +97,9 @@ after(async () => {
   await closeDb();
 });
 
-const get = async (path) => {
-  const response = await fetch(`${baseUrl}${path}`);
+const get = async (path, token = memberToken) => {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const response = await fetch(`${baseUrl}${path}`, { headers });
   return { status: response.status, body: await response.json() };
 };
 
@@ -99,9 +113,22 @@ test("the household route returns its fields without memberIds", async () => {
     id: HOUSEHOLD,
     name: "Home",
     timezone: "Pacific/Auckland",
-    ownerId: "u1",
-    members: [{ uid: "u1", name: "Ana", role: "owner" }],
+    ownerId: MEMBER,
+    members: [{ uid: MEMBER, name: "Ana", role: "owner" }],
   });
+});
+
+test("the household routes answer 401 without a token and 403 to a user who is not a member", async () => {
+  for (const path of [`/${HOUSEHOLD}`, "/nope"]) {
+    const { status, body } = await get(path, null);
+    assert.equal(status, 401, path);
+    assert.ok(body.error, path);
+  }
+  for (const path of [`/${HOUSEHOLD}`, `/${HOUSEHOLD}/chores`]) {
+    const { status, body } = await get(path, outsiderToken);
+    assert.equal(status, 403, path);
+    assert.ok(body.error, path);
+  }
 });
 
 test("the rooms are listed in name order, with defaults, and one room is read by id", async () => {
@@ -193,19 +220,27 @@ test("unknown or malformed ids answer 404 and a bad due answers 400, all before 
   }
 });
 
-test("the household route works with a fake store and no Firestore project", async () => {
+test("the household route reads through the injected store", async () => {
   const fake = {
-    getHousehold: async (id) => ({
-      id,
-      name: "Fake",
-      timezone: "UTC",
-      ownerId: "u",
-      members: [],
+    getMemberHousehold: async (id) => ({
+      household: {
+        id,
+        name: "Fake",
+        timezone: "UTC",
+        ownerId: "u",
+        members: [],
+      },
+      isMember: true,
     }),
   };
-  const url = await startApp({ householdStore: fake });
+  const url = await startApp({
+    firebaseProjectId: PROJECT_ID,
+    householdStore: fake,
+  });
 
-  const response = await fetch(`${url}/any`);
+  const response = await fetch(`${url}/any`, {
+    headers: { Authorization: `Bearer ${memberToken}` },
+  });
 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).name, "Fake");

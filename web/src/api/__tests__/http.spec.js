@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, request } from "../http.js";
 
+// No real Firebase (TEST-5): each test sets the signed-in user, or none.
+const fakeAuth = { currentUser: null };
+vi.mock("@/firebase.js", () => ({ getAppAuth: () => fakeAuth }));
+
 function stubFetch(implementation) {
   const fetchMock = vi.fn(implementation);
   vi.stubGlobal("fetch", fetchMock);
@@ -10,6 +14,7 @@ function stubFetch(implementation) {
 describe("request", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    fakeAuth.currentUser = null;
   });
 
   it("sends the body as JSON under /api and returns the parsed response", async () => {
@@ -53,5 +58,34 @@ describe("request", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
+  });
+
+  it("sends the ID token of a signed-in user, and no Authorization header when signed out", async () => {
+    const fetchMock = stubFetch(async () => Response.json({}));
+
+    fakeAuth.currentUser = { getIdToken: async () => "tok" };
+    await request("GET", "/me");
+    fakeAuth.currentUser = null;
+    await request("GET", "/health");
+
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+    expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty(
+      "Authorization",
+    );
+  });
+
+  it("rejects with an ApiError of status 0 when the ID token cannot be read", async () => {
+    const fetchMock = stubFetch(async () => Response.json({}));
+    fakeAuth.currentUser = {
+      getIdToken: async () => {
+        throw new Error("auth/network-request-failed");
+      },
+    };
+
+    const error = await request("GET", "/me").catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

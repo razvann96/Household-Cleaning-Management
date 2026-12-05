@@ -1,9 +1,9 @@
 ---
 task: rooms-write-api
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Rooms write API
@@ -93,12 +93,12 @@ A private `roomChores(householdId, roomId)` = `household(id).collection("chores"
 
 - `toRoom(snapshot)` becomes `toRoom(id, data)`, like `toHousehold`; `listRooms` maps `(doc) => toRoom(doc.id, doc.data())`, `getRoom` and `createRoom` call it the same way.
 - `renameRoom(householdId, roomId, name)`: transaction; `tx.get(roomRef)` → `null` if missing; `tx.get(roomChores(...).select())`; `tx.update(roomRef, { name })`; `tx.update(chore.ref, { "room.name": name })` for each (DATA-8). Completions are not touched (scope decision). Returns `toRoom(roomId, { ...snapshot.data(), name })`.
-- `deleteRoom(householdId, roomId, { cascade })`: transaction; room missing → `null`; chores by the `room.id` query, never `choreCount` (KI-read-api-2); chores and no `cascade` → `{ conflict: "chores" }`; else `tx.delete` every chore, then the room → `{ deleted: true }`. Completions stay (history).
+- `deleteRoom(householdId, roomId, { cascade })`: transaction; room missing → `null`; chores by `tx.get(roomChores(...).select())` (only the refs are needed), never `choreCount` (KI-read-api-2); chores and no `cascade` → `{ conflict: "chores" }`; else `tx.delete` every chore, then the room → `{ deleted: true }`. Completions stay (history).
 
 ### Step 5. Routes
 
 - `router.param("roomId", …)`: 404 `Room not found` unless `ID_PATTERN.test(roomId)` (SEC-9). It runs after the `householdId` handler (Express runs param handlers in path order), so 401 → 404/403 household → 404 room. Drop the inline check from the GET room route.
-- `POST /:householdId/rooms`: `parseCreateRoomBody(req.body, ROOM_TYPES)` (`ROOM_TYPES = catalog.roomTypes.map(({ id }) => id)`) → 400 `Invalid room` with `fields`; `createRoom` with `build: ({ roomId, timezone, profile }) => buildNewRoom({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, roomId, type, name, timezone, now: now() })`; `null` → 404 household; `limit` → 409 `A household has at most 30 rooms`; else 201, `Location: /api/households/<hid>/rooms/<roomId>`, the room.
+- `POST /:householdId/rooms`: `parseCreateRoomBody(req.body, ROOM_TYPES)` (`ROOM_TYPES = catalog.roomTypes.map(({ id }) => id)`) → 400 `Invalid room` with `fields`; `createRoom` with `build: ({ roomId, timezone, profile }) => buildNewRoom({ catalog, names: NAMES[locale ?? profile?.locale] ?? NAMES.ro, roomId, type, name, timezone, now: now() })`; `null` → 404 household; `limit` → 409 `` `A household has at most ${MAX_ROOMS} rooms` `` (imported like `MAX_OWNED`, so the number lives in one place); else 201, `Location: /api/households/<hid>/rooms/<roomId>`, the room.
 - `PATCH /:householdId/rooms/:roomId`: `parseRenameRoomBody` → 400; `renameRoom` → `null` → 404; else 200 with the room.
 - `DELETE /:householdId/rooms/:roomId`: `deleteRoom(..., { cascade: req.query.cascade === "true" })`; any other value (or a repeated parameter, an array) means no cascade, the safe side; `null` → 404; `conflict` → 409 `The room still has chores; delete them first or use ?cascade=true`; else `res.status(204).end()`.
 - No `requireRole`: any member writes (scope).
@@ -158,4 +158,7 @@ TD-households-write-api-F2 is fixed (Step 5). TD-rooms-chores-views-2 and -F1 mo
 
 ## Changes since the previous version
 
-—
+| Change | Section | Source |
+| --- | --- | --- |
+| The 409 message is built from `MAX_ROOMS` | Step 5 | critique round 1, suggestion 1 (user request) |
+| The delete's chore query uses `.select()`, like the rename's | Step 4 | critique round 1, suggestion 2 (user request) |

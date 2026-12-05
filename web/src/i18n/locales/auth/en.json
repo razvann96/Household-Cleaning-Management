@@ -1,0 +1,13 @@
+{
+  "auth": {
+    "title": "Sign in",
+    "intro": "Sign in with your Google account to see the household's chores.",
+    "google": "Continue with Google",
+    "signOut": "Sign out",
+    "error": {
+      "popup": "The Google window was closed or blocked. Please try again.",
+      "failed": "Sign-in failed. Please try again.",
+      "signOut": "Sign-out failed. Please try again."
+    }
+  }
+}

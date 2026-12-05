@@ -1,0 +1,110 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { h } from "vue";
+import { RouterView, createMemoryHistory, createRouter } from "vue-router";
+import { onAuthStateChanged, signInWithPopup } from "firebase/auth";
+import { ApiError, get, put } from "@/api/http.js";
+import { createAppI18n } from "@/i18n";
+import en from "@/i18n/locales/auth/en.json";
+import { createAppVuetify } from "@/plugins/vuetify";
+import { authGuard, routes } from "@/router";
+
+const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
+
+// No real Firebase (TEST-5). The store's user is set only by the auth state listener, so the
+// fake popup reports the signed-in user to the stored listener, as the SDK does; otherwise
+// the guard would send the redirect back to the sign-in page.
+let authListener;
+vi.mock("firebase/auth", () => ({
+  GoogleAuthProvider: vi.fn(),
+  onAuthStateChanged: vi.fn(),
+  signInWithPopup: vi.fn(),
+  signOut: vi.fn(),
+}));
+vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));
+vi.mock("@/api/http.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  get: vi.fn(),
+  put: vi.fn(),
+}));
+// The rooms page loads after a redirect; it needs a household and gets an empty list.
+vi.mock("@/config.js", () => ({ getHouseholdId: () => "h1" }));
+
+async function mountAt(path) {
+  // Active before the first navigation: the guard uses the auth store, as after app.use(pinia) in main.js.
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const router = createRouter({ history: createMemoryHistory(), routes });
+  router.beforeEach(authGuard);
+  router.push(path);
+  await router.isReady();
+  const wrapper = mount(
+    // Through RouterView, so the test sees the navigation to the redirect.
+    { render: () => h(RouterView) },
+    {
+      attachTo: document.body,
+      global: {
+        plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
+      },
+    },
+  );
+  await flushPromises();
+  return { wrapper, router };
+}
+
+const clickSignIn = (wrapper) =>
+  wrapper.get('[data-testid="google-sign-in"]').trigger("click");
+
+describe("SignInView", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    onAuthStateChanged.mockImplementation((_, callback) => {
+      authListener = callback;
+      queueMicrotask(() => callback(null));
+    });
+    get.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lands on the asked-for page after a successful sign-in", async () => {
+    signInWithPopup.mockImplementation(async () => authListener(ANA));
+    put.mockResolvedValue({});
+    const { wrapper, router } = await mountAt("/sign-in?redirect=/rooms");
+
+    await clickSignIn(wrapper);
+    await flushPromises();
+
+    expect(put).toHaveBeenCalledWith("/me");
+    // The rooms page is loaded lazily, after more than one microtask round.
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe("/rooms"),
+    );
+  });
+
+  it("shows a translated error and stays when the Google window is closed", async () => {
+    signInWithPopup.mockRejectedValue({ code: "auth/popup-closed-by-user" });
+    const { wrapper, router } = await mountAt("/sign-in?redirect=/rooms");
+
+    await clickSignIn(wrapper);
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(en.auth.error.popup);
+    expect(router.currentRoute.value.path).toBe("/sign-in");
+  });
+
+  it("shows a generic error, not the API message, and stays when the profile request fails", async () => {
+    signInWithPopup.mockImplementation(async () => authListener(ANA));
+    put.mockRejectedValue(new ApiError(500, "Firestore exploded"));
+    const { wrapper, router } = await mountAt("/sign-in?redirect=/rooms");
+
+    await clickSignIn(wrapper);
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(en.auth.error.failed);
+    expect(wrapper.text()).not.toContain("Firestore exploded");
+    expect(router.currentRoute.value.path).toBe("/sign-in");
+  });
+});

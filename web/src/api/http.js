@@ -1,5 +1,8 @@
 // The only module that calls the API (VUE-3). The base path is fixed: the dev server
 // proxies it, so the API needs no CORS (SEC-8).
+// The store is never imported here: it imports `put`, and a cycle would follow.
+import { getAppAuth } from "@/firebase.js";
+
 const BASE_URL = "/api";
 
 // Messages are for developers; pages show translated text instead (VUE-5).
@@ -13,7 +16,7 @@ export class ApiError extends Error {
 }
 
 // null for an empty, non-JSON or malformed body: the dev proxy answers a stopped API
-// with a 500 that has no JSON body, and the caller must still get an ApiError.
+// with an error status and no JSON body, and the caller must still get an ApiError.
 async function readJson(response) {
   const contentType = response.headers.get("content-type") ?? "";
   if (response.status === 204 || !contentType.includes("application/json")) {
@@ -35,6 +38,12 @@ export async function request(method, path, body) {
 
   let response;
   try {
+    // A fresh token per request; the SDK caches and refreshes it, so it is never stored here (SEC-3).
+    // Inside the try: a token failure is reported like a network failure.
+    const current = getAppAuth().currentUser;
+    if (current) {
+      init.headers.Authorization = `Bearer ${await current.getIdToken()}`;
+    }
     response = await fetch(`${BASE_URL}${path}`, init);
   } catch (error) {
     throw new ApiError(0, `Network request failed: ${error.message}`);
@@ -54,3 +63,4 @@ export async function request(method, path, body) {
 }
 
 export const get = (path) => request("GET", path);
+export const put = (path, body) => request("PUT", path, body);

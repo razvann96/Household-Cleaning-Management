@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned or done.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–22 cover the mandatory stages 1–9; items 23–34 belong to stage 10: the bonus points first, then the rest of the brief's MVP.
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–22 cover the mandatory stages 1–9; items 23–35 belong to stage 10: the bonus points first, then the rest of the brief's MVP.
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 8 | rooms-chores-views | Stage 4 · Pinia stores for rooms and chores; Rooms page and Room page with the chores and their due badges; loading, empty and error states | done | https://github.com/razvann96/Household-Cleaning-Management/pull/8 |
 | 9 | seed-data | Stage 5 · `npm --prefix api run seed`: demo households generated with Faker from the catalog templates (members, rooms, appliances, chores with fixed and elastic recurrence, 60 days of completions), written in batches through `firestore.js`, to the emulator by default; decides emulator data persistence (`--import`/`--export-on-exit`, not set by firestore-connection) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/9 |
 | 10 | auth-api | Stage 6 · `authenticate` middleware that verifies Firebase ID tokens with the Admin SDK; `PUT /api/me` creates or refreshes the profile, `GET /api/me` reads it (API-2, D43); `requireMember` on household routes (401, 404, 403); the demo members become Auth emulator users with profiles; `npm run token` for manual checks | done | https://github.com/razvann96/Household-Cleaning-Management/pull/10 |
-| 11 | auth-web-google | Stage 6 · Firebase Authentication in the web app (Google sign-in; `web/.env.example` with the Firebase web configuration), auth store in Pinia, sign-in page, navigation guards, the ID token on every API call (closes KI-auth-api-1), `PUT /api/me` at sign-in, sign-out | planned | |
+| 11 | auth-web-google | Stage 6 · Firebase Authentication in the web app (Google sign-in; `web/.env.example` with the Firebase web configuration), auth store in Pinia, sign-in page, navigation guards, the ID token on every API call (closes KI-auth-api-1), `PUT /api/me` at sign-in, sign-out | done | https://github.com/razvann96/Household-Cleaning-Management/pull/11 |
 | 12 | households-write-api | Stage 7 · `POST /api/households` from a catalog template (rooms, appliances and chores in one batch; a user can belong to several households), `PATCH` for the name and time zone (owner only); validation with field errors (400) | planned | |
 | 13 | rooms-write-api | Stage 7 · POST, PATCH and DELETE for rooms and their appliances; a rename updates the copies in the chores in one batch; deleting a room that still has chores answers 409 or cascades (decision in `docs/ARCHITECTURE.md`) | planned | |
 | 14 | chores-write-api | Stage 7 · POST, PATCH and DELETE for chores: fixed, elastic or one-off recurrence, minutes, effort, importance, notification level, an assignee or the shared pool; `nextDueAt` computed on the server in the household's time zone | planned | |
@@ -40,6 +40,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 32 | account-data-export | Stage 10 · GDPR: export my data, delete my account, clear rules for the shared household data when a member leaves | planned | |
 | 33 | e2e-smoke | Stage 10 · End-to-end smoke test (sign in, household, chores, check-off) on the emulators; final usage instructions | planned | |
 | 34 | daily-digest | Stage 10 · One daily digest at the chosen time (web push or e-mail), quiet hours and a daily notification cap | planned | |
+| 35 | ui-ux-polish | Stage 10 · UI and UX only, no new data: more icons (rooms, appliances, chore actions), clearer visual states and small interaction comforts; inspiration from the competitors in `docs/PRODUCT_BRIEF.md` ("Concurența": Tody, Sweepy, Home Routines, OurHome), also at https://claude.ai/artifact/3N2FPJ88YiWPExoDT5Bvs5 | planned | |
 
 ## Follow-ups
 

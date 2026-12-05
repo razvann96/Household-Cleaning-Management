@@ -35,7 +35,7 @@ verdict: pass            # pass | fail
 | --- | --- | --- |
 | R1 | T1, E2, E2b, E2c, E2d, E2e | pass |
 | R2 | T2, E2c (`Kitchen`), E3b (`Bucătărie`) | pass |
-| R3 | T3, Step 0 hash, seed run before E10 (`node src/seed/cli.js`, the script of `npm run seed`, with the emulator variables: 3 demo households written) | pass |
+| R3 | T3, Step 0 hash, seed run before E10 (`node src/seed/cli.js`, the script of `npm run seed`, with the emulator variables: `demo-apartment` and `demo-studio` written) | pass |
 | R4 | T4, E2d | pass |
 | R5 | T5, E4, E4c | pass |
 | R6 | T6, E1, E8, E9 | pass |

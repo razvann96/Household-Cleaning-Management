@@ -149,14 +149,14 @@ Commands: `npm --prefix api test`, `npm --prefix api run lint`. Manual check: `c
 
 | Placeholder | Why | Removed by |
 | --- | --- | --- |
-| `TODO(TD-chores-write-api-1)` in `checkRecurrence`: a `fixed` recurrence answers 400 "Fixed repeat rules are not supported yet"; R5 and the fixed branch of R6 are not delivered | budget (C1): the RRULE allow-list is ~95 lines; the user chose to move it | `chores-fixed-rules`: the allow-list, the slow-rule measurements and tests of plan v2 (commit `1b6b3a0`), first due day through `firstDueAt` |
+| `TODO(TD-chores-write-api-1)` in `checkRecurrence`: a `fixed` recurrence answers 400 "Fixed repeat rules are not supported yet". Not delivered: R4's `fixed` type, all of R5 (its "`FREQ=WEEKLY;BYDAY=MO` is accepted" criterion now answers 400), the fixed branch of R6, and "fixed" in the scope Goal | budget (C1): the RRULE allow-list is ~95 lines; the user chose to move it | `chores-fixed-rules`: the allow-list, the slow-rule measurements and tests of plan v2 (commit `1b6b3a0`), first due day through `firstDueAt` |
 | PATCH | separate task; existing chores need no change | `chores-edit-api` |
 
 Docs (task-doc-updates): KI-read-api-2 and TD-households-write-api-F1 close; `MAX_CHORES` becomes a decision; `chores-fixed-rules` is added to the roadmap.
 
 ## Size
 
-- Production code, counted with wrapped and blank lines (Context, calibration): validation ~105, store ~100 (createChore ~45, deleteChore ~30, room and appliance cap ~15, constants ~10), routes ~90 (POST ~45, DELETE ~10, param ~8, constants ~10, `withDue` net ~5, imports ~5), build ~20, recurrence ~3: about 315 lines in 5 files; new runtime dependencies: none
+- Production code, counted with wrapped and blank lines (Context, calibration): validation ~105, store ~100 (createChore ~45, deleteChore ~30, room and appliance cap ~15, constants ~10), routes ~90 (POST ~45, DELETE ~10, param ~8, constants ~10, `withDue` net ~5, imports ~5), build ~20, recurrence ~3: about 320 lines in 5 files (createChore checked against `createRoom`, 31 lines, and `addAppliance`, 36); new runtime dependencies: none
 - Increment budget: fits "about 300"; the split is made (fixed rules → `chores-fixed-rules`), no further fallback planned
 
 ## Risks

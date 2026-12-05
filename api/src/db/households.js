@@ -11,6 +11,8 @@ const toIso = (timestamp) => timestamp?.toDate().toISOString() ?? null;
 export const MAX_BATCH = 500;
 const SUBCOLLECTIONS = ["rooms", "chores", "completions"];
 export const MAX_OWNED = 10;
+// Keeps a household's chores far below MAX_BATCH, the writes of a time zone change.
+export const MAX_ROOMS = 30;
 const DATE_FIELDS = ["nextDueAt", "lastDoneAt"];
 
 // Explicit pick: memberIds is an internal index and never leaves this module (API-9).
@@ -27,6 +29,12 @@ const reanchor = (timestamp, fromZone, toZone) =>
 export function createHouseholdStore(projectId) {
   const household = (householdId) =>
     getDb(projectId).collection("households").doc(householdId);
+  // Only the refs: the chores of a room, found by their copy of it (single-field index, automatic).
+  const roomChores = (householdId, roomId) =>
+    household(householdId)
+      .collection("chores")
+      .where("room.id", "==", roomId)
+      .select();
   return {
     // One read for the household and the membership check; null when the household does not exist.
     async getMemberHousehold(householdId, uid) {
@@ -109,14 +117,84 @@ export function createHouseholdStore(projectId) {
         .collection("rooms")
         .orderBy("name")
         .get();
-      return snapshot.docs.map(toRoom);
+      return snapshot.docs.map((doc) => toRoom(doc.id, doc.data()));
     },
     async getRoom(householdId, roomId) {
       const snapshot = await household(householdId)
         .collection("rooms")
         .doc(roomId)
         .get();
-      return snapshot.exists ? toRoom(snapshot) : null;
+      return snapshot.exists ? toRoom(snapshot.id, snapshot.data()) : null;
+    },
+    // One transaction (DATA-5): the household (current time zone; a parallel time zone change
+    // conflicts), the profile (default names), the room cap; then the room and its chores.
+    // `build({ roomId, timezone, profile })` returns { room, chores } with record IDs.
+    // Returns null (no household), { conflict: "limit" } or { room }.
+    async createRoom({ householdId, uid, build }) {
+      const ref = household(householdId);
+      const roomRef = ref.collection("rooms").doc(); // an auto-ID matches ID_PATTERN
+      const rooms = ref.collection("rooms").select().limit(MAX_ROOMS);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return null;
+        }
+        // null without a profile: writing a room needs none, the names fall back to Romanian.
+        const profile = await readProfileInTransaction(tx, projectId, uid);
+        if ((await tx.get(rooms)).size >= MAX_ROOMS) {
+          return { conflict: "limit" };
+        }
+        const {
+          room: { id, ...room },
+          chores,
+        } = build({
+          roomId: roomRef.id,
+          timezone: snapshot.get("timezone"),
+          profile,
+        });
+        tx.set(roomRef, room);
+        for (const { id: choreId, ...chore } of chores) {
+          tx.set(ref.collection("chores").doc(choreId), chore);
+        }
+        return { room: toRoom(id, room) };
+      });
+    },
+    // The name and every chore's copy of it in one transaction (DATA-8); completions keep theirs,
+    // a snapshot of what was done then. null when the room does not exist.
+    async renameRoom(householdId, roomId, name) {
+      const roomRef = household(householdId).collection("rooms").doc(roomId);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(roomRef);
+        if (!snapshot.exists) {
+          return null;
+        }
+        const chores = await tx.get(roomChores(householdId, roomId));
+        tx.update(roomRef, { name });
+        for (const chore of chores.docs) {
+          tx.update(chore.ref, { "room.name": name });
+        }
+        return toRoom(roomId, { ...snapshot.data(), name });
+      });
+    },
+    // "Has chores" is a query, never the stored choreCount (KI-read-api-2). Completions stay (history).
+    // Returns null (no room), { conflict: "chores" } or { deleted: true }.
+    async deleteRoom(householdId, roomId, { cascade }) {
+      const roomRef = household(householdId).collection("rooms").doc(roomId);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(roomRef);
+        if (!snapshot.exists) {
+          return null;
+        }
+        const chores = await tx.get(roomChores(householdId, roomId));
+        if (!chores.empty && !cascade) {
+          return { conflict: "chores" };
+        }
+        for (const chore of chores.docs) {
+          tx.delete(chore.ref);
+        }
+        tx.delete(roomRef);
+        return { deleted: true };
+      });
     },
     // Sorted in memory: orderBy("nextDueAt") would drop chores that have no such field.
     async listChores(householdId) {
@@ -150,10 +228,9 @@ export function createHouseholdStore(projectId) {
   };
 }
 
-function toRoom(snapshot) {
-  const { name, type, appliances, choreCount } = snapshot.data();
+function toRoom(id, { name, type, appliances, choreCount }) {
   return {
-    id: snapshot.id,
+    id,
     name,
     type,
     appliances: appliances ?? [],

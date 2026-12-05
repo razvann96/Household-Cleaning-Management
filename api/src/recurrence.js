@@ -5,7 +5,7 @@ import { addDays, dayKey, startOfDay } from "./dates.js";
 const { RRule } = rrule;
 
 // The local midnight of the next due day after `after`, in the household's time zone (DATA-9);
-// null when a fixed rule has no more occurrences.
+// null when a fixed rule has no more occurrences, and always for a one-off chore.
 export function nextDueAt(recurrence, after, timeZone) {
   const day = dayKey(after, timeZone);
   if (recurrence.type === "elastic") {
@@ -14,6 +14,9 @@ export function nextDueAt(recurrence, after, timeZone) {
   if (recurrence.type === "fixed") {
     const next = nextOccurrenceDay(recurrence.rule, day);
     return next === null ? null : startOfDay(next, timeZone);
+  }
+  if (recurrence.type === "once") {
+    return null;
   }
   throw new Error(`Unknown recurrence type: ${recurrence.type}`);
 }

@@ -35,3 +35,10 @@ test("an elastic rule adds calendar days, across the summer-time change", () => 
     "2026-10-26T22:00:00.000Z", // Tuesday 27 October, 00:00 EET
   );
 });
+
+test("a one-off chore has no next due day", () => {
+  assert.equal(
+    nextDueAt({ type: "once" }, new Date("2026-12-05T10:00:00Z"), TIME_ZONE),
+    null,
+  );
+});

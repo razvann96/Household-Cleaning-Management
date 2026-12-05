@@ -29,6 +29,7 @@ A calm web app for the chores of a shared home: rooms and appliances from ready-
 | Romanian and English name for every catalog key, in the web app and in an API copy that a test keeps equal to it (the API names new households and the demo data from its copy) | `web/src/i18n/locales/catalog/{ro,en}.json`, `api/src/catalog/names/{ro,en}.json` | chore-catalog-api, households-write-api |
 | Create a household: `POST /api/households` `{ name, timezone, templateId, locale? }` (template `studio`, `apartment` or `house`) writes, in one transaction, the household with the caller as `owner`, its rooms (`kitchen`, `bedroom-2`, …) with appliances and `choreCount`, its chores (`assignee` and `lastDoneAt` `null`) and the new ID in the caller's `householdIds`; 201 with `Location: /api/households/<id>` and the household. Names in `locale` (`ro` or `en`), else in the profile's language. First due days are spread over each chore's first interval (daily chores today), at local midnight in the household's time zone. The name is trimmed (1–60 characters), the time zone must be an IANA name and is stored in canonical form (`europe/bucharest` → `Europe/Bucharest`); unknown fields are ignored. 400 `{ error, fields }` names each invalid field and writes nothing; 409 without a profile (`PUT /api/me` first) or when the caller already owns 10 households | `POST /api/households` | households-write-api |
 | Edit a household, owner only: `PATCH` `{ name?, timezone? }` changes only the given fields (same checks; an empty body answers 400); a time zone change keeps every chore due on the same calendar day, at local midnight in the new zone (also `lastDoneAt`). 401, then 404 or 403 (not a member), then 403 `{ "error": "Only the household owner can do this" }`, then 400 | `PATCH /api/households/:householdId` | households-write-api |
+| Rooms, for any member (no owner check): `POST` `{ type, name?, locale? }` adds a room of a catalog room type (name trimmed, 1–60 characters, default the type's catalog name in `locale`, else the profile's language) with an auto-ID, `appliances: []` and its room type's default chores, first due days staggered among the new room's chores only (D55); 201 with `Location` and the room. `PATCH` `{ name }` renames it and, in the same transaction, the room's copy in every chore (completions keep the old name); 200 with the room. `DELETE` answers 204 for a room without chores, 409 while it has chores, unless `?cascade=true` (exactly), which deletes the room and its chores and keeps the completions. At most 30 rooms per household (409). 400 `{ error, fields }` before any read; 401, then 404 or 403 for the household, then 404 for an unknown or malformed room | `POST /api/households/:householdId/rooms`, `PATCH` and `DELETE .../rooms/:roomId` | rooms-write-api |
 | Read routes, for members only: without a valid token 401, for an unknown or malformed household 404, for a caller who is not in the household 403 `{ "error": "Not a member of this household" }`. They return a household (without `memberIds`), its rooms (with `appliances` and the stored `choreCount`, by name) or one room, and its chores sorted by `nextDueAt` (never-due last, dates as ISO 8601 strings), each with `due` (`overdue`, `today`, `upcoming`, or `null` when never due; calendar day in the household's time zone), with `?roomId=<id>` and `?due=overdue\|today\|upcoming`. Unknown or malformed IDs answer 404, an invalid `due` 400 with `fields.due` | `GET /api/households/:householdId`, `.../rooms`, `.../rooms/:roomId`, `.../chores` | read-api, rooms-chores-views, auth-api |
 | Development proxy: the web dev server forwards `/api` to the API on port 3000, so the browser stays on one origin and the API needs no CORS | `http://localhost:5173/api/*` | web-foundation |
 
@@ -173,6 +174,21 @@ node -e "process.stdout.write(JSON.stringify({ x: 'x'.repeat(101 * 1024) }))" | 
   curl -i -X PATCH -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Apartament nou"}' http://localhost:3000/api/households/demo-apartment
   # 403 {"error":"Only the household owner can do this"} for demo-apartment-2, a member who is not the owner
   curl -i -X PATCH -H "Authorization: Bearer $(npm --prefix api run --silent token -- demo-apartment-2)" -H "Content-Type: application/json" -d '{"name":"X"}' http://localhost:3000/api/households/demo-apartment
+  ```
+
+  Rooms, with `AUTH` from above (any member may write; `run seed` restores `demo-apartment`):
+
+  ```bash
+  H=http://localhost:3000/api/households/demo-apartment
+  # 201 with Location: .../rooms/<id>, name "Office", appliances [], choreCount 3; GET "$H/chores?roomId=<id>" lists its 3 chores in English
+  curl -i -X POST -H "$AUTH" -H "Content-Type: application/json" -d '{"type":"office","locale":"en"}' $H/rooms
+  # 400 {"error":"Invalid room","fields":{"type":...,"name":...}}; nothing written
+  curl -i -X POST -H "$AUTH" -H "Content-Type: application/json" -d '{"type":"garage","name":""}' $H/rooms
+  # 200, the room renamed; every chore of the room shows the new name, completions keep the old one
+  curl -i -X PATCH -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Birou"}' $H/rooms/<id>
+  # 409 while the room has chores; with ?cascade=true 204, the room and its chores are gone
+  curl -i -X DELETE -H "$AUTH" $H/rooms/<id>
+  curl -i -X DELETE -H "$AUTH" "$H/rooms/<id>?cascade=true"
   ```
 
   `run token` exits 1 for an unknown uid (`User <uid> does not exist in the Auth emulator`), without `FIREBASE_AUTH_EMULATOR_HOST` and with a project ID that does not start with `demo-`.

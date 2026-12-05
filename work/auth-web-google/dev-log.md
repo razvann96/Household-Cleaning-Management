@@ -2,7 +2,7 @@
 task: auth-web-google
 artifact: dev-log
 plan_version: 2
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -64,9 +64,36 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: none
 - Deviation from the plan: none (the locale files went into Increment 4)
 
+## Increment 7: review finding F3 (compensating sign-out error)
+
+- Commit: `237ea67` fix(auth-web-google): keep the profile error when the compensating sign-out fails
+- Changes: `web/src/stores/auth.js`: in `signIn`, the compensating `signOut()` has its own `try`; when it rejects, `user` is cleared locally and the `PUT /me` error is rethrown
+- Decisions: the local `user` is cleared even though Firebase may still hold a session, so the UI never shows a user without a profile (R3); the next reload asks Firebase again
+- Tests: `auth.spec.js` "signIn keeps the profile error and clears the user when the sign-out fails too": `put` and Firebase `signOut` both reject; `signIn` rejects with `ApiError`, `user` is null
+- Review focus: the swallowed sign-out error (deliberate: the profile error is the one the caller translates)
+- Deviation from the plan: none
+
+## Increment 8: review finding F2 (`safeRedirect` module)
+
+- Commit: `872e144` refactor(auth-web-google): move safeRedirect to its own router module
+- Changes: `web/src/router/redirect.js` (new): `safeRedirect`, unchanged; `web/src/router/index.js`: function removed; `web/src/views/SignInView.vue`: imports from `@/router/redirect.js`, so the view no longer depends on the router instance
+- Decisions: none
+- Tests: T9 moved unchanged from `guard.spec.js` to `router/__tests__/redirect.spec.js`
+- Review focus: none (move only)
+- Deviation from the plan: none
+
+## Increment 9: review finding F1 (sign-out failure)
+
+- Commit: `e058321` fix(auth-web-google): show a translated message when signing out fails
+- Changes: `web/src/components/AppNavigation.vue`: `signOut()` catches a rejected `auth.signOut()`, sets `signOutFailed` and stays on the page; a `v-snackbar` (`color="error"`, `data-testid="sign-out-error"`) shows `auth.error.signOut`, in both layouts; 166 lines; `web/src/i18n/locales/auth/{ro,en}.json`: `auth.error.signOut`; `web/vitest.setup.js`: stubs `visualViewport`, which jsdom lacks and Vuetify overlays read
+- Decisions: a snackbar instead of an inline `BaseState`, because the 360 px app bar has no room for a message
+- Tests: `App.spec.js` "keeps the user on the page and shows a translated message when signing out fails": Firebase `signOut` rejects; the message appears in the document body (the snackbar is teleported), the route stays `rooms`, the sidebar still shows "Ana"
+- Review focus: `AppNavigation.vue` is now 166 lines (VUE-1); the snackbar's live region on a phone (task-testing)
+- Deviation from the plan: none
+
 ## Size
 
-7 code files, 246 changed lines (`firebase.js` 34, `stores/auth.js` 52, `http.js` 12, router 36, `SignInView.vue` 61, `AppNavigation.vue` 42, `App.vue` 9); data and configuration: 2 locale files and `.env.example` (36 lines), `package.json` (1 line). One new runtime dependency: `firebase`.
+8 code files, 266 changed lines after round 2 (`firebase.js` 34, `stores/auth.js` 57, `http.js` 12, router 26, `router/redirect.js` 9, `SignInView.vue` 61, `AppNavigation.vue` 58, `App.vue` 9); data and configuration: 2 locale files and `.env.example` (36 lines), `package.json` (1 line). One new runtime dependency: `firebase`.
 
 ## Commands
 
@@ -74,8 +101,8 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | --- | --- |
 | install: `npm --prefix web ci` | ok |
 | build: `npm --prefix web run build` | ok |
-| test: `npm --prefix web run test:unit -- --run` | 69 passed, 0 failed (16 files) |
-| test: `npm --prefix api test` | 50 passed, 0 failed |
+| test: `npm --prefix web run test:unit -- --run` | 71 passed, 0 failed (17 files), round 2 |
+| test: `npm --prefix api test` | 50 passed, 0 failed (round 1; API unchanged in round 2) |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 
 ## Notes for testing

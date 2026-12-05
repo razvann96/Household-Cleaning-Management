@@ -1,9 +1,9 @@
 ---
 task: households-write-api
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Create and edit households
@@ -74,18 +74,19 @@ Change the header comment of `generateDemoHouseholds` from "Pure" to "Determinis
 In `build.js`, `firstDueAt(recurrence, slot, today, timeZone)`:
 
 ```js
-// Elastic: the slot-th chore with this interval is due `slot % everyDays` days from today, so chores of one
-// interval spread over its first cycle; daily ones are all due today. Fixed: first occurrence from today on
-// (nextDueAt is strictly after the day of `after`, so it starts from yesterday).
-export function firstDueAt(recurrence, slot, today, timeZone) {
+// Elastic: the k chores of one interval spread evenly over its whole first cycle (slot 0..k-1 → offset
+// 0..everyDays-1), so rare jobs do not arrive in one wave; daily ones are all due today. Fixed: first
+// occurrence from today on (nextDueAt is strictly after the day of `after`, so it starts from yesterday).
+export function firstDueAt(recurrence, slot, groupSize, today, timeZone) {
   if (recurrence.type === "fixed") {
     return nextDueAt(recurrence, startOfDay(addDays(today, -1), timeZone), timeZone);
   }
-  return startOfDay(addDays(today, slot % recurrence.everyDays), timeZone);
+  const offset = Math.floor((slot * recurrence.everyDays) / groupSize);
+  return startOfDay(addDays(today, offset), timeZone);
 }
 ```
 
-`buildNewHousehold({ catalog, names, templateId, name, timezone, owner: { uid, name }, now })` → `{ household, rooms, chores }`: `today = dayKey(now, timezone)`; rooms from `buildRooms`; chores from `buildChores` in template order, each with `lastDoneAt: null` and `nextDueAt: firstDueAt(..., slot)`, where `slot` counts earlier chores with the same `everyDays` (a `Map`); rooms get `choreCount`; household `{ name, timezone, ownerId: uid, members: { [uid]: { name, role: "owner" } }, memberIds: [uid] }`. Pure (JS-8).
+`buildNewHousehold({ catalog, names, templateId, name, timezone, owner: { uid, name }, now })` → `{ household, rooms, chores }`: `today = dayKey(now, timezone)`; rooms from `buildRooms`; chores from `buildChores` in template order. Two passes over the elastic chores: first count each `everyDays` group (`groupSize`, a `Map`), then give each chore `lastDoneAt: null` and `nextDueAt: firstDueAt(..., slot, groupSize)`, where `slot` counts earlier chores of its group. For k ≤ `everyDays` the offsets are distinct; for k > `everyDays` they cover every day of the cycle. Rooms get `choreCount`; household `{ name, timezone, ownerId: uid, members: { [uid]: { name, role: "owner" } }, memberIds: [uid] }`. Pure (JS-8). The file's header comment says it must not import `@faker-js/faker` (a dev dependency), because production code imports it.
 
 ### Step 5. Validation (R5)
 
@@ -139,7 +140,7 @@ return getDb(projectId).runTransaction(async (tx) => {
 
 `MAX_OWNED = 10`. House template: 1 + 11 + 85 + 1 = 98 writes (limit 500). `Transaction.get` accepts a `Query` in the Admin SDK. `toHousehold` is the explicit pick already in `getMemberHousehold` (no `memberIds`, API-9), extracted.
 
-`updateHousehold(householdId, changes)`: one transaction; reads the household (missing → `null`, DATA-6) and, only when `changes.timezone` differs from the stored one, the chores; then `tx.update(household, changes)` and, per chore, `tx.update` of only its non-null `nextDueAt`/`lastDoneAt`, each as `startOfDay(dayKey(date, oldZone), newZone)` (R8); returns `toHousehold` of the merged data.
+`updateHousehold(householdId, changes)`: one transaction; reads the household (missing → `null`, DATA-6) and, only when `changes.timezone` differs from the stored one, the chores; then `tx.update(household, changes)` and, per chore, `tx.update` of only its non-null `nextDueAt`/`lastDoneAt`, each as `startOfDay(dayKey(timestamp.toDate(), oldZone), newZone)` (R8; the values read are Firestore Timestamps, which `Intl.DateTimeFormat.format` rejects); returns `toHousehold` of the merged data.
 
 ### Step 7. Routes (R1, R2, R5–R8)
 
@@ -148,9 +149,7 @@ return getDb(projectId).runTransaction(async (tx) => {
 In `routes/households.js` (the JSON files imported at the top, `NAMES = { ro, en }` of `.catalog`):
 
 - `POST /`: `parseCreateBody` → 400 `{ error: "Invalid household", fields }`; `createHousehold({ uid, build: (profile) => buildNewHousehold({ catalog, names: NAMES[locale ?? profile.locale] ?? NAMES.ro, ..., owner: { uid, name: req.user.name ?? req.user.email }, now: now() }) })`; `conflict: "profile"` → 409 "Create your profile first (PUT /api/me)"; `"limit"` → 409 "You already own 10 households"; else 201 with `Location: /api/households/<id>` and the household.
-- `PATCH /:householdId`, `requireRole("owner")`, then `parsePatchBody` → 400; `updateHousehold` → `null` → 404, else 200. Answer order: 401 (`authenticate`), 404/403 (`requireMember`), 403 (`requireRole`), 400.
-
-`POST /` has no `:householdId`, so `requireMember` does not run for it; `app.js` is unchanged.
+- `PATCH /:householdId`, `requireRole("owner")`, then `parsePatchBody` → 400; `updateHousehold` → `null` → 404, else 200. Answer order: 401 (`authenticate`), 404/403 (`requireMember`), 403 (`requireRole`), 400. `POST /` has no `:householdId`, so `requireMember` does not run for it; `app.js` is unchanged.
 
 ## Interfaces and data
 
@@ -168,7 +167,7 @@ Data: households written as in the data model; `members[uid] = { name: token nam
 | T1 | `api/test/households-write.test.js` | POST house → 201, `Location`, body equals `GET`; 11 rooms incl. `bedroom-2`, 85 chores with `assignee`/`lastDoneAt` null, `choreCount` sums to 85; `GET /api/me` lists the ID | R1 | new |
 | T2 | same | studio with `locale: "en"` → `Kitchen` and an English title; without `locale` (profile `ro`) → `Bucătărie` | R2 | new |
 | T3 | `api/test/catalog-source.test.js` | the API names files deep-equal the web files, both locales | R3 | new test, existing file |
-| T4 | `api/test/catalog-build.test.js` | house, fixed `now`: every `nextDueAt` is a local midnight in `[today, today + everyDays − 1]`; daily ones today; per `everyDays` group of k chores, `min(k, everyDays)` distinct days; same output twice; `firstDueAt` of a fixed weekly rule falls in the next 7 days | R4 | new |
+| T4 | `api/test/catalog-build.test.js` | house, fixed `now`: every `nextDueAt` is a local midnight in `[today, today + everyDays − 1]`; daily ones today; per `everyDays` group of k chores, `min(k, everyDays)` distinct days; the 90-day group's latest due day is at least 45 days from today (spread, C1); same output twice; `firstDueAt` of a fixed weekly rule falls in the next 7 days | R4 | new |
 | T5 | `households-write.test.js` | blank name, `Mars/Base`, `+01:00`, unknown template, `locale: "fr"` → 400 naming the field; the caller's `householdIds` unchanged | R5 | new |
 | T6 | same | no profile → 409 and no household with that `ownerId`; 10 owned (written directly) → 11th 409 | R6 | new |
 | T7 | same | PATCH by owner (name) → 200; member not owner → 403; no token → 401; unknown ID → 404; `{}` → 400 | R7 | new |
@@ -195,9 +194,9 @@ Debt: TD-seed-data-F1 and TD-seed-data-F2 resolved here; TD-auth-api-F1 moves to
 
 - Faker sequence changes in the refactor: the Step 0 hash and the unchanged `seed-generate` tests catch it.
 - Transaction contention or the 500-write limit: one profile per user serializes parallel creates; 98 writes for the largest template, 86 for a re-anchor.
-- Names copies drift: T3 fails on any one-sided change.
 - `resolvedOptions().timeZone` may differ in form from the input (`europe/bucharest` → `Europe/Bucharest`): the stored zone is the same zone, and the response shows the stored form.
 
 ## Changes since the previous version
 
-None (first version).
+- C1: Step 4's offset `floor(slot × everyDays / groupSize)` spreads each interval group over its whole first cycle (house: the 90-day chores over days 0–82, not 0–11); `buildNewHousehold` counts the groups first; T4 asserts the spread.
+- Suggestions: Step 6 converts Timestamps with `.toDate()` before `dayKey`; `build.js` has a header comment that forbids importing Faker.

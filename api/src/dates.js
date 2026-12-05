@@ -1,12 +1,41 @@
+// Building an Intl.DateTimeFormat is slow and a household creation calls startOfDay once per chore,
+// so each kind keeps one formatter per time zone.
+const dayFormatters = new Map();
+const partsFormatters = new Map();
+
+function formatterFor(cache, timeZone, options) {
+  let formatter = cache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(options.locale, {
+      ...options.format,
+      timeZone,
+    });
+    cache.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+const DAY_FORMAT = {
+  locale: "en-CA",
+  format: { year: "numeric", month: "2-digit", day: "2-digit" },
+};
+const PARTS_FORMAT = {
+  locale: "en-US",
+  format: {
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  },
+};
+
 // The calendar day of an instant in a time zone, as YYYY-MM-DD ("en-CA" formats year-month-day),
 // so two keys compare correctly with <, === and > (DATA-9).
 export function dayKey(date, timeZone) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+  return formatterFor(dayFormatters, timeZone, DAY_FORMAT).format(date);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,16 +57,11 @@ export function startOfDay(day, timeZone) {
 
 // The zone's offset from UTC in ms at an instant: its local wall-clock time read as if it were UTC, minus the instant.
 function zoneOffset(instant, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = formatterFor(
+    partsFormatters,
     timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  }).formatToParts(instant);
+    PARTS_FORMAT,
+  ).formatToParts(instant);
   const value = (type) =>
     Number(parts.find((part) => part.type === type).value);
   const wallClock = Date.UTC(

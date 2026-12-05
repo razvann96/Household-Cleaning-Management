@@ -23,7 +23,7 @@ export function canonicalTimeZone(value) {
   }
 }
 
-function checkName(name) {
+export function checkName(name) {
   const trimmed = typeof name === "string" ? name.trim() : "";
   return trimmed.length >= 1 && trimmed.length <= MAX_NAME_LENGTH
     ? { value: trimmed }
@@ -37,8 +37,15 @@ function checkTimeZone(timezone) {
     : { error: "Give an IANA time zone, such as Europe/Bucharest" };
 }
 
+// Optional: undefined gives { value: undefined }, which collect skips.
+export function checkLocale(locale) {
+  return locale === undefined || LOCALES.includes(locale)
+    ? { value: locale }
+    : { error: `Must be one of ${LOCALES.join(", ")}` };
+}
+
 // { value } when no check failed, else { fields } with the message of each failed one.
-function collect(checks) {
+export function collect(checks) {
   const fields = {};
   const value = {};
   for (const [field, result] of Object.entries(checks)) {
@@ -59,10 +66,7 @@ export function parseCreateBody(body, templateIds) {
     templateId: templateIds.includes(templateId)
       ? { value: templateId }
       : { error: `Must be one of ${templateIds.join(", ")}` },
-    locale:
-      locale === undefined || LOCALES.includes(locale)
-        ? { value: locale }
-        : { error: `Must be one of ${LOCALES.join(", ")}` },
+    locale: checkLocale(locale),
   });
 }
 

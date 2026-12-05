@@ -1,5 +1,5 @@
 <script setup>
-import { computed, h } from "vue";
+import { computed, h, ref } from "vue";
 import { useDisplay } from "vuetify";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -16,8 +16,17 @@ const userName = computed(
   () => auth.user?.displayName ?? auth.user?.email ?? "",
 );
 
+const signOutFailed = ref(false);
+
+// The user stays signed in when Firebase fails, so they are told and can try again (VUE-5).
 async function signOut() {
-  await auth.signOut();
+  signOutFailed.value = false;
+  try {
+    await auth.signOut();
+  } catch {
+    signOutFailed.value = true;
+    return;
+  }
   await router.push({ name: "sign-in" });
 }
 
@@ -134,6 +143,13 @@ const items = [
       </div>
     </template>
   </v-navigation-drawer>
+  <v-snackbar
+    v-model="signOutFailed"
+    color="error"
+    data-testid="sign-out-error"
+  >
+    {{ t("auth.error.signOut") }}
+  </v-snackbar>
 </template>
 
 <style scoped>

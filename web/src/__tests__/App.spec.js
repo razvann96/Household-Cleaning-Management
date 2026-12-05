@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { signOut as firebaseSignOut } from "firebase/auth";
 import { get } from "@/api/http.js";
 import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
@@ -174,5 +175,21 @@ describe("App shell", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false);
     expect(wrapper.get("h1").text()).toBe(roAuth.auth.title);
+  });
+
+  it("keeps the user on the page and shows a translated message when signing out fails", async () => {
+    firebaseSignOut.mockRejectedValue(new Error("network"));
+    const wrapper = await mountApp("/rooms");
+    const router = wrapper.vm.$router;
+
+    await wrapper.get('[data-testid="sign-out"]').trigger("click");
+    await flushPromises();
+
+    // The snackbar is teleported out of the wrapper, into the document body.
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(roAuth.auth.error.signOut),
+    );
+    expect(router.currentRoute.value.name).toBe("rooms");
+    expect(wrapper.get('[data-testid="sidebar"]').text()).toContain("Ana");
   });
 });

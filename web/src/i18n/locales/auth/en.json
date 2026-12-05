@@ -6,7 +6,8 @@
     "signOut": "Sign out",
     "error": {
       "popup": "The Google window was closed or blocked. Please try again.",
-      "failed": "Sign-in failed. Please try again."
+      "failed": "Sign-in failed. Please try again.",
+      "signOut": "Sign-out failed. Please try again."
     }
   }
 }

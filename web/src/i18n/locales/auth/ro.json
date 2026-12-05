@@ -6,7 +6,8 @@
     "signOut": "Ieșire",
     "error": {
       "popup": "Fereastra Google s-a închis sau a fost blocată. Încearcă din nou.",
-      "failed": "Autentificarea nu a reușit. Încearcă din nou."
+      "failed": "Autentificarea nu a reușit. Încearcă din nou.",
+      "signOut": "Ieșirea nu a reușit. Încearcă din nou."
     }
   }
 }

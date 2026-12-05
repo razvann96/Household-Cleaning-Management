@@ -98,6 +98,15 @@ async function readCatalogLocale(locale) {
   return JSON.parse(await readFile(url, "utf8")).catalog;
 }
 
+// The API keeps its own copy, so a deploy of api/ alone has the names; the web files stay the source.
+test("the API names files equal the web files in both locales", async () => {
+  for (const locale of ["ro", "en"]) {
+    const url = new URL(`../src/catalog/names/${locale}.json`, import.meta.url);
+    const copy = JSON.parse(await readFile(url, "utf8")).catalog;
+    assert.deepEqual(copy, await readCatalogLocale(locale), locale);
+  }
+});
+
 test("every catalog key has a Romanian and an English name without vue-i18n message syntax", async () => {
   for (const locale of ["ro", "en"]) {
     const names = await readCatalogLocale(locale);

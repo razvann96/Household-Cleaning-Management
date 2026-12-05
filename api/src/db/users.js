@@ -8,9 +8,25 @@ function toProfile(id, { displayName, email, locale, householdIds }) {
   return { id, displayName, email, locale, householdIds };
 }
 
+const userRef = (projectId, uid) =>
+  getDb(projectId).collection("users").doc(uid);
+
+// For transactions of other stores, so only this module knows the users collection (DATA-1).
+// The profile data, or null when the user has none.
+export async function readProfileInTransaction(tx, projectId, uid) {
+  const snapshot = await tx.get(userRef(projectId, uid));
+  return snapshot.exists ? snapshot.data() : null;
+}
+
+export function linkHouseholdInTransaction(tx, projectId, uid, householdId) {
+  tx.update(userRef(projectId, uid), {
+    householdIds: FieldValue.arrayUnion(householdId),
+  });
+}
+
 // getDb runs inside each method, not here, so an app without a project ID still starts (D20).
 export function createUserStore(projectId) {
-  const user = (uid) => getDb(projectId).collection("users").doc(uid);
+  const user = (uid) => userRef(projectId, uid);
   return {
     async getProfile(uid) {
       const snapshot = await user(uid).get();

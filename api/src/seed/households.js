@@ -1,4 +1,5 @@
 import { fakerRO as faker } from "@faker-js/faker";
+import { buildChores, buildRooms } from "../catalog/build.js";
 import { buildHistory } from "./history.js";
 
 const DEMO = [
@@ -21,7 +22,8 @@ const TIME_ZONE = "Europe/Bucharest";
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 // The demo households, each as { id, household, rooms, chores, completions }; records carry their
-// id and plain Dates. Pure: no clock and no I/O, every date comes from `now` (JS-8).
+// id and plain Dates. Deterministic: no clock and no I/O, every date comes from `now`, and Faker
+// runs from a fixed seed, so the same `now` gives the same data.
 export function generateDemoHouseholds({ catalog, names, now }) {
   faker.seed(SEED);
   return DEMO.map((demo) => generateHousehold(demo, { catalog, names, now }));
@@ -40,8 +42,13 @@ function generateHousehold(demo, { catalog, names, now }) {
   );
   const template = catalog.templates.find(({ id }) => id === demo.template);
   const rooms = buildRooms(template, names);
+  // Same Faker call order as before: one assignee per chore, before withFixedRules.
+  const built = rooms.flatMap((room) => buildChores(room, catalog, names));
   const defaults = withFixedRules(
-    rooms.flatMap((room) => buildChores(room, catalog, names, memberIds)),
+    built.map((chore) => ({
+      ...chore,
+      assignee: faker.helpers.arrayElement([...memberIds, null]), // null: the shared pool
+    })),
   );
   const { chores, completions } = buildHistory({
     chores: defaults,
@@ -66,49 +73,6 @@ function generateHousehold(demo, { catalog, names, now }) {
     chores,
     completions,
   };
-}
-
-// Template order; a room type that repeats gets "-2", "-3"... so every room ID is unique.
-function buildRooms(template, names) {
-  const seen = {};
-  return template.rooms.map(({ roomType, appliances }) => {
-    seen[roomType] = (seen[roomType] ?? 0) + 1;
-    return {
-      id: seen[roomType] === 1 ? roomType : `${roomType}-${seen[roomType]}`,
-      name: names.roomTypes[roomType],
-      type: roomType,
-      appliances: appliances.map((type) => ({
-        type,
-        name: names.appliances[type],
-      })),
-    };
-  });
-}
-
-// The room type's chores, then each appliance's: the selection buildTemplateDocument makes.
-function buildChores(room, catalog, names, memberIds) {
-  const roomChores = catalog.chores
-    .filter((chore) => chore.roomType === room.type)
-    .map((chore) => [chore, null]);
-  const applianceChores = room.appliances.flatMap((appliance) =>
-    catalog.chores
-      .filter((chore) => chore.appliance === appliance.type)
-      .map((chore) => [chore, appliance]),
-  );
-  return [...roomChores, ...applianceChores].map(([chore, appliance]) => ({
-    // The room in the ID keeps it unique when an appliance, such as windows, is in several rooms.
-    id: `${room.id}--${chore.id}`,
-    title: names.chores[chore.id],
-    action: chore.action,
-    room: { id: room.id, name: room.name },
-    appliance,
-    recurrence: chore.recurrence,
-    minutes: chore.minutes,
-    effort: chore.effort,
-    importance: chore.importance,
-    notify: chore.notify,
-    assignee: faker.helpers.arrayElement([...memberIds, null]), // null: the shared pool
-  }));
 }
 
 // Every second weekly chore gets a fixed weekday and every second monthly one a fixed day of the month (R6).

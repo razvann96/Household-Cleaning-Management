@@ -1,7 +1,18 @@
+// Building an Intl.DateTimeFormat is slow and creating a household calls startOfDay once per chore,
+// so one formatter per locale and zone is kept; each locale here is used with one set of options.
+const formatters = new Map();
+function formatter(locale, options) {
+  const key = `${locale}|${options.timeZone}`;
+  if (!formatters.has(key)) {
+    formatters.set(key, new Intl.DateTimeFormat(locale, options));
+  }
+  return formatters.get(key);
+}
+
 // The calendar day of an instant in a time zone, as YYYY-MM-DD ("en-CA" formats year-month-day),
 // so two keys compare correctly with <, === and > (DATA-9).
 export function dayKey(date, timeZone) {
-  return new Intl.DateTimeFormat("en-CA", {
+  return formatter("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -28,7 +39,7 @@ export function startOfDay(day, timeZone) {
 
 // The zone's offset from UTC in ms at an instant: its local wall-clock time read as if it were UTC, minus the instant.
 function zoneOffset(instant, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = formatter("en-US", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",

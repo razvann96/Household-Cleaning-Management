@@ -1,9 +1,9 @@
 ---
 task: auth-web-google
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Google sign-in in the web app
@@ -56,18 +56,21 @@ let auth = null;
 export function getAppAuth() {
   if (!auth) {
     auth = getAuth(initializeApp(firebaseOptions(import.meta.env)));
-    const url = emulatorUrl(import.meta.env);
-    if (url) connectAuthEmulator(auth, url, { disableWarnings: true });
+    // Literal `import.meta.env.DEV`: Vite replaces it with `false` in a build, so the branch is dropped.
+    if (import.meta.env.DEV) {
+      const url = emulatorUrl(import.meta.env);
+      if (url) connectAuthEmulator(auth, url, { disableWarnings: true });
+    }
   }
   return auth;
 }
 ```
 
-`connectAuthEmulator(auth, "http://127.0.0.1:9099")` follows the documented form (firebase.google.com/docs/emulator-suite/connect_auth).
+`connectAuthEmulator(auth, "http://127.0.0.1:9099")` follows the documented form (firebase.google.com/docs/emulator-suite/connect_auth). Passing the whole `import.meta.env` makes Vite inline every `VITE_*` value into the bundle, the emulator host included when `.env.local` sets it; these values are public (SEC-6), so the build check below observes behavior, not bundle text.
 
 ### Step 2. Auth store (R2, R3, VUE-2, SEC-3)
 
-`user` is a plain `{ uid, displayName, email }` object. It never holds the Firebase `User`, which would become a reactive proxy and could leak the token. `init()` is idempotent and returns one promise that resolves on the first auth state.
+`user` is a plain `{ uid, displayName, email }` object. It never holds the Firebase `User`, which would become a reactive proxy and could leak the token. `init()` is idempotent and returns one promise that resolves on the first auth state. All the state below, `firstState` included, lives inside the setup function of `defineStore`, so each Pinia instance (each test) gets its own promise.
 
 ```js
 const user = ref(null);
@@ -133,7 +136,7 @@ export async function authGuard(to) {
 
 ### Step 6. Shell and navigation (R8)
 
-- `App.vue`: `<AppNavigation v-if="auth.user" />`. The sign-in page and a signed-out not-found page have no navigation.
+- `App.vue`: `<AppNavigation v-if="auth.user && route.name !== 'sign-in'" />` (`useRoute`). The sign-in page and a signed-out not-found page have no navigation; the route condition hides it while `PUT /api/me` runs after the popup, so no link can be clicked before the profile exists.
 - `AppNavigation.vue`: `name = auth.user.displayName ?? auth.user.email`; `signOut()` awaits `auth.signOut()`, then `router.push({ name: "sign-in" })`. Desktop: the drawer's `#append` shows the name (`text-truncate`), a `v-btn variant="text" data-testid="sign-out"` (`auth.signOut`), then the switcher. Mobile: the app bar shows the name (`text-truncate`, a max width so 360 px fits) and the same button before the switcher. The file stays under 200 lines (VUE-1).
 
 ### Step 7. Texts and configuration
@@ -169,7 +172,7 @@ The Firebase fakes: `vi.mock("firebase/auth")` provides `onAuthStateChanged`, wh
 | T4 | same | `signIn()` calls `signInWithPopup`, then `put("/me")` | R3 | new |
 | T5 | same | `put` rejects (`ApiError(500)`): `signIn()` rejects, Firebase `signOut` is called and `user` is `null` | R3 | new |
 | T6 | `web/src/api/__tests__/http.spec.js` | signed in: `Authorization: Bearer tok`; signed out (`currentUser: null`): no header | R4 | new (file mocks `@/firebase.js`) |
-| T7 | same | `getIdToken` rejects: `ApiError` with status 0 | R4 | new |
+| T7 | same | `getIdToken` rejects: `ApiError` with status 0 (a few lines; reuses T6's fake) | R4 | new |
 | T8 | `web/src/router/__tests__/guard.spec.js` | the router uses `routes` plus `authGuard`. Signed out, `/rooms` goes to `/sign-in?redirect=/rooms`. Signed in, `/rooms` stays on `/rooms` (reload). Signed in, `/sign-in` goes to `/` | R6 | new |
 | T9 | same | `safeRedirect`: `/rooms` is kept; `//evil.example`, `/\evil.example`, `https://evil.example`, `["/a"]` and `undefined` give `/` | R7 | new |
 | T10 | `web/src/views/__tests__/SignInView.spec.js` | at `/sign-in?redirect=/rooms`, a click and a successful sign-in land on `/rooms` | R5, R6 | new |
@@ -183,7 +186,7 @@ Commands: `npm --prefix web ci` (after the dependency is added), then `npm --pre
 
 Checks without a test, which task-doc-updates copies into the README (TEST-8):
 
-- **Production build (R1):** run `npm --prefix web run build`, then `grep -r "127.0.0.1:9099\|connectAuthEmulator" web/dist`. It finds nothing, because Vite replaces `import.meta.env.DEV` with `false`. If the minifier keeps the call, the test is that `emulatorUrl` returns `null`, and the developer notes it in `dev-log.md`.
+- **Production build (R1):** T1 proves the logic (`DEV: false` gives `null`); the literal `import.meta.env.DEV` guard keeps the call out of the build. Manual check, independent of bundle text: with `.env.local` from the example (emulator host set), run `npm --prefix web run build`, then `npm --prefix web run preview` and open `http://localhost:4173/sign-in`; press the Google button. The popup opens `https://demo-household-cleaning.firebaseapp.com/__/auth/handler…` (it fails, there is no such project), never `http://127.0.0.1:9099/emulator/auth/handler…`. `grep` in `web/dist` may still find `127.0.0.1:9099` (inlined `VITE_*` value, public), which is expected.
 - **Sign-in in dev (R9):** with the emulators, `run seed`, the API and `npm --prefix web run dev` (`.env.local` from the example, `VITE_DEMO_HOUSEHOLD_ID=demo-apartment`): `/rooms` redirects to `/sign-in?redirect=/rooms`; in the emulator popup, "Add new account" with `demo-apartment-1@example.com` lands on `/rooms` with 7 room cards and the member's name in the navigation; a reload stays; sign-out lands on `/sign-in` and `/rooms` redirects again; closing the popup shows a translated error; with the API stopped, sign-in shows `auth.error.failed` and the user stays signed out.
 
 ## Placeholders and tech debt
@@ -204,4 +207,9 @@ None new. `VITE_DEMO_HOUSEHOLD_ID` stays (TD-rooms-chores-views-1, `onboarding-u
 
 ## Changes since the previous version
 
-None (version 1).
+| Critique | Change |
+| --- | --- |
+| C1 | Step 1: `connectAuthEmulator` sits in a literal `if (import.meta.env.DEV)` branch; the bundle `grep` is replaced by T1 plus a `build` + `preview` check of the popup URL, and the plan says the emulator host may appear in `web/dist` |
+| Suggestion 1 | Step 6: the navigation is hidden on the `sign-in` route too |
+| Suggestion 2 | T7 kept, a few lines |
+| Suggestion 3 | Step 2: `firstState` lives in the `defineStore` setup function |

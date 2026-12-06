@@ -2,6 +2,7 @@
 // so it must never import @faker-js/faker, a dev dependency; the demo seed adds its random parts itself.
 import { addDays, dayKey, startOfDay } from "../dates.js";
 import { nextDueAt } from "../recurrence.js";
+import { checkFixedRule } from "../validation/chores.js";
 
 // A new household from a template, as { household, rooms, chores }; records carry their id, dates
 // are Dates. Pure: every date comes from `now` (JS-8).
@@ -106,6 +107,61 @@ export function buildNewChore({ input, room, appliance, timezone, today }) {
     lastDoneAt: null,
     nextDueAt: startOfDay(fields.recurrence.since ?? dueOn ?? today, timezone),
   };
+}
+
+// A resent recurrence equal to the stored one (since ignored) is no change: it must not reschedule.
+const sameRule = (a, b) =>
+  a.type === b.type && a.everyDays === b.everyDays && a.rule === b.rule;
+
+// The changes of a chore patch, without room and appliance: { changes } or { fields: { dueOn } }.
+// `input` is the parsed body without roomId and applianceType; `stored` the stored chore, its dates
+// Dates or null; `today` a day key in `timezone`. dueOn sets the next due day (a fixed rule's first day
+// from it); a new recurrence alone reschedules from history. Pure, no clock (JS-8).
+export function buildChoreChanges({ input, stored, timezone, today }) {
+  const { dueOn, recurrence: given, ...fields } = input;
+  if (dueOn === undefined) {
+    if (given === undefined || sameRule(given, stored.recurrence)) {
+      return { changes: fields };
+    }
+    const next = fromHistory(given, stored, timezone, today);
+    return { changes: { ...fields, recurrence: given, nextDueAt: next } };
+  }
+  const recurrence = given ?? stored.recurrence;
+  if (recurrence.type !== "fixed") {
+    return {
+      changes: {
+        ...fields,
+        recurrence,
+        nextDueAt: startOfDay(dueOn, timezone),
+      },
+    };
+  }
+  // A new rule already has its since from dueOn (the parser); the stored rule is searched again.
+  const checked = given
+    ? { value: given }
+    : checkFixedRule(recurrence.rule, dueOn, today);
+  if (checked.error) {
+    return { fields: { dueOn: checked.error } };
+  }
+  return {
+    changes: {
+      ...fields,
+      recurrence: checked.value,
+      nextDueAt: startOfDay(checked.value.since, timezone),
+    },
+  };
+}
+
+// A new recurrence without dueOn: fixed from its first day from today (since); elastic from the last
+// completion, which may be overdue; otherwise the current due day stays, or today when there is none.
+function fromHistory(recurrence, stored, timezone, today) {
+  if (recurrence.type === "fixed") {
+    return startOfDay(recurrence.since, timezone);
+  }
+  if (recurrence.type === "elastic" && stored.lastDoneAt) {
+    return nextDueAt(recurrence, stored.lastDoneAt, timezone);
+  }
+  return stored.nextDueAt ?? startOfDay(today, timezone);
 }
 
 // Never done, first due days from `today` (a day key in `timeZone`): the elastic chores of one interval

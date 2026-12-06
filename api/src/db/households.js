@@ -476,12 +476,7 @@ export function createHouseholdStore(projectId) {
         }
         const data = snapshot.data();
         const { completion, changes } = build({
-          chore: {
-            id: choreId,
-            ...data,
-            lastDoneAt: toDate(data.lastDoneAt),
-            nextDueAt: toDate(data.nextDueAt),
-          },
+          chore: toStoredChore(choreId, data),
           timezone: householdSnapshot.get("timezone"),
         });
         tx.create(completionRef, completion);
@@ -505,6 +500,85 @@ export function createHouseholdStore(projectId) {
         return {
           completion: toCompletionRecord(completionRef.id, completion),
           chore: toChoreRecord(choreId, { ...data, ...changes }),
+        };
+      });
+    },
+    // One transaction, every read before any write (DATA-5): the household (its time zone), the room,
+    // then each chore and its completion of `day` in one getAll; then the completions, the schedules
+    // and one stats write. A chore belongs to the room by its stored room.id, never by its ID prefix:
+    // a moved chore keeps its ID (D72). A chore already completed on `day` is skipped, not refused.
+    // `build({ chores, timezone })` returns [{ completion, changes }] aligned with `chores`.
+    // Returns null (no household), { missing: "room" }, { invalid: [choreId] } or
+    // { completions, chores, skipped }.
+    async createRoomCompletions({ householdId, roomId, day, choreIds, build }) {
+      const ref = household(householdId);
+      const choreRefs = choreIds.map((id) => ref.collection("chores").doc(id));
+      const completionRefs = choreIds.map((id) =>
+        ref.collection("completions").doc(`${id}--${day}`),
+      );
+      return getDb(projectId).runTransaction(async (tx) => {
+        const householdSnapshot = await tx.get(ref);
+        if (!householdSnapshot.exists) {
+          return null;
+        }
+        if (!(await tx.get(ref.collection("rooms").doc(roomId))).exists) {
+          return { missing: "room" };
+        }
+        // getAll keeps the request order; the parser refused duplicate IDs, so the halves align.
+        const snapshots = await tx.getAll(...choreRefs, ...completionRefs);
+        const chores = snapshots.slice(0, choreIds.length);
+        const today = snapshots.slice(choreIds.length);
+        const foreign = chores.filter(
+          (snapshot) => !snapshot.exists || snapshot.get("room.id") !== roomId,
+        );
+        if (foreign.length > 0) {
+          return { invalid: foreign.map((snapshot) => snapshot.id) };
+        }
+        const skipped = choreIds.filter((id, index) => today[index].exists);
+        const pending = chores.filter(
+          (snapshot, index) => !today[index].exists,
+        );
+        const built = build({
+          chores: pending.map((snapshot) =>
+            toStoredChore(snapshot.id, snapshot.data()),
+          ),
+          timezone: householdSnapshot.get("timezone"),
+        });
+        built.forEach(({ completion, changes }, index) => {
+          tx.create(
+            ref.collection("completions").doc(`${completion.chore.id}--${day}`),
+            completion,
+          );
+          // update throws on {}.
+          if (Object.keys(changes).length > 0) {
+            tx.update(pending[index].ref, changes);
+          }
+        });
+        const sum = built.reduce(
+          (total, { completion }) => total + completion.minutes,
+          0,
+        );
+        // sum > 0 implies at least one completion, so built[0] exists. One write for the whole room;
+        // a map key, as in createCompletion (DATA-3).
+        if (sum > 0) {
+          const { uid } = built[0].completion.by;
+          tx.set(
+            ref.collection("stats").doc(day.slice(0, 7)),
+            { minutes: { [uid]: FieldValue.increment(sum) } },
+            { merge: true },
+          );
+        }
+        return {
+          completions: built.map(({ completion }) =>
+            toCompletionRecord(`${completion.chore.id}--${day}`, completion),
+          ),
+          chores: built.map(({ changes }, index) =>
+            toChoreRecord(pending[index].id, {
+              ...pending[index].data(),
+              ...changes,
+            }),
+          ),
+          skipped,
         };
       });
     },
@@ -633,6 +707,16 @@ function placeOf({ target, roomId, applianceType, moving }) {
 
 function toChore(snapshot) {
   return toChoreRecord(snapshot.id, snapshot.data());
+}
+
+// The stored chore as the completion builders take it: with its ID, dates as Date or null.
+function toStoredChore(id, data) {
+  return {
+    id,
+    ...data,
+    lastDoneAt: toDate(data.lastDoneAt),
+    nextDueAt: toDate(data.nextDueAt),
+  };
 }
 
 // The chore as the API returns it; dates may be stored Timestamps or Dates just written.

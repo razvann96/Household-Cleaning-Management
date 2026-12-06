@@ -1,6 +1,7 @@
 // The request body for completing a chore (API-5, SEC-9): { value: { status, on, minutes?, until? } }
 // with the defaults applied, or { fields }; unknown fields are ignored. `today` is the household's day key.
 import { addDays } from "../dates.js";
+import { ID_PATTERN } from "../db/firestore.js";
 import { isDay } from "./chores.js";
 import { collect } from "./households.js";
 
@@ -8,6 +9,8 @@ const STATUSES = ["done", "partial", "skipped", "postponed"];
 const DAYS_BACK = 7;
 const MAX_POSTPONE_DAYS = 30;
 const MAX_MINUTES = 600;
+const ROOM_STATUSES = ["done", "skipped"];
+const MAX_ROOM_CHORES = 100;
 
 function checkStatus(status) {
   return STATUSES.includes(status)
@@ -60,5 +63,42 @@ export function parseCompletionBody(body, { today }) {
     minutes:
       status === "done" || status === "partial" ? checkMinutes(minutes) : {},
     until: status === "postponed" ? checkUntil(until, today) : {},
+  });
+}
+
+// One message for any failure: the list is small and the client sends it as a whole.
+function checkRoomChores(chores) {
+  const error = `Give 1 to ${MAX_ROOM_CHORES} chores, each { id, status: done | skipped }, every ID once`;
+  if (
+    !Array.isArray(chores) ||
+    chores.length < 1 ||
+    chores.length > MAX_ROOM_CHORES
+  ) {
+    return { error };
+  }
+  const valid = chores.every(
+    (entry) =>
+      // null and strings fail here, before any destructuring.
+      typeof entry === "object" &&
+      entry !== null &&
+      // doc("a/b") would read another path (SEC-9).
+      typeof entry.id === "string" &&
+      ID_PATTERN.test(entry.id) &&
+      ROOM_STATUSES.includes(entry.status),
+  );
+  // A duplicate would misalign the transaction's reads and write one completion twice.
+  if (!valid || new Set(chores.map(({ id }) => id)).size !== chores.length) {
+    return { error };
+  }
+  return { value: chores.map(({ id, status }) => ({ id, status })) };
+}
+
+// The request body for completing a room (API-5, SEC-9): { value: { chores: [{ id, status }], minutes? } }
+// or { fields }; unknown fields, in the body and in each entry, are dropped.
+export function parseRoomCompletionBody(body) {
+  const { chores, minutes } = body ?? {};
+  return collect({
+    chores: checkRoomChores(chores),
+    minutes: checkMinutes(minutes),
   });
 }

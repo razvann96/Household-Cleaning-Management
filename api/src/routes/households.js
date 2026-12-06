@@ -9,7 +9,7 @@ import {
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
-import { buildCompletion } from "../completions.js";
+import { buildCompletion, buildRoomCompletions } from "../completions.js";
 import { dayKey, dueState } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
@@ -19,7 +19,10 @@ import {
   parseCreateChoreBody,
   parsePatchChoreBody,
 } from "../validation/chores.js";
-import { parseCompletionBody } from "../validation/completions.js";
+import {
+  parseCompletionBody,
+  parseRoomCompletionBody,
+} from "../validation/completions.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -348,6 +351,62 @@ export function createHouseholdsRouter({ householdStore, now }) {
       res.status(204).end();
     },
   );
+
+  // Any member completes a room for today (D60); `by` is always the caller. Validation before any
+  // read (API-5). 201 without Location: several completions, each with its ID in the body; 200 when
+  // every chore was already completed today, so nothing was created.
+  router.post("/:householdId/rooms/:roomId/completions", async (req, res) => {
+    const parsed = parseRoomCompletionBody(req.body);
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid completion", fields: parsed.fields });
+    }
+    const { timezone, members } = res.locals.household;
+    // Once: the build can run again on a transaction retry, and every completion shares one instant.
+    const at = now();
+    const day = dayKey(at, timezone);
+    const { uid } = req.user;
+    const by = { uid, name: members[uid].name };
+    const { chores: entries, minutes } = parsed.value;
+    const { householdId, roomId } = req.params;
+    const result = await householdStore.createRoomCompletions({
+      householdId,
+      roomId,
+      day,
+      choreIds: entries.map(({ id }) => id),
+      build: ({ chores, timezone: zone }) =>
+        buildRoomCompletions({
+          entries,
+          minutes,
+          chores,
+          by,
+          day,
+          timezone: zone,
+          now: at,
+        }),
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (result.missing) {
+      return res.status(404).json({ error: NOT_FOUND.room });
+    }
+    if (result.invalid) {
+      // The IDs passed ID_PATTERN, so they are safe to echo.
+      return res.status(400).json({
+        error: "Invalid completion",
+        fields: {
+          chores: `Not chores of this room: ${result.invalid.join(", ")}`,
+        },
+      });
+    }
+    res.status(result.completions.length > 0 ? 201 : 200).json({
+      completions: result.completions,
+      chores: result.chores.map((chore) => withDue(chore, at, timezone)),
+      skipped: result.skipped,
+    });
+  });
 
   router.get("/:householdId/chores", async (req, res) => {
     const { due, roomId } = req.query;

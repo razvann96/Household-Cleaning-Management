@@ -20,7 +20,7 @@ export function dayKey(date, timeZone) {
   }).format(date);
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Arithmetic on the day key in UTC, where every day has 24 hours, so a summer-time change cannot shift it.
 export function addDays(day, n) {

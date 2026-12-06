@@ -55,6 +55,8 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 The web part is unchanged, so its build, test and lint commands were not run.
 
+Size: `git diff --stat main -- api/src` gives 252 insertions and 8 deletions in 4 files, above the plan's estimate of about 170 (mostly Prettier line breaks and comments), within the budget of about 300 lines and 10 files.
+
 ## Notes for testing
 
 - Start the emulators and the API (`npm --prefix api run dev` with the emulator hosts set), seed the demo household, and sign in as a member to get a token.

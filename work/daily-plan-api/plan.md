@@ -16,7 +16,7 @@ answers_critique_round: 0
 
 - `api/src/routes/me.js`, `api/src/db/users.js`: GET/PUT profile; `toProfile` picks fields explicitly (API-9); `upsertProfile` uses a transaction (DATA-5).
 - `api/src/routes/households.js`: `requireMember` (401 → 404 → 403, SEC-5, SEC-9) sets `res.locals.household` with `timezone`; `withDue(chore, now, timezone)` gives the chores-list shape; `now` is injected.
-- `api/src/db/households.js`: `listChores` (whole list, D28); `toCompletionRecord` picks `{ id, chore, room, by, status, doneAt, minutes }` (API-9). Completions store `doneAt` as a Timestamp: the real instant for today, local noon for an earlier day (D74, D77).
+- `api/src/db/households.js`: `listChores` (whole list, D28); `toCompletionRecord` picks `{ id, chore, room, by, status, doneAt, minutes }` (API-9). Completions store `doneAt` as a Timestamp: the real instant for today, local noon for an earlier day (Completion row of the data model in `docs/ARCHITECTURE.md`).
 - `api/src/dates.js`: `dayKey`, `addDays`, `startOfDay`. The formatter cache keys on `locale|timeZone`, so no new `Intl` option set may be added under an existing locale. The weekday comes from the day key instead.
 - `api/src/validation/rrule.js`: `parseRule(rule)` → `{ freq, byDay, … }` or null; INTERVAL is left out, so it is read from the text as `recurrence.js` does.
 - `api/src/validation/households.js`: `collect(checks)` → `{ value }` / `{ fields }`, reused.
@@ -68,6 +68,8 @@ Parse first (400 `{ error: "Invalid profile", fields }`, API-4, API-5), then `up
 `listCompletionsBetween(householdId, from, to)`: `collection("completions").where("doneAt", ">=", from).where("doneAt", "<", to).get()`, mapped by `toCompletionRecord`. Both ranges are on one field, so the automatic single-field index serves it (scope option).
 
 ### Step 5. Plan logic (`plan.js`, pure)
+
+`plan.js` imports `WEEKDAYS` from `validation/users.js` (one list for the stored keys and the weekday lookup) and defines `DEFAULT_BUDGET = 30` and `DAY_MS` itself.
 
 - `periodDays(recurrence)`: elastic → `everyDays`. fixed → `parseRule(rule)`. If that returns null, use 7 rather than throw, so one bad stored rule cannot break the plan. Otherwise `BASE[freq] × interval`, divided by `byDay.length` when freq is WEEKLY and `byDay.length > 1`, then `Math.max(1, …)`. `BASE = { DAILY: 1, WEEKLY: 7, MONTHLY: 30, YEARLY: 365 }`. `interval` comes from `/(?:^|;)INTERVAL=(\d+)/` (default 1), the same regex as `recurrence.js`. once (and any other type) → 7.
 - `daysLate(dueDay, today)`: both are day keys, compared at UTC midnight. Every UTC day has 24 hours, so `Math.round((Date.parse(today) − Date.parse(dueDay)) / DAY_MS)` is exact (DATA-9).
@@ -144,8 +146,8 @@ All emulator tests inject `now = 2026-12-04T22:30:00Z`, which is Saturday 5 Dece
 | T3 | `api/test/plan.test.js` | `packChores` with left 20 and 15, 10, 5 minutes → `chores` 15, 5; `later` 10 | R10 | new |
 | T4 | `api/test/me.test.js` | PATCH valid `timeBudget` with an extra unknown field → 200 with `timeBudget` and no extra field; GET returns the same | R1, R3 | existing file |
 | T5 | `api/test/me.test.js` | PATCH `mon: 700` → 400 `fields.timeBudget`; a missing day → 400; `{}` → 400 `fields.body`; stored profile unchanged | R2, R3 | existing file |
-| T6 | `api/test/me.test.js` | PATCH without a profile → 404 and `users/{uid}` still missing | R3 | existing file |
-| T7 | `api/test/plan-api.test.js` | Member with `timeBudget.sat: 30`. Today the caller has 15 minutes done and another member 20; a completion yesterday at 23:30 local does not count. Chores: due today (caller), overdue (pool), assigned to the other member, upcoming, never due, and one too long for the 15 minutes left. 200: `day` `2026-12-05`, `budget` 30, `used` 15, `left` 15; `chores` and `later` hold exactly the expected IDs; entries have `due`, `priority`, `title`, `room`, `minutes`, `importance`, and no `previous` or `applied` | R4–R7, R10, R11 | new |
+| T6 | `api/test/me.test.js` | PATCH with a valid body and no profile → 404 and `users/{uid}` still missing | R3 | existing file |
+| T7 | `api/test/plan-api.test.js` | Member with `timeBudget` `sat: 90`, `fri: 10` (Friday is the UTC weekday of `now`), the other days 0. Today the caller has a 15-minute completion and another member a 20-minute one. A caller completion yesterday at 23:30 local does not count. Chores: due today (caller, 20 min), overdue (pool, 30 min), overdue pool chore of 120 min (never fits), assigned to the other member, upcoming, never due. 200: `day` `2026-12-05`, `budget` 90, `used` 15, `left` 75; `chores` holds exactly the 20 and 30 min chores, `later` the 120 min one; entries have `due`, `priority`, `title`, `room`, `minutes`, `importance`, and no `previous` or `applied` | R4–R7, R10, R11 | new |
 | T8 | `api/test/plan-api.test.js` | profile without `timeBudget` → `budget` 30 | R5 | new |
 | T9 | `api/test/plan-api.test.js` | outsider → 403; no token → 401 | R4 | new |
 

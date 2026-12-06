@@ -1,9 +1,9 @@
 ---
 task: daily-plan-api
 artifact: plan
-version: 1
+version: 2
 scope_version: 1
-answers_critique_round: 0
+answers_critique_round: 1
 ---
 
 # Plan: Daily plan within the member's time budget
@@ -17,7 +17,7 @@ answers_critique_round: 0
 - `api/src/routes/me.js`, `api/src/db/users.js`: GET/PUT profile; `toProfile` picks fields explicitly (API-9); `upsertProfile` uses a transaction (DATA-5).
 - `api/src/routes/households.js`: `requireMember` (401 → 404 → 403, SEC-5, SEC-9) sets `res.locals.household` with `timezone`; `withDue(chore, now, timezone)` gives the chores-list shape; `now` is injected.
 - `api/src/db/households.js`: `listChores` (whole list, D28); `toCompletionRecord` picks `{ id, chore, room, by, status, doneAt, minutes }` (API-9). Completions store `doneAt` as a Timestamp: the real instant for today, local noon for an earlier day (Completion row of the data model in `docs/ARCHITECTURE.md`).
-- `api/src/dates.js`: `dayKey`, `addDays`, `startOfDay`. The formatter cache keys on `locale|timeZone`, so no new `Intl` option set may be added under an existing locale. The weekday comes from the day key instead.
+- `api/src/dates.js`: `dayKey`, `addDays`, `startOfDay`; `DAY_MS` is defined but not exported. The formatter cache keys on `locale|timeZone`, so no new `Intl` option set may be added under an existing locale. The weekday comes from the day key instead.
 - `api/src/validation/rrule.js`: `parseRule(rule)` → `{ freq, byDay, … }` or null; INTERVAL is left out, so it is read from the text as `recurrence.js` does.
 - `api/src/validation/households.js`: `collect(checks)` → `{ value }` / `{ fields }`, reused.
 - `api/test/me.test.js` compares profiles with `deepEqual` through JSON: `toProfile` must omit an unset `timeBudget`.
@@ -33,6 +33,7 @@ answers_critique_round: 0
 | 5 | `api/src/db/households.js` | modify | `listCompletionsBetween(householdId, from, to)` |
 | 6 | `api/src/routes/households.js` | modify | `GET /:householdId/plan/today`; router takes `userStore` |
 | 7 | `api/src/app.js` | modify | pass `userStore` to `createHouseholdsRouter` |
+| 8 | `api/src/dates.js` | modify | `export const DAY_MS` (one-word change) |
 
 ## Steps
 
@@ -69,7 +70,7 @@ Parse first (400 `{ error: "Invalid profile", fields }`, API-4, API-5), then `up
 
 ### Step 5. Plan logic (`plan.js`, pure)
 
-`plan.js` imports `WEEKDAYS` from `validation/users.js` (one list for the stored keys and the weekday lookup) and defines `DEFAULT_BUDGET = 30` and `DAY_MS` itself.
+`dates.js`: change `const DAY_MS` to `export const DAY_MS`. `plan.js` imports `DAY_MS` and `dayKey` from `dates.js`, `WEEKDAYS` from `validation/users.js` (one list for the stored keys and the weekday lookup), and defines only `DEFAULT_BUDGET = 30`.
 
 - `periodDays(recurrence)`: elastic → `everyDays`. fixed → `parseRule(rule)`. If that returns null, use 7 rather than throw, so one bad stored rule cannot break the plan. Otherwise `BASE[freq] × interval`, divided by `byDay.length` when freq is WEEKLY and `byDay.length > 1`, then `Math.max(1, …)`. `BASE = { DAILY: 1, WEEKLY: 7, MONTHLY: 30, YEARLY: 365 }`. `interval` comes from `/(?:^|;)INTERVAL=(\d+)/` (default 1), the same regex as `recurrence.js`. once (and any other type) → 7.
 - `daysLate(dueDay, today)`: both are day keys, compared at UTC midnight. Every UTC day has 24 hours, so `Math.round((Date.parse(today) − Date.parse(dueDay)) / DAY_MS)` is exact (DATA-9).
@@ -84,13 +85,13 @@ const byRank = (a, b) =>
 ```
 
 - `packChores(ranked, left)`: walk in order; when `minutes <= remaining`, push the chore to `chores` and subtract, else push it to `later` (R10).
-- `buildPlan({ chores, completions, uid, timeBudget, now, timezone })`:
+- `buildPlan({ chores, completions, uid, timeBudget, today, timezone })`: `today` is the day key the route already computed, so it is worked out once; `now` is not needed. `minutes ?? 0`, as `db/households.js:607` and `completions.js:85` do, so one bad document cannot make `used` NaN and push every chore to `later`:
 
 ```js
-const today = dayKey(now, timezone);
 const weekday = WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()];
 const budget = timeBudget?.[weekday] ?? DEFAULT_BUDGET; // 30 (R5)
-const used = completions.filter((c) => c.by.uid === uid).reduce((sum, c) => sum + c.minutes, 0);
+const used = completions.filter((c) => c.by.uid === uid)
+  .reduce((sum, c) => sum + (c.minutes ?? 0), 0);
 const left = Math.max(0, budget - used);
 const candidates = chores.filter((chore) =>
   (chore.due === "overdue" || chore.due === "today") &&
@@ -119,12 +120,16 @@ router.get("/:householdId/plan/today", async (req, res) => {
   ]);
   res.json(buildPlan({
     chores: chores.map((chore) => withDue(chore, at, timezone)),
-    completions, uid: req.user.uid, timeBudget: profile?.timeBudget, now: at, timezone,
+    completions, uid: req.user.uid, timeBudget: profile?.timeBudget, today: day, timezone,
   }));
 });
 ```
 
 The upper bound is the next local midnight, not +24 h, because of summer-time days. A member without a profile gets the default budget.
+
+### Step 7. Documentation (task-doc-updates)
+
+`README.md` gets curl examples for `PATCH /api/me` (a full `timeBudget` body) and `GET /api/households/:householdId/plan/today` (TEST-8). task-doc-updates writes them; task-development leaves `README.md` alone.
 
 ## Interfaces and data
 
@@ -161,7 +166,7 @@ Commands, from the repository root: `npm --prefix api test` (the emulators run i
 
 ## Size
 
-- Production code: about 190 changed lines in 7 files (`plan.js` ~75, `validation/users.js` ~35, `users.js` ~25, `me.js` ~15, `households.js` route ~25, store ~10, `app.js` ~2). New runtime dependencies: none.
+- Production code: about 190 changed lines in 8 files (`plan.js` ~75, `validation/users.js` ~35, `users.js` ~25, `me.js` ~15, `households.js` route ~25, store ~10, `app.js` ~2, `dates.js` ~1). New runtime dependencies: none.
 - Increment budget: fits.
 
 ## Risks
@@ -172,4 +177,11 @@ Commands, from the repository root: `npm --prefix api test` (the emulators run i
 
 ## Changes since the previous version
 
-None (version 1).
+Version 2 takes the four suggestions of critique round 1 (no required changes), at the user's request:
+
+| Suggestion | Change |
+| --- | --- |
+| `minutes ?? 0` in `used` | Step 5 `buildPlan` snippet |
+| reuse `DAY_MS` | Files #8, Step 5: export it from `dates.js`; `plan.js` imports it |
+| compute the day once | Steps 5 and 6: `buildPlan` takes `today` instead of `now` |
+| curl examples (TEST-8) | Step 7, for task-doc-updates |

@@ -2,7 +2,9 @@
 // { fields }, one message per invalid field; unknown fields are ignored.
 import { addDays } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
+import { firstRuleDay } from "../recurrence.js";
 import { collect } from "./households.js";
+import { parseRule } from "./rrule.js";
 
 const MAX_TITLE_LENGTH = 80;
 const NOTIFY = ["never", "digest", "push"];
@@ -23,8 +25,25 @@ function checkRoomId(roomId) {
     : { error: "Give the ID of a room of this household" };
 }
 
-function checkRecurrence(recurrence) {
-  const { type, everyDays } = recurrence ?? {};
+const RULE_ERROR =
+  "Give a repeat rule: FREQ=DAILY, WEEKLY, MONTHLY or YEARLY, with INTERVAL, BYDAY, BYMONTHDAY, BYMONTH or BYSETPOS";
+
+// Shape first (SEC-9): only an allowed rule is searched. `since` is the first rule day from `start`;
+// a client `since` is never read.
+function checkFixedRule(rule, start, today) {
+  const parts = parseRule(rule);
+  if (parts === null) {
+    return { error: RULE_ERROR };
+  }
+  const since = firstRuleDay(parts, start, addDays(today, MAX_DAYS_AHEAD));
+  return since === null
+    ? { error: `The rule has no day in the next ${MAX_DAYS_AHEAD} days` }
+    : { value: { type: "fixed", rule, since } };
+}
+
+// `start` is the chore's first possible day: a valid dueOn, else today.
+function checkRecurrence(recurrence, { start, today }) {
+  const { type, everyDays, rule } = recurrence ?? {};
   if (type === "elastic") {
     return Number.isInteger(everyDays) && everyDays >= 1 && everyDays <= 365
       ? { value: { type, everyDays } }
@@ -33,11 +52,10 @@ function checkRecurrence(recurrence) {
   if (type === "once") {
     return { value: { type } };
   }
-  // TODO(TD-chores-write-api-1): custom fixed rules need the RRULE allow-list (chores-fixed-rules).
   if (type === "fixed") {
-    return { error: "Fixed repeat rules are not supported yet" };
+    return checkFixedRule(rule, start, today);
   }
-  return { error: "Must be an elastic or one-off recurrence" };
+  return { error: "Must be an elastic, fixed or one-off recurrence" };
 }
 
 // undefined takes the fallback; Number.isInteger refuses strings and fractions.
@@ -98,10 +116,15 @@ export function parseCreateChoreBody(
   { actions, applianceTypes, members, today },
 ) {
   const input = body ?? {};
+  // An invalid dueOn reports its own error; the rule is then checked from today.
+  const dueOn = checkDueOn(input.dueOn, today);
   return collect({
     title: checkTitle(input.title),
     roomId: checkRoomId(input.roomId),
-    recurrence: checkRecurrence(input.recurrence),
+    recurrence: checkRecurrence(input.recurrence, {
+      start: dueOn.value ?? today,
+      today,
+    }),
     applianceType: checkChoice(
       input.applianceType,
       [null, ...applianceTypes],
@@ -113,6 +136,6 @@ export function parseCreateChoreBody(
     importance: checkInteger(input.importance, 1, 3, 2),
     notify: checkChoice(input.notify, NOTIFY, "digest"),
     assignee: checkAssignee(input.assignee, members),
-    dueOn: checkDueOn(input.dueOn, today),
+    dueOn,
   });
 }

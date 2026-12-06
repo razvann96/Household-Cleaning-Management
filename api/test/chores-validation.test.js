@@ -17,9 +17,33 @@ const VALID = {
 const fieldsOf = (changes) =>
   parseCreateChoreBody({ ...VALID, ...changes }, CONTEXT).fields;
 
-test("a fixed recurrence answers the not-supported placeholder; an elastic one needs everyDays 1 to 365", () => {
+const recurrenceOf = (rule, changes = {}) =>
+  parseCreateChoreBody(
+    { ...VALID, recurrence: { type: "fixed", rule }, ...changes },
+    CONTEXT,
+  );
+
+test("a fixed rule gets since, its first day from dueOn or today; a refused rule or elastic everyDays 0 names only recurrence", () => {
+  assert.equal(
+    recurrenceOf("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", { dueOn: "2026-12-09" })
+      .value.recurrence.since,
+    "2026-12-14",
+  );
+  // TODAY is a Saturday, so a plain weekly rule repeats on Saturdays from today.
+  assert.equal(recurrenceOf("FREQ=WEEKLY").value.recurrence.since, TODAY);
+  const extra = {
+    type: "fixed",
+    rule: "FREQ=DAILY",
+    since: "2020-01-01",
+    x: 1,
+  };
+  assert.deepEqual(
+    parseCreateChoreBody({ ...VALID, recurrence: extra }, CONTEXT).value
+      .recurrence,
+    { type: "fixed", rule: "FREQ=DAILY", since: TODAY },
+  );
   for (const recurrence of [
-    { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+    { type: "fixed", rule: "FREQ=HOURLY" },
     { type: "elastic", everyDays: 0 },
   ]) {
     assert.deepEqual(
@@ -28,10 +52,40 @@ test("a fixed recurrence answers the not-supported placeholder; an elastic one n
       JSON.stringify(recurrence),
     );
   }
+});
+
+test("a 29 February rule starts on the next 29 February within 730 days, else is refused", () => {
   assert.equal(
-    fieldsOf({ recurrence: { type: "fixed", rule: "FREQ=DAILY" } }).recurrence,
-    "Fixed repeat rules are not supported yet",
+    recurrenceOf("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29").value.recurrence.since,
+    "2028-02-29",
   );
+  for (const [rule, changes] of [
+    ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", {}],
+    ["FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29", { dueOn: "2028-03-01" }],
+  ]) {
+    assert.deepEqual(
+      Object.keys(recurrenceOf(rule, changes).fields),
+      ["recurrence"],
+      rule,
+    );
+  }
+});
+
+test("rules that never match are refused quickly, by the first-day search", () => {
+  const started = performance.now();
+  for (const rule of [
+    "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30",
+    "FREQ=DAILY;BYDAY=MO;BYSETPOS=2",
+    "FREQ=WEEKLY;BYMONTH=2;BYMONTHDAY=30",
+  ]) {
+    assert.deepEqual(
+      recurrenceOf(rule).fields,
+      { recurrence: "The rule has no day in the next 730 days" },
+      rule,
+    );
+  }
+  // rrule took 1 to 10 s for each of these.
+  assert.ok(performance.now() - started < 1000);
 });
 
 test("dueOn in the past or not a real day, and an assignee who is not a member, are refused", () => {

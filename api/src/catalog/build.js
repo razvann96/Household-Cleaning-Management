@@ -88,7 +88,8 @@ export function buildNewAppliance({
 
 // A custom chore, without ID, in the field order of the catalog chores. `input` is the parsed body
 // without roomId and applianceType; `room` and `appliance` are copies of the stored room (DATA-3).
-// Due on `dueOn`, else today (`today`, a day key in `timezone`); pure, no clock (JS-8).
+// A fixed chore is due on `since`, its rule's first day from `dueOn` or today; any other on `dueOn`,
+// else today (`today`, a day key in `timezone`). Pure, no clock (JS-8).
 export function buildNewChore({ input, room, appliance, timezone, today }) {
   const { dueOn, ...fields } = input;
   return {
@@ -103,7 +104,7 @@ export function buildNewChore({ input, room, appliance, timezone, today }) {
     notify: fields.notify,
     assignee: fields.assignee,
     lastDoneAt: null,
-    nextDueAt: startOfDay(dueOn ?? today, timezone),
+    nextDueAt: startOfDay(fields.recurrence.since ?? dueOn ?? today, timezone),
   };
 }
 

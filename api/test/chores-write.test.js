@@ -410,6 +410,7 @@ test("dueOn moves a fixed chore to its first rule day from then, and any other c
     since: "2026-12-14",
   });
   assert.equal(fixed.body.nextDueAt, day(9).toISOString());
+  assert.deepEqual(fixed.body, await listedChore(path, "kitchen--bins"));
 
   const elastic = await call("PATCH", `${path}/chores/kitchen--wipe`, {
     body: { dueOn: "2026-12-08" },
@@ -441,6 +442,7 @@ test("a new recurrence reschedules from history; the same recurrence resent chan
   assert.equal(elastic.status, 200);
   assert.equal(elastic.body.nextDueAt, day(-3).toISOString());
   assert.equal(elastic.body.due, "overdue");
+  assert.deepEqual(elastic.body, await listedChore(path, "kitchen--wipe"));
 
   const rule = await patch("bins", {
     type: "fixed",
@@ -453,6 +455,7 @@ test("a new recurrence reschedules from history; the same recurrence resent chan
     since: "2026-12-08",
   });
   assert.equal(rule.body.nextDueAt, day(3).toISOString());
+  assert.deepEqual(rule.body, await listedChore(path, "kitchen--bins"));
 
   const same = await patch("paper", { ...WEEKLY_MONDAY, since: "2020-01-01" });
   assert.equal(same.status, 200);
@@ -493,6 +496,7 @@ test("a moved chore keeps its ID, copies the new room, drops its appliance and r
   assert.equal(moved.body.id, "kitchen--fridge");
   assert.deepEqual(moved.body.room, { id: "bathroom", name: "Baie" });
   assert.equal(moved.body.appliance, null);
+  assert.deepEqual(moved.body, await listedChore(path, "kitchen--fridge"));
   const countOf = async (roomId) =>
     (await call("GET", `${path}/rooms/${roomId}`)).body.choreCount;
   const listedIn = async (roomId) =>

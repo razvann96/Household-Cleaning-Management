@@ -79,7 +79,7 @@ Size: 228 changed lines of production code in 9 files (`git diff --stat 18055c7.
 
 ## Notes for testing
 
-- Start the emulators with the demo seed (`npm --prefix api run emulators`, `npm --prefix api run seed`), get a token (`npm --prefix api run token`), then `PATCH /api/me` with all seven days (`mon`…`sun`, 0–600) and `GET /api/households/:householdId/plan/today`.
+- Start the emulators (`npm --prefix api run emulators`), then `npm --prefix api run seed` and the API (`npm --prefix api run dev`, with `api/.env` from the example); get a demo member's token with `npm --prefix api run --silent token -- demo-apartment-1`. Then `PATCH /api/me` with all seven days (`mon`…`sun`, 0–600) and `GET /api/households/demo-apartment/plan/today`.
 - The plan uses the household's time zone for "today" and for the weekday of the budget; without a budget it is 30 minutes.
 - `used` counts every completion of the caller today, of any status (skipped and postponed record 0 minutes).
 - A pool chore appears in every member's plan (out of scope).

@@ -141,6 +141,11 @@ test("POST /completions with done records the completion, moves the schedule and
   ).data();
   assert.equal(stored.previous.lastDoneAt, null);
   assert.equal(stored.previous.nextDueAt.toDate().toISOString(), iso(0));
+  assert.equal(
+    stored.applied.lastDoneAt.toDate().toISOString(),
+    NOW.toISOString(),
+  );
+  assert.equal(stored.applied.nextDueAt.toDate().toISOString(), iso(14));
   assert.deepEqual(await monthMinutes("completions-api-done"), {
     [MEMBER]: 20,
   });
@@ -248,6 +253,13 @@ test("POST /completions for a day before lastDoneAt only records the completion"
     lastDoneAt.toISOString(),
   );
   assert.equal(stored.nextDueAt.toDate().toISOString(), iso(13));
+  const recorded = (
+    await householdRef("completions-api-late")
+      .collection("completions")
+      .doc(`wipe--${addDays(TODAY, -3)}`)
+      .get()
+  ).data();
+  assert.deepEqual(recorded.applied, {});
 });
 
 test("a second POST /completions for the same chore and day returns 409 and changes nothing", async () => {

@@ -15,6 +15,7 @@ import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { requireRole } from "../middleware/roles.js";
 import {
+  isDay,
   parseCreateChoreBody,
   parsePatchChoreBody,
 } from "../validation/chores.js";
@@ -109,6 +110,15 @@ export function createHouseholdsRouter({ householdStore, now }) {
   router.param("choreId", (req, res, next, choreId) => {
     if (!ID_PATTERN.test(choreId)) {
       return res.status(404).json({ error: "Chore not found" });
+    }
+    next();
+  });
+  // Runs after choreId, which passed ID_PATTERN: a completion ID is `<choreId>--<YYYY-MM-DD>` (D73),
+  // so another chore's completion or a malformed ID answers 404 before any read (R7, SEC-9).
+  router.param("completionId", (req, res, next, completionId) => {
+    const day = completionId.slice(-10);
+    if (!isDay(day) || completionId !== `${req.params.choreId}--${day}`) {
+      return res.status(404).json({ error: "Completion not found" });
     }
     next();
   });
@@ -518,6 +528,27 @@ export function createHouseholdsRouter({ householdStore, now }) {
         chore: withDue(result.chore, now(), timezone),
       });
   });
+
+  // Any member undoes any completion, of any age (scope decision): the store restores the chore's
+  // schedule only when nothing has moved it since. No body is read.
+  router.delete(
+    "/:householdId/chores/:choreId/completions/:completionId",
+    async (req, res) => {
+      const { householdId, choreId, completionId } = req.params;
+      const result = await householdStore.deleteCompletion({
+        householdId,
+        choreId,
+        completionId,
+      });
+      if (!result) {
+        return res.status(404).json({ error: "Household not found" });
+      }
+      if (result.missing) {
+        return res.status(404).json({ error: "Completion not found" });
+      }
+      res.status(204).end();
+    },
+  );
 
   return router;
 }

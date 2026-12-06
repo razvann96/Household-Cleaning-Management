@@ -349,3 +349,144 @@ test("POST /completions refuses an unknown status, chore, missing token and outs
   );
   assert.equal(await completionCount("completions-api-refused"), 0);
 });
+
+// Undo: `path` is a chore's path; OWNER by default, so the caller differs from the completion's author.
+const undo = (path, id, options = {}) =>
+  call("DELETE", `${path}/completions/${id}`, { uid: OWNER, ...options });
+const setMinutes = (householdId, minutes) =>
+  householdRef(householdId).collection("stats").doc("2026-12").set({ minutes });
+// The chore's schedule as ISO strings (null when never set).
+const schedule = async (householdId, choreId = "wipe") => {
+  const { lastDoneAt, nextDueAt } = await storedChore(householdId, choreId);
+  return {
+    lastDoneAt: lastDoneAt?.toDate().toISOString() ?? null,
+    nextDueAt: nextDueAt?.toDate().toISOString() ?? null,
+  };
+};
+const YESTERDAY_NOON = "2026-12-04T10:00:00.000Z"; // 12:00 EET
+
+test("DELETE /completions/:completionId of a done, skipped or postponed completion restores the schedule and the minutes", async () => {
+  const id = "completions-undo-restore";
+  const seeded = { recurrence: { type: "elastic", everyDays: 7 } };
+  const path = await seed(id, [
+    chore({ ...seeded, id: "done", lastDoneAt: day(-7) }),
+    chore({ ...seeded, id: "skipped", lastDoneAt: day(-7) }),
+    chore({ ...seeded, id: "postponed", lastDoneAt: day(-7) }),
+  ]);
+  await setMinutes(id, { [MEMBER]: 50 });
+
+  for (const status of ["done", "skipped", "postponed"]) {
+    const created = await complete(`${path}/${status}`, { status });
+    assert.equal(created.status, 201, status);
+    const undone = await undo(`${path}/${status}`, created.body.completion.id);
+    assert.equal(undone.status, 204, status);
+    assert.equal(undone.body, null, status);
+    assert.deepEqual(
+      await schedule(id, status),
+      { lastDoneAt: iso(-7), nextDueAt: iso(0) },
+      status,
+    );
+  }
+  assert.equal(await completionCount(id), 0);
+  assert.deepEqual(await monthMinutes(id), { [MEMBER]: 50 });
+});
+
+test("DELETE /completions/:completionId of an older completion keeps the newer schedule, in stack order restores it", async () => {
+  const id = "completions-undo-stack";
+  const path = `${await seed(id)}/wipe`;
+  const older = await complete(path, {
+    status: "done",
+    on: addDays(TODAY, -1),
+  });
+  const newer = await complete(path, { status: "done" });
+  assert.equal(older.status, 201);
+  assert.equal(newer.status, 201);
+
+  assert.equal((await undo(path, older.body.completion.id)).status, 204);
+  assert.deepEqual(await schedule(id), {
+    lastDoneAt: NOW.toISOString(),
+    nextDueAt: iso(14),
+  });
+
+  assert.equal((await undo(path, newer.body.completion.id)).status, 204);
+  assert.deepEqual(await schedule(id), {
+    lastDoneAt: YESTERDAY_NOON,
+    nextDueAt: iso(13),
+  });
+});
+
+test("DELETE /completions/:completionId after a PATCH of the due day keeps the patched schedule", async () => {
+  const id = "completions-undo-patched";
+  const path = `${await seed(id)}/wipe`;
+  const created = await complete(path, { status: "done" });
+  const patched = await call("PATCH", path, {
+    body: { dueOn: addDays(TODAY, 3) },
+  });
+  assert.equal(patched.status, 200);
+
+  assert.equal((await undo(path, created.body.completion.id)).status, 204);
+  assert.deepEqual(await schedule(id), {
+    lastDoneAt: NOW.toISOString(),
+    nextDueAt: iso(3),
+  });
+});
+
+test("DELETE /completions/:completionId of a seed completion keeps the schedule and never makes minutes negative", async () => {
+  const id = "completions-undo-seed";
+  const path = `${await seed(id)}/wipe`;
+  // The seed's shape: no `previous`, no `applied`.
+  const seeded = (offset, uid) => ({
+    chore: { id: "wipe", title: "Wipe the counter" },
+    room: { id: "kitchen", name: "Kitchen" },
+    by: { uid, name: uid },
+    status: "done",
+    doneAt: new Date(day(offset).getTime() + 12 * 60 * 60 * 1000),
+    minutes: 30,
+  });
+  const completions = householdRef(id).collection("completions");
+  await completions.doc("wipe--2026-12-04").set(seeded(-1, MEMBER));
+  await completions.doc("wipe--2026-12-03").set(seeded(-2, OWNER));
+  await setMinutes(id, { [MEMBER]: 10 });
+
+  assert.equal((await undo(path, "wipe--2026-12-04")).status, 204);
+  assert.equal((await undo(path, "wipe--2026-12-03")).status, 204);
+
+  assert.equal(await completionCount(id), 0);
+  assert.deepEqual(await schedule(id), { lastDoneAt: null, nextDueAt: iso(0) });
+  assert.deepEqual(await monthMinutes(id), { [MEMBER]: 0, [OWNER]: 0 });
+});
+
+test("DELETE /completions/:completionId of a deleted chore's completion removes it and its minutes", async () => {
+  const id = "completions-undo-orphan";
+  const path = `${await seed(id)}/wipe`;
+  const created = await complete(path, { status: "done" });
+  assert.equal((await call("DELETE", path)).status, 204);
+
+  assert.equal((await undo(path, created.body.completion.id)).status, 204);
+
+  assert.equal(await completionCount(id), 0);
+  assert.deepEqual(await monthMinutes(id), { [MEMBER]: 0 });
+});
+
+test("DELETE /completions/:completionId refuses an unknown, foreign or malformed ID, missing token and outsider and changes nothing", async () => {
+  const id = "completions-undo-refused";
+  const chores = await seed(id, [chore(), chore({ id: "other" })]);
+  const path = `${chores}/wipe`;
+  const created = await complete(path, { status: "done" });
+  const completionId = created.body.completion.id;
+
+  assert.equal((await undo(path, `wipe--${addDays(TODAY, -4)}`)).status, 404);
+  assert.equal((await undo(`${chores}/other`, completionId)).status, 404);
+  assert.equal((await undo(path, "x")).status, 404);
+  assert.equal((await undo(path, completionId, { uid: null })).status, 401);
+  assert.equal((await undo(path, completionId, { uid: OUTSIDER })).status, 403);
+
+  assert.equal(await completionCount(id), 1);
+  assert.deepEqual(await schedule(id), {
+    lastDoneAt: NOW.toISOString(),
+    nextDueAt: iso(14),
+  });
+  assert.deepEqual(await monthMinutes(id), { [MEMBER]: 20 });
+  assert.equal((await undo(path, completionId)).status, 204);
+  assert.equal((await undo(path, completionId)).status, 404);
+});

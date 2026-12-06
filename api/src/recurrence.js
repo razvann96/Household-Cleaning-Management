@@ -1,11 +1,8 @@
-// rrule is a CommonJS bundle without an exports map: Node guarantees only the default import.
-import rrule from "rrule";
 import { addDays, dayKey, startOfDay } from "./dates.js";
-
-const { RRule } = rrule;
+import { parseRule } from "./validation/rrule.js";
 
 // The local midnight of the next due day after `after`, in the household's time zone (DATA-9);
-// null when a fixed rule has no more occurrences, and always for a one-off chore.
+// null when a fixed rule has no day in the search window, and always for a one-off chore.
 export function nextDueAt(recurrence, after, timeZone) {
   const day = dayKey(after, timeZone);
   if (recurrence.type === "elastic") {
@@ -21,19 +18,51 @@ export function nextDueAt(recurrence, after, timeZone) {
   throw new Error(`Unknown recurrence type: ${recurrence.type}`);
 }
 
-// No tzid: rrule's results with one depend on the machine's time zone. The rule runs on floating days
-// instead, where a UTC-midnight date stands for a local calendar day.
+// The rule runs on floating days, where a UTC-midnight date stands for a local calendar day.
 const floating = (day) => new Date(`${day}T00:00:00Z`);
-const dayOf = (date) => date.toISOString().slice(0, 10);
 
-// With `since`, rrule counts INTERVAL from it, so a two-weekly rule keeps its phase. Without it
-// (catalog and seed rules, all INTERVAL 1) the rule starts at the day, as before.
+// TODO(TD-completions-api-1): a rule whose next day is further away (FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29
+// after a leap day) gets null and is never due again.
+const SEARCH_DAYS = 731;
+
+// The first rule day strictly after `day`, never before `since`, in a whole period a multiple of
+// INTERVAL from the anchor's (as rrule counts INTERVAL from dtstart, weeks from Monday); null when none
+// in 731 days, where rrule would walk to the year 9999 (SEC-9). Without `since` (catalog and seed
+// rules, all INTERVAL 1) the anchor is the day itself.
 function nextOccurrenceDay({ rule, since }, day) {
-  const dtstart = floating(since ?? day);
-  const next = new RRule({ ...RRule.parseString(rule), dtstart }).after(
-    floating(day),
-  ); // strictly after the day
-  return next === null ? null : dayOf(next);
+  const allowed = parseRule(rule);
+  if (allowed === null) {
+    throw new Error(`Stored rule outside the allow-list: ${rule}`);
+  }
+  if (since !== undefined && since > day) {
+    return since; // a rule day by construction (D70) and the anchor, period 0 (R11)
+  }
+  const anchor = since ?? day;
+  const parts = withDefaults(allowed, floating(anchor)); // rrule fills BYDAY etc. from dtstart
+  // parseRule leaves INTERVAL out; it has already checked the value (1-99).
+  const interval = Number(/(?:^|;)INTERVAL=(\d+)/.exec(rule)?.[1] ?? 1);
+  let from = addDays(day, 1);
+  const toDay = addDays(from, SEARCH_DAYS);
+  while (from <= toDay) {
+    const found = searchRuleDay(
+      parts,
+      wholePeriodStart(parts.freq, from),
+      from,
+      toDay,
+    );
+    if (
+      found === null ||
+      periodsBetween(parts.freq, anchor, found) % interval === 0
+    ) {
+      return found;
+    }
+    // Off-phase: go on from the period after the found day's.
+    from = addDays(
+      periodEnd(parts.freq, wholePeriodStart(parts.freq, found)),
+      1,
+    );
+  }
+  return null;
 }
 
 const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]; // getUTCDay order
@@ -47,10 +76,19 @@ const daysInMonth = (date) =>
 // The first day from `fromDay` to `toDay`, both included, that the rule selects with INTERVAL 1; null when
 // none. Hand-written because rrule walks periods up to the year 9999 when no day matches (SEC-9). Here
 // the walk stops after `toDay`: about 1,100 days at most for a 731-day window. `parts` comes from parseRule.
+// It gives a new chore's `since`, so its periods start as rrule's do with dtstart = `fromDay`.
 export function firstRuleDay(parts, fromDay, toDay) {
-  const rule = withDefaults(parts, floating(fromDay));
   // MONTHLY and YEARLY periods are whole, so BYSETPOS counts from the 1st; rrule starts a week at dtstart.
-  let start = periodStart(rule.freq, fromDay);
+  return searchRuleDay(
+    withDefaults(parts, floating(fromDay)),
+    periodStart(parts.freq, fromDay),
+    fromDay,
+    toDay,
+  );
+}
+
+// The first day in [fromDay, toDay] that the rule picks, walking periods from `start`; null when none.
+function searchRuleDay(rule, start, fromDay, toDay) {
   while (start <= toDay) {
     const end = periodEnd(rule.freq, start);
     const days = daysBetween(start, end).filter((day) =>
@@ -93,6 +131,31 @@ function periodStart(freq, day) {
     return `${day.slice(0, 7)}-01`;
   }
   return freq === "YEARLY" ? `${day.slice(0, 4)}-01-01` : day;
+}
+
+// As periodStart, but a WEEKLY period is the whole Monday-to-Sunday week, as rrule's later weeks are.
+function wholePeriodStart(freq, day) {
+  return freq === "WEEKLY" ? mondayOf(day) : periodStart(freq, day);
+}
+
+const mondayOf = (day) => addDays(day, -((floating(day).getUTCDay() + 6) % 7));
+
+// The number of whole periods from the period of `from` to the period of `to`.
+function periodsBetween(freq, from, to) {
+  const [y1, m1] = from.split("-").map(Number);
+  const [y2, m2] = to.split("-").map(Number);
+  switch (freq) {
+    case "WEEKLY":
+      return Math.round(
+        (floating(mondayOf(to)) - floating(mondayOf(from))) / (7 * DAY_MS),
+      );
+    case "MONTHLY":
+      return y2 * 12 + m2 - (y1 * 12 + m1);
+    case "YEARLY":
+      return y2 - y1;
+    default:
+      return Math.round((floating(to) - floating(from)) / DAY_MS);
+  }
 }
 
 // DAILY the day, WEEKLY the next Sunday (or the day itself), MONTHLY the month's last day, YEARLY 31 December.

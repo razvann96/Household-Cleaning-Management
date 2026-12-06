@@ -1,9 +1,9 @@
 ---
 task: daily-plan-api
 artifact: plan
-version: 2
+version: 3
 scope_version: 1
-answers_critique_round: 1
+answers_critique_round: 2
 ---
 
 # Plan: Daily plan within the member's time budget
@@ -34,6 +34,7 @@ answers_critique_round: 1
 | 6 | `api/src/routes/households.js` | modify | `GET /:householdId/plan/today`; router takes `userStore` |
 | 7 | `api/src/app.js` | modify | pass `userStore` to `createHouseholdsRouter` |
 | 8 | `api/src/dates.js` | modify | `export const DAY_MS` (one-word change) |
+| 9 | `api/src/recurrence.js` | modify | import `DAY_MS` from `dates.js`; drop its own copy (line 69) |
 
 ## Steps
 
@@ -70,7 +71,7 @@ Parse first (400 `{ error: "Invalid profile", fields }`, API-4, API-5), then `up
 
 ### Step 5. Plan logic (`plan.js`, pure)
 
-`dates.js`: change `const DAY_MS` to `export const DAY_MS`. `plan.js` imports `DAY_MS` and `dayKey` from `dates.js`, `WEEKDAYS` from `validation/users.js` (one list for the stored keys and the weekday lookup), and defines only `DEFAULT_BUDGET = 30`.
+`dates.js`: change `const DAY_MS` to `export const DAY_MS`. `recurrence.js` adds `DAY_MS` to its existing `dates.js` import and deletes its local `const DAY_MS` (same value; no behavior change, its tests cover it). `plan.js` imports `DAY_MS` and `dayKey` from `dates.js`, `WEEKDAYS` from `validation/users.js` (one list for the stored keys and the weekday lookup), and defines only `DEFAULT_BUDGET = 30`.
 
 - `periodDays(recurrence)`: elastic → `everyDays`. fixed → `parseRule(rule)`. If that returns null, use 7 rather than throw, so one bad stored rule cannot break the plan. Otherwise `BASE[freq] × interval`, divided by `byDay.length` when freq is WEEKLY and `byDay.length > 1`, then `Math.max(1, …)`. `BASE = { DAILY: 1, WEEKLY: 7, MONTHLY: 30, YEARLY: 365 }`. `interval` comes from `/(?:^|;)INTERVAL=(\d+)/` (default 1), the same regex as `recurrence.js`. once (and any other type) → 7.
 - `daysLate(dueDay, today)`: both are day keys, compared at UTC midnight. Every UTC day has 24 hours, so `Math.round((Date.parse(today) − Date.parse(dueDay)) / DAY_MS)` is exact (DATA-9).
@@ -166,7 +167,7 @@ Commands, from the repository root: `npm --prefix api test` (the emulators run i
 
 ## Size
 
-- Production code: about 190 changed lines in 8 files (`plan.js` ~75, `validation/users.js` ~35, `users.js` ~25, `me.js` ~15, `households.js` route ~25, store ~10, `app.js` ~2, `dates.js` ~1). New runtime dependencies: none.
+- Production code: about 192 changed lines in 9 files (`plan.js` ~75, `validation/users.js` ~35, `users.js` ~25, `me.js` ~15, `households.js` route ~25, store ~10, `app.js` ~2, `dates.js` ~1, `recurrence.js` ~2). New runtime dependencies: none.
 - Increment budget: fits.
 
 ## Risks
@@ -177,11 +178,10 @@ Commands, from the repository root: `npm --prefix api test` (the emulators run i
 
 ## Changes since the previous version
 
-Version 2 takes the four suggestions of critique round 1 (no required changes), at the user's request:
+Version 3 takes the one suggestion of critique round 2 (no required changes), at the user's request:
 
 | Suggestion | Change |
 | --- | --- |
-| `minutes ?? 0` in `used` | Step 5 `buildPlan` snippet |
-| reuse `DAY_MS` | Files #8, Step 5: export it from `dates.js`; `plan.js` imports it |
-| compute the day once | Steps 5 and 6: `buildPlan` takes `today` instead of `now` |
-| curl examples (TEST-8) | Step 7, for task-doc-updates |
+| `recurrence.js:69` keeps its own `DAY_MS` | Files #9, Step 5: it imports the exported one |
+
+Version 2 took the four suggestions of round 1: `minutes ?? 0` in `used`; export `DAY_MS` from `dates.js`; `buildPlan` takes `today`; curl examples in Step 7.

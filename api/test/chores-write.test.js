@@ -194,6 +194,41 @@ test("a one-off chore is stored with its recurrence and is due today", async () 
   assert.equal(stored.due, "today");
 });
 
+test("a fixed chore is stored with the server's since, its first rule day, and is due then", async () => {
+  const path = await seed("chores-api-fixed", { rooms: [kitchen()] });
+
+  const created = await call("POST", `${path}/chores`, {
+    body: {
+      title: "Take out the recycling",
+      roomId: "kitchen",
+      recurrence: {
+        type: "fixed",
+        rule: "FREQ=WEEKLY;BYDAY=MO",
+        since: "2020-01-01",
+      },
+    },
+  });
+
+  assert.equal(created.status, 201);
+  const recurrence = {
+    type: "fixed",
+    rule: "FREQ=WEEKLY;BYDAY=MO",
+    since: "2026-12-07", // the Monday after Saturday NOW
+  };
+  assert.deepEqual(created.body.recurrence, recurrence);
+  assert.equal(created.body.nextDueAt, day(2).toISOString());
+  assert.equal(created.body.due, "upcoming");
+  const stored = await householdRef("chores-api-fixed")
+    .collection("chores")
+    .doc(created.body.id)
+    .get();
+  assert.deepEqual(stored.data().recurrence, recurrence);
+  assert.equal(
+    stored.data().nextDueAt.toDate().toISOString(),
+    day(2).toISOString(),
+  );
+});
+
 test("invalid chore data or references answer 400 naming the fields and write nothing", async () => {
   const path = await seed("chores-api-invalid", {
     rooms: [kitchen([], 1)],

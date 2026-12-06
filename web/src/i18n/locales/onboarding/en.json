@@ -1,0 +1,18 @@
+{
+  "onboarding": {
+    "title": "Set up your home",
+    "intro": "Choose the home that looks most like yours. Its rooms and chores are created for you, and you can change them later.",
+    "rooms": "no rooms | {n} room | {n} rooms",
+    "nameLabel": "Household name",
+    "create": "Create household",
+    "back": "Back to Rooms",
+    "newHousehold": "New household",
+    "profileError": "Your profile could not be loaded. Check your connection and try again.",
+    "retry": "Try again",
+    "error": {
+      "templates": "The home templates could not be loaded. Try again later.",
+      "name": "The name must have between 1 and 60 characters.",
+      "create": "The household could not be created. Try again later."
+    }
+  }
+}

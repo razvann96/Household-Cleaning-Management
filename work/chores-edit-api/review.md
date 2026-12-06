@@ -12,16 +12,16 @@ verdict: approved   # approved | changes-requested
 ## Reviewed
 
 - `git diff main...4743364`: 12 files (7 in `api/`, 5 task files), +986 / -20 lines; production code 278 changed lines in 4 files, no new dependency
-- build: none (web untouched); test: API 103 passed, 0 failed; web 71 passed, 0 failed; lint: no problems (API and web)
+- build: not run (web untouched, per plan); test: API 103 passed, 0 failed; web 71 passed, 0 failed; lint: no problems (API and web)
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
 | 1 | `d20b611` | 1. Validation | conforms: `!== undefined` filter keeps POST defaults out, explicit `null` still checked; `parseCreateChoreBody` unchanged in behaviour (POST tests pass) |
-| 2 | `144a15a` | 2. Scheduling | conforms: four branches as planned; `sameRule` ignores `since`; critique S1 not applied, justified (no cycle; `db/firestore.js` has no import-time side effect) |
+| 2 | `144a15a` | 2. Scheduling | conforms: four branches as planned; `sameRule` ignores `since`; critique S1 not applied, justified (checked: nothing in `validation/` imports `catalog/`, so no cycle; `db/firestore.js` has no import-time side effect) |
 | 3 | `4a0ba38` | 3. Storage: `updateChore` | conforms: every read before any write (DATA-5); no room read when the place is unchanged; `{}` update skipped; counts correct (`target.chores` excludes, `from.chores` includes the chore); orphan path recounts only the target; S2, S3 applied; see F1 |
-| 4 | `d56b14f` | 4. Storage: `addAppliance` (R8) | conforms: `getAll` before the first write, skipped when empty; `added`/`taken` indices aligned; orphan rule unchanged |
+| 4 | `d56b14f` | 4. Storage: `addAppliance` (R8) | conforms: `getAll` before the first write, skipped when empty; `added`/`taken` indices aligned; orphan rule unchanged; auto-ID chores cannot pile up, since `deleteAppliance` removes every chore of the type in the room |
 | 5 | `c730461` | 5. Route | conforms: 401/404/403/404 via existing params (D44); validation before any read (API-5); result mapping as planned; API-4 error shape |
 | 6 | `dde4eb8` | tests vs list | justified: completes the plan's Risks check (response deep-equals the listed chore); see F2 |
 

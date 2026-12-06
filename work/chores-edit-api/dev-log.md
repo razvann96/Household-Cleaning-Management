@@ -55,6 +55,15 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: validation before any read (API-5); `today` computed in the route and again in the transaction, as for POST
 - Deviation from the plan: none
 
+## Increment 6: tests compare patched chores with the stored list
+
+- Commit: `dde4eb8` test(chores): compare patched chores with the stored list
+- Changes: `api/test/chores-write.test.js`: after the fixed `dueOn` PATCH (T4), the elastic and `BYDAY=TU` PATCHes (T5) and the move (T6), the response must deep-equal the chore as `GET …/chores` lists it
+- Decisions: `updateChore` builds its response in memory, so T4–T6 checked only that response; the plan's Risks section expects the response to be compared with the list (stored Timestamps next to new Dates)
+- Tests: T4, T5, T6 strengthened; no production change
+- Review focus: none
+- Deviation from the plan: none (completes what the plan's Risks section said T5 checks)
+
 ## Commands
 
 | Command | Result |

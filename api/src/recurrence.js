@@ -1,4 +1,4 @@
-import { addDays, dayKey, startOfDay } from "./dates.js";
+import { addDays, DAY_MS, dayKey, startOfDay } from "./dates.js";
 import { parseRule } from "./validation/rrule.js";
 
 // The local midnight of the next due day after `after`, in the household's time zone (DATA-9);
@@ -66,7 +66,6 @@ function nextOccurrenceDay({ rule, since }, day) {
 }
 
 const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]; // getUTCDay order
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const daysInMonth = (date) =>
   new Date(

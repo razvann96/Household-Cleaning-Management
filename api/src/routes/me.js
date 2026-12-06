@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { parsePatchMeBody } from "../validation/users.js";
 
 // The caller's own profile; authenticate runs before this router and sets req.user.
 export function createMeRouter({ userStore }) {
@@ -18,6 +19,21 @@ export function createMeRouter({ userStore }) {
     const { created, profile } = await userStore.upsertProfile(req.user);
     if (created) {
       return res.status(201).location("/api/me").json(profile);
+    }
+    res.json(profile);
+  });
+
+  // Validation before any read (API-5), so an invalid body answers 400 even without a profile.
+  router.patch("/", async (req, res) => {
+    const parsed = parsePatchMeBody(req.body);
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid profile", fields: parsed.fields });
+    }
+    const profile = await userStore.updateProfile(req.user.uid, parsed.value);
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
     }
     res.json(profile);
   });

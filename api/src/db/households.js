@@ -640,6 +640,16 @@ export function createHouseholdStore(projectId) {
       const snapshot = await household(householdId).collection("chores").get();
       return snapshot.docs.map(toChore).sort(byNextDueAt);
     },
+    // Completions with `from` <= doneAt < `to` (Dates). Both ranges are on doneAt, so the automatic
+    // single-field index serves the query.
+    async listCompletionsBetween(householdId, from, to) {
+      const snapshot = await household(householdId)
+        .collection("completions")
+        .where("doneAt", ">=", from)
+        .where("doneAt", "<", to)
+        .get();
+      return snapshot.docs.map((doc) => toCompletionRecord(doc.id, doc.data()));
+    },
     // Deletes the household with all its subcollections, then writes it again; for the demo seed.
     // Records carry their document ID in `id`; Dates are stored as Timestamps.
     async replaceHousehold({ id, household: data, ...lists }) {

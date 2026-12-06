@@ -16,6 +16,18 @@ const READER = {
   displayName: "Ion Pop",
   email: "me-reader@example.com",
 };
+// With a profile for the time budget tests, and one that never gets a profile.
+const BUDGETER = {
+  uid: "me-budgeter",
+  displayName: "Maria Pop",
+  email: "me-budgeter@example.com",
+};
+const NO_PROFILE = {
+  uid: "me-no-profile",
+  displayName: "Dan Pop",
+  email: "me-no-profile@example.com",
+};
+const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 
 let server;
 let url;
@@ -23,7 +35,7 @@ let url;
 const profileDoc = (uid) => getDb(PID).collection("users").doc(uid);
 
 before(async () => {
-  for (const user of [NEW_USER, READER]) {
+  for (const user of [NEW_USER, READER, BUDGETER, NO_PROFILE]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
   }
@@ -37,9 +49,16 @@ after(async () => {
   await closeDb();
 });
 
-async function call(method, token) {
+async function call(method, token, body) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const response = await fetch(url, { method, headers });
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return {
     status: response.status,
     location: response.headers.get("location"),
@@ -118,4 +137,50 @@ test("GET /api/me answers 404 without writing before PUT, and the profile after 
   assert.equal(found.body.id, READER.uid);
   assert.equal(found.body.displayName, READER.displayName);
   assert.equal(found.body.createdAt, undefined);
+});
+
+test("PATCH /api/me stores a valid timeBudget, drops unknown fields, and GET returns it", async () => {
+  const token = await idTokenFor(BUDGETER.uid);
+  await call("PUT", token);
+
+  const patched = await call("PATCH", token, {
+    timeBudget: BUDGET,
+    role: "admin",
+  });
+
+  assert.equal(patched.status, 200);
+  assert.deepEqual(patched.body.timeBudget, BUDGET);
+  assert.equal(patched.body.role, undefined);
+  const stored = (await profileDoc(BUDGETER.uid).get()).data();
+  assert.equal(stored.role, undefined);
+  const found = await call("GET", token);
+  assert.deepEqual(found.body, patched.body);
+});
+
+test("PATCH /api/me with an invalid timeBudget or none answers 400 and changes nothing", async () => {
+  const token = await idTokenFor(BUDGETER.uid);
+  await call("PUT", token);
+  const before = (await profileDoc(BUDGETER.uid).get()).data();
+  const sixDays = { ...BUDGET };
+  delete sixDays.sun;
+
+  for (const timeBudget of [{ ...BUDGET, mon: 700 }, sixDays]) {
+    const invalid = await call("PATCH", token, { timeBudget });
+    assert.equal(invalid.status, 400, JSON.stringify(timeBudget));
+    assert.ok(invalid.body.fields.timeBudget);
+  }
+  const empty = await call("PATCH", token, {});
+  assert.equal(empty.status, 400);
+  assert.ok(empty.body.fields.body);
+
+  assert.deepEqual((await profileDoc(BUDGETER.uid).get()).data(), before);
+});
+
+test("PATCH /api/me without a profile answers 404 and creates none", async () => {
+  const token = await idTokenFor(NO_PROFILE.uid);
+
+  const response = await call("PATCH", token, { timeBudget: BUDGET });
+
+  assert.equal(response.status, 404);
+  assert.equal((await profileDoc(NO_PROFILE.uid).get()).exists, false);
 });

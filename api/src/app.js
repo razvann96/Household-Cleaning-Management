@@ -47,7 +47,7 @@ export function createApp({
   app.use(
     "/api/households",
     requireAuth,
-    createHouseholdsRouter({ householdStore, now }),
+    createHouseholdsRouter({ householdStore, userStore, now }),
   );
 
   app.use(notFound);

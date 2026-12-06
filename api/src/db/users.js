@@ -3,9 +3,20 @@ import { getDb } from "./firestore.js";
 
 const DEFAULT_LOCALE = "ro";
 
-// Explicit pick: createdAt is internal and never leaves this module (API-9).
-function toProfile(id, { displayName, email, locale, householdIds }) {
-  return { id, displayName, email, locale, householdIds };
+// Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget is optional
+// and left out when unset.
+function toProfile(
+  id,
+  { displayName, email, locale, householdIds, timeBudget },
+) {
+  return {
+    id,
+    displayName,
+    email,
+    locale,
+    householdIds,
+    ...(timeBudget && { timeBudget }),
+  };
 }
 
 const userRef = (projectId, uid) =>
@@ -54,6 +65,19 @@ export function createUserStore(projectId) {
         };
         tx.set(ref, data);
         return { created: true, profile: toProfile(uid, data) };
+      });
+    },
+    // Only the given fields, in one transaction (DATA-5, DATA-6); a map value replaces the stored map.
+    // The updated profile, or null with nothing written when the user has none.
+    async updateProfile(uid, changes) {
+      const ref = user(uid);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return null;
+        }
+        tx.update(ref, changes);
+        return toProfile(uid, { ...snapshot.data(), ...changes });
       });
     },
     // A full overwrite, so the demo seed is idempotent.

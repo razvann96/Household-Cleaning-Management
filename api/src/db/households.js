@@ -508,6 +508,59 @@ export function createHouseholdStore(projectId) {
         };
       });
     },
+    // One transaction, reads first (DATA-5): the household, the completion, the chore (only when the
+    // completion applied schedule changes) and the stats of the month of the ID's day (only when it
+    // has minutes); then the delete, the restore and the minutes. The chore gets `previous` back only
+    // while it still holds every value in `applied`: a later completion, a PATCH or a time zone change
+    // (D57) moves them, and then the schedule stays (R3). For a deleted chore (D61) only the record
+    // and the minutes go (R6).
+    // Returns null (no household), { missing: "completion" } or { deleted: true }.
+    async deleteCompletion({ householdId, choreId, completionId }) {
+      const ref = household(householdId);
+      const choreRef = ref.collection("chores").doc(choreId);
+      const completionRef = ref.collection("completions").doc(completionId);
+      // The ID is `<choreId>--<YYYY-MM-DD>`: its month, not doneAt's in the current zone.
+      const statsRef = ref.collection("stats").doc(completionId.slice(-10, -3));
+      return getDb(projectId).runTransaction(async (tx) => {
+        if (!(await tx.get(ref)).exists) {
+          return null;
+        }
+        const completion = await tx.get(completionRef);
+        if (!completion.exists) {
+          return { missing: "completion" };
+        }
+        // Seed and older completions have no `applied` and no `previous` (R5).
+        const { applied = {}, previous, minutes = 0, by } = completion.data();
+        const keys = Object.keys(applied);
+        const chore = keys.length > 0 ? await tx.get(choreRef) : null;
+        const stats = minutes > 0 ? await tx.get(statsRef) : null;
+        // Restore only what this completion wrote (DATA-6), and only if nothing moved it since (R2, R3).
+        // A missing chore is skipped: tx.update on a missing document throws (R6).
+        const restore =
+          chore?.exists &&
+          keys.every((key) => sameInstant(chore.get(key), applied[key]));
+        tx.delete(completionRef);
+        if (restore) {
+          tx.update(
+            choreRef,
+            Object.fromEntries(
+              keys.map((key) => [key, previous?.[key] ?? null]),
+            ),
+          );
+        }
+        if (stats) {
+          // Never below 0: the seed writes completions without stats (R4, R5). A map key, not a dot
+          // path, as in createCompletion.
+          const current = stats.get("minutes")?.[by.uid] ?? 0;
+          tx.set(
+            statsRef,
+            { minutes: { [by.uid]: Math.max(0, current - minutes) } },
+            { merge: true },
+          );
+        }
+        return { deleted: true };
+      });
+    },
     // Sorted in memory: orderBy("nextDueAt") would drop chores that have no such field.
     async listChores(householdId) {
       const snapshot = await household(householdId).collection("chores").get();
@@ -592,10 +645,14 @@ function toChoreRecord(id, data) {
   };
 }
 
-// Explicit pick: `previous` is kept for completions-undo and never leaves the API (API-9).
+// Explicit pick: `previous` and `applied` are kept for the undo and never leave the API (API-9).
 function toCompletionRecord(id, { chore, room, by, status, doneAt, minutes }) {
   return { id, chore, room, by, status, doneAt: toIso(doneAt), minutes };
 }
+
+// Instants compared by value: Timestamps, or null for a never-set or missing field (R2).
+const sameInstant = (a, b) =>
+  (a?.toMillis() ?? null) === (b?.toMillis() ?? null);
 
 function byNextDueAt(a, b) {
   if (a.nextDueAt === b.nextDueAt) {

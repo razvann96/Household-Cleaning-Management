@@ -17,16 +17,6 @@ export function buildCompletion({
     on === dayKey(now, timezone)
       ? now
       : new Date(startOfDay(on, timezone).getTime() + NOON_MS);
-  const completion = {
-    chore: { id: chore.id, title: chore.title },
-    room: chore.room ?? null,
-    by,
-    status,
-    doneAt,
-    minutes: minutesFor(status, minutes, chore.minutes),
-    // For completions-undo; never returned (R10, API-9).
-    previous: { lastDoneAt: chore.lastDoneAt, nextDueAt: chore.nextDueAt },
-  };
   // A day before the latest completion only records: the schedule already moved past it (R6). This
   // holds for every status, so a late `postponed` keeps the current nextDueAt and ignores `until`.
   const lastDay = chore.lastDoneAt && dayKey(chore.lastDoneAt, timezone);
@@ -34,6 +24,18 @@ export function buildCompletion({
     lastDay && on < lastDay
       ? {}
       : scheduleFor(status, chore.recurrence, doneAt, until, timezone);
+  const completion = {
+    chore: { id: chore.id, title: chore.title },
+    room: chore.room ?? null,
+    by,
+    status,
+    doneAt,
+    minutes: minutesFor(status, minutes, chore.minutes),
+    // For completions-undo: the schedule before and the fields this completion wrote; never
+    // returned (API-9).
+    previous: { lastDoneAt: chore.lastDoneAt, nextDueAt: chore.nextDueAt },
+    applied: changes,
+  };
   return { completion, changes };
 }
 

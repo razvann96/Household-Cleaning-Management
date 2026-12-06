@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { dayKey, startOfDay } from "../dates.js";
 import { getDb } from "./firestore.js";
 import {
@@ -450,6 +451,63 @@ export function createHouseholdStore(projectId) {
         return { chore: toChoreRecord(choreId, { ...data, ...changes }) };
       });
     },
+    // One transaction, reads first (DATA-5): the household (its time zone; a parallel time zone change
+    // conflicts), the chore, the completion of that chore and day (ID `<choreId>--<day>`, R7); then the
+    // completion, the chore's schedule and the month's minutes. `day` is the completion's day key.
+    // `build({ chore, timezone })` returns { completion, changes }. Returns null (no household),
+    // { missing: "chore" }, { conflict: "exists" } or { completion, chore }.
+    async createCompletion({ householdId, choreId, day, build }) {
+      const ref = household(householdId);
+      const choreRef = ref.collection("chores").doc(choreId);
+      const completionRef = ref
+        .collection("completions")
+        .doc(`${choreId}--${day}`);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const householdSnapshot = await tx.get(ref);
+        if (!householdSnapshot.exists) {
+          return null;
+        }
+        const snapshot = await tx.get(choreRef);
+        if (!snapshot.exists) {
+          return { missing: "chore" };
+        }
+        if ((await tx.get(completionRef)).exists) {
+          return { conflict: "exists" };
+        }
+        const data = snapshot.data();
+        const { completion, changes } = build({
+          chore: {
+            id: choreId,
+            ...data,
+            lastDoneAt: toDate(data.lastDoneAt),
+            nextDueAt: toDate(data.nextDueAt),
+          },
+          timezone: householdSnapshot.get("timezone"),
+        });
+        tx.create(completionRef, completion);
+        // update throws on {}: a completion for an earlier day only records (R6).
+        if (Object.keys(changes).length > 0) {
+          tx.update(choreRef, changes);
+        }
+        if (completion.minutes > 0) {
+          // The month of `day`, a day key in the household's zone (R9); a map counter per member
+          // (DATA-3). The uid passed ID_PATTERN in authenticate, so it is a safe field name.
+          tx.set(
+            ref.collection("stats").doc(day.slice(0, 7)),
+            {
+              minutes: {
+                [completion.by.uid]: FieldValue.increment(completion.minutes),
+              },
+            },
+            { merge: true },
+          );
+        }
+        return {
+          completion: toCompletionRecord(completionRef.id, completion),
+          chore: toChoreRecord(choreId, { ...data, ...changes }),
+        };
+      });
+    },
     // Sorted in memory: orderBy("nextDueAt") would drop chores that have no such field.
     async listChores(householdId) {
       const snapshot = await household(householdId).collection("chores").get();
@@ -532,6 +590,11 @@ function toChoreRecord(id, data) {
     lastDoneAt: toIso(data.lastDoneAt),
     nextDueAt: toIso(data.nextDueAt),
   };
+}
+
+// Explicit pick: `previous` is kept for completions-undo and never leaves the API (API-9).
+function toCompletionRecord(id, { chore, room, by, status, doneAt, minutes }) {
+  return { id, chore, room, by, status, doneAt: toIso(doneAt), minutes };
 }
 
 function byNextDueAt(a, b) {

@@ -88,21 +88,24 @@ function checkAssignee(assignee, members) {
     : { error: "Must be null or a member of this household" };
 }
 
+// Whether the text is a real calendar day as YYYY-MM-DD. NaN for an impossible month (2026-13-01),
+// where addDays would throw a RangeError; 2026-02-30 parses as 2 March, so it fails the round trip.
+export function isDay(text) {
+  return (
+    typeof text === "string" &&
+    DAY_PATTERN.test(text) &&
+    !Number.isNaN(Date.parse(`${text}T00:00:00Z`)) &&
+    addDays(text, 0) === text
+  );
+}
+
 // A real calendar day from `today` to 2 years ahead; both are day keys, which compare as strings.
 function checkDueOn(dueOn, today) {
   if (dueOn === undefined) {
     return {};
   }
   const error = `Give a day as YYYY-MM-DD, from today to ${MAX_DAYS_AHEAD} days ahead`;
-  if (typeof dueOn !== "string" || !DAY_PATTERN.test(dueOn)) {
-    return { error };
-  }
-  // NaN for an impossible month (2026-13-01), where addDays would throw a RangeError.
-  if (Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`))) {
-    return { error };
-  }
-  // 2026-02-30 parses as 2 March, so it does not survive the round trip.
-  if (addDays(dueOn, 0) !== dueOn) {
+  if (!isDay(dueOn)) {
     return { error };
   }
   return dueOn >= today && dueOn <= addDays(today, MAX_DAYS_AHEAD)

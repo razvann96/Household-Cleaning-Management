@@ -9,6 +9,7 @@ import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/auth/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { authGuard, routes } from "@/router";
+import { useHouseholdStore } from "@/stores/household.js";
 
 const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
 
@@ -28,13 +29,13 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   get: vi.fn(),
   put: vi.fn(),
 }));
-// The rooms page loads after a redirect; it needs a household and gets an empty list.
-vi.mock("@/config.js", () => ({ getHouseholdId: () => "h1" }));
 
 async function mountAt(path) {
   // Active before the first navigation: the guard uses the auth store, as after app.use(pinia) in main.js.
   const pinia = createPinia();
   setActivePinia(pinia);
+  // The rooms page loads after a redirect; it needs a household and gets an empty list.
+  useHouseholdStore().householdIds = ["h1"];
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.beforeEach(authGuard);
   router.push(path);

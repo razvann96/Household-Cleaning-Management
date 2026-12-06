@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ApiError, get } from "@/api/http.js";
-import { getHouseholdId } from "@/config.js";
+import { useHouseholdStore } from "@/stores/household.js";
 
 export const useRoomsStore = defineStore("rooms", () => {
   const rooms = ref([]);
@@ -15,7 +15,7 @@ export const useRoomsStore = defineStore("rooms", () => {
   }
 
   async function load() {
-    const householdId = getHouseholdId();
+    const householdId = useHouseholdStore().currentId;
     if (!householdId) {
       return fail(null);
     }
@@ -33,5 +33,12 @@ export const useRoomsStore = defineStore("rooms", () => {
     return rooms.value.find((room) => room.id === id);
   }
 
-  return { rooms, state, errorStatus, load, roomById };
+  // After a household switch: the previous household's rooms never show (R8).
+  function reset() {
+    rooms.value = [];
+    state.value = "idle";
+    errorStatus.value = null;
+  }
+
+  return { rooms, state, errorStatus, load, roomById, reset };
 });

@@ -1,20 +1,19 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, get } from "@/api/http.js";
-import { getHouseholdId } from "@/config.js";
+import { useHouseholdStore } from "../household.js";
 import { useRoomsStore } from "../rooms.js";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
 }));
-vi.mock("@/config.js", () => ({ getHouseholdId: vi.fn() }));
 
 describe("rooms store", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    getHouseholdId.mockReturnValue("h1");
     setActivePinia(createPinia());
+    useHouseholdStore().householdIds = ["h1"];
   });
 
   it("loads the rooms of the household and finds one by ID", async () => {
@@ -35,6 +34,11 @@ describe("rooms store", () => {
     expect(store.state).toBe("loaded");
     expect(store.roomById("b")).toEqual(rooms[1]);
     expect(store.roomById("x")).toBeUndefined();
+
+    store.reset();
+
+    expect(store.rooms).toEqual([]);
+    expect(store.state).toBe("idle");
   });
 
   it("goes to error with the status of an ApiError", async () => {
@@ -48,7 +52,7 @@ describe("rooms store", () => {
   });
 
   it("goes to error without calling the API when there is no household ID", async () => {
-    getHouseholdId.mockReturnValue(null);
+    useHouseholdStore().householdIds = [];
     const store = useRoomsStore();
 
     await store.load();

@@ -28,8 +28,6 @@ vi.mock("firebase/auth", () => ({
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
 }));
-// No household ID, whatever web/.env.local holds on this machine: the rooms page goes to its error state.
-vi.mock("@/config.js", () => ({ getHouseholdId: () => null }));
 
 const originalWidth = window.innerWidth;
 const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };

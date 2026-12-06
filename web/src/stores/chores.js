@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ApiError, get } from "@/api/http.js";
-import { getHouseholdId } from "@/config.js";
+import { useHouseholdStore } from "@/stores/household.js";
 
 export const useChoresStore = defineStore("chores", () => {
   const chores = ref([]);
@@ -16,7 +16,7 @@ export const useChoresStore = defineStore("chores", () => {
 
   // The household request is part of the load: without its time zone the dates would be wrong.
   async function load() {
-    const householdId = getHouseholdId();
+    const householdId = useHouseholdStore().currentId;
     if (!householdId) {
       return fail(null);
     }
@@ -40,5 +40,13 @@ export const useChoresStore = defineStore("chores", () => {
     return chores.value.filter((chore) => chore.room?.id === roomId);
   }
 
-  return { chores, timezone, state, errorStatus, load, byRoom };
+  // After a household switch: the previous household's chores never show (R8).
+  function reset() {
+    chores.value = [];
+    timezone.value = null;
+    state.value = "idle";
+    errorStatus.value = null;
+  }
+
+  return { chores, timezone, state, errorStatus, load, byRoom, reset };
 });

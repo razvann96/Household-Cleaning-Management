@@ -7,13 +7,13 @@ import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useHouseholdStore } from "@/stores/household.js";
 import RoomView from "../RoomView.vue";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
 }));
-vi.mock("@/config.js", () => ({ getHouseholdId: () => "h1" }));
 
 const ROOM = {
   id: "a",
@@ -50,9 +50,11 @@ async function mountView(roomId) {
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push(`/rooms/${roomId}`);
   await router.isReady();
+  const pinia = createPinia();
+  useHouseholdStore(pinia).householdIds = ["h1"];
   return mount(RoomView, {
     global: {
-      plugins: [createAppI18n("en"), createAppVuetify(), router, createPinia()],
+      plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
     },
   });
 }

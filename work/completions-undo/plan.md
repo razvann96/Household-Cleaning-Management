@@ -1,9 +1,9 @@
 ---
 task: completions-undo
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Undo a completion
@@ -83,16 +83,16 @@ In `createHouseholdsRouter`, after the `choreId` param handler:
 // so another chore's completion or a malformed ID answers 404 before any read (R7, SEC-9).
 router.param("completionId", (req, res, next, completionId) => {
   const day = completionId.slice(-10);
-  if (!DAY_PATTERN.test(day) || completionId !== `${req.params.choreId}--${day}`) {
+  if (!isDay(day) || completionId !== `${req.params.choreId}--${day}`) {
     return res.status(404).json({ error: "Completion not found" });
   }
   next();
 });
 ```
 
-`DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/`, a module constant. This check is the "not the completion's chore" case of R7: the ID is derived from the chore ID, so no stored `chore.id` read is needed.
+`isDay` is the existing export of `api/src/validation/chores.js`, added to the router's import from that module; it also rejects impossible dates such as `2026-13-40`. This check is the "not the completion's chore" case of R7: the ID is derived from the chore ID, so no stored `chore.id` read is needed.
 
-Then, after the completion POST, `router.delete("/:householdId/chores/:choreId/completions/:completionId", …)`: call `householdStore.deleteCompletion({ householdId, choreId, completionId })`; `null` → 404 `Household not found`, `missing` → 404 `Completion not found`; else `res.status(204).end()`. Comment: any member may undo any completion (D60, scope); the chore's schedule is checked in the store. No body is read.
+Then, after the completion POST, `router.delete("/:householdId/chores/:choreId/completions/:completionId", …)`: call `householdStore.deleteCompletion({ householdId, choreId, completionId })`; `null` → 404 `Household not found`, `missing` → 404 `Completion not found`; else `res.status(204).end()`. Comment: any member may undo any completion, of any age (scope decision; task-doc-updates records it in `docs/ARCHITECTURE.md`); the chore's schedule is checked in the store. No body is read.
 
 ## Interfaces and data
 
@@ -134,9 +134,15 @@ TD-completions-api-F1 stays open (no GET at the address); its text is updated by
 ## Risks
 
 - A coincidence: a later write sets the chore to exactly the applied values (for example postponed to day +6, then a late-day `done` on a 7-day chore landing on the same day). The undo then restores `previous` for those keys only; with keys limited to `applied`, a newer `lastDoneAt` is never overwritten. Accepted.
-- Concurrent undo of the same completion: both transactions read the completion, so Firestore retries one, which then sees it missing (404). No double subtraction.
-- A completion ID longer than 128 characters: allowed by not applying `ID_PATTERN` to it; its characters are safe because `:choreId` passed `ID_PATTERN` and the suffix matches `DAY_PATTERN`.
+- Concurrent undo of the same completion: the Admin SDK locks the documents a transaction reads, so the second undo waits, then sees the completion missing (404). No double subtraction.
+- A completion ID longer than 128 characters: allowed by not applying `ID_PATTERN` to it; its characters are safe because `:choreId` passed `ID_PATTERN` and the suffix passes `isDay`.
 
 ## Changes since the previous version
 
-Not applicable (version 1).
+Version 2 answers the suggestions of critique round 1 (no required changes), at the user's request:
+
+| Suggestion | Change |
+| --- | --- |
+| Reuse `isDay` | Step 3 imports `isDay` from `validation/chores.js` instead of a new `DAY_PATTERN` |
+| D60 is about rooms | Step 3's route comment cites the scope decision, recorded later by task-doc-updates |
+| Transaction wording | Risks: the Admin SDK locks read documents; the second undo gets 404 |

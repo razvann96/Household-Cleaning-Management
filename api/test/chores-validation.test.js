@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCreateChoreBody } from "../src/validation/chores.js";
+import {
+  parseCreateChoreBody,
+  parsePatchChoreBody,
+} from "../src/validation/chores.js";
 
 const TODAY = "2026-12-05";
 const CONTEXT = {
@@ -106,4 +109,32 @@ test("dueOn in the past or not a real day, and an assignee who is not a member, 
     ).value.dueOn,
     TODAY,
   );
+});
+
+test("a patch body keeps only the given fields, with no defaults and its explicit nulls", () => {
+  assert.deepEqual(parsePatchChoreBody({ minutes: 30 }, CONTEXT), {
+    value: { minutes: 30 },
+  });
+  assert.deepEqual(
+    parsePatchChoreBody({ assignee: null, applianceType: null }, CONTEXT),
+    { value: { assignee: null, applianceType: null } },
+  );
+  assert.deepEqual(
+    Object.keys(parsePatchChoreBody({ title: "", effort: 9 }, CONTEXT).fields),
+    ["title", "effort"],
+  );
+});
+
+test("a patch body with no patchable field is refused on body", () => {
+  for (const body of [
+    {},
+    undefined,
+    { nextDueAt: "2020-01-01", lastDoneAt: "2020-01-01" },
+  ]) {
+    assert.deepEqual(
+      Object.keys(parsePatchChoreBody(body, CONTEXT).fields),
+      ["body"],
+      JSON.stringify(body),
+    );
+  }
 });

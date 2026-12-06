@@ -1,5 +1,5 @@
-// Request body for creating a chore (API-5, SEC-9): { value } with every default applied, or
-// { fields }, one message per invalid field; unknown fields are ignored.
+// Request bodies for creating and changing a chore (API-5, SEC-9): { value } (on create, with every
+// default applied) or { fields }, one message per invalid field; unknown fields are ignored.
 import { addDays } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { firstRuleDay } from "../recurrence.js";
@@ -29,8 +29,8 @@ const RULE_ERROR =
   "Give a repeat rule: FREQ=DAILY, WEEKLY, MONTHLY or YEARLY, with INTERVAL, BYDAY, BYMONTHDAY, BYMONTH or BYSETPOS";
 
 // Shape first (SEC-9): only an allowed rule is searched. `since` is the first rule day from `start`;
-// a client `since` is never read.
-function checkFixedRule(rule, start, today) {
+// a client `since` is never read. Exported for a stored rule moved to a new dueOn (PATCH).
+export function checkFixedRule(rule, start, today) {
   const parts = parseRule(rule);
   if (parts === null) {
     return { error: RULE_ERROR };
@@ -110,15 +110,44 @@ function checkDueOn(dueOn, today) {
     : { error };
 }
 
+const PATCHABLE = [
+  "title",
+  "action",
+  "recurrence",
+  "minutes",
+  "effort",
+  "importance",
+  "notify",
+  "assignee",
+  "dueOn",
+  "roomId",
+  "applianceType",
+];
+
 // `members` is the household's member map, already read by requireMember; `today` its day key.
-export function parseCreateChoreBody(
-  body,
-  { actions, applianceTypes, members, today },
-) {
+export function parseCreateChoreBody(body, context) {
+  return collect(choreChecks(body ?? {}, context));
+}
+
+// Only the fields present are checked: an absent field must never take a POST default. An explicit
+// null is checked too, and is valid only for action, assignee and applianceType.
+export function parsePatchChoreBody(body, context) {
   const input = body ?? {};
+  const given = PATCHABLE.filter((field) => input[field] !== undefined);
+  if (given.length === 0) {
+    return { fields: { body: "Give at least one field to change" } };
+  }
+  const checks = choreChecks(input, context);
+  return collect(
+    Object.fromEntries(given.map((field) => [field, checks[field]])),
+  );
+}
+
+// The result of every field check, defaults applied, keyed by field.
+function choreChecks(input, { actions, applianceTypes, members, today }) {
   // An invalid dueOn reports its own error; the rule is then checked from today.
   const dueOn = checkDueOn(input.dueOn, today);
-  return collect({
+  return {
     title: checkTitle(input.title),
     roomId: checkRoomId(input.roomId),
     recurrence: checkRecurrence(input.recurrence, {
@@ -137,5 +166,5 @@ export function parseCreateChoreBody(
     notify: checkChoice(input.notify, NOTIFY, "digest"),
     assignee: checkAssignee(input.assignee, members),
     dueOn,
-  });
+  };
 }

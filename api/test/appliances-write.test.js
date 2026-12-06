@@ -358,3 +358,46 @@ test("appliance writes answer 401, 403, then 404 for an unknown household, room 
     assert.equal(response.body.error, error, `${method} ${target}`);
   }
 });
+
+test("a re-added appliance never overwrites its catalog chore moved to another room; the new one gets an auto-ID", async () => {
+  const id = "appliances-api-moved";
+  const moved = {
+    ...chore("kitchen", "fridge-wipe-shelves"),
+    room: { id: "bathroom", name: "bathroom" },
+    lastDoneAt: day(-3),
+  };
+  const path = await seed(id, {
+    rooms: [kitchen("kitchen"), kitchen("bathroom", [], 1)],
+    chores: [moved],
+  });
+  const stored = async () =>
+    (
+      await householdRef(id)
+        .collection("chores")
+        .doc("kitchen--fridge-wipe-shelves")
+        .get()
+    ).data();
+  const before = await stored();
+
+  const created = await call("POST", `${path}/rooms/kitchen/appliances`, {
+    body: { type: "fridge" },
+  });
+
+  assert.equal(created.status, 201);
+  assert.deepEqual(await stored(), before);
+  const chores = await choresOf(path, "kitchen");
+  assert.equal(chores.length, 2);
+  const [autoId] = chores
+    .map((item) => item.id)
+    .filter((choreId) => !choreId.startsWith("kitchen--"));
+  assert.ok(autoId);
+  assert.deepEqual(
+    chores.map((item) => item.id).sort(),
+    [autoId, "kitchen--fridge-disinfect-seals"].sort(),
+  );
+  assert.equal(
+    chores.find((item) => item.id === autoId).title,
+    ro.catalog.chores["fridge-wipe-shelves"],
+  );
+  assert.equal((await roomOf(path, "kitchen")).choreCount, chores.length);
+});

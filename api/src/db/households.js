@@ -248,21 +248,31 @@ export function createHouseholdStore(projectId) {
           timezone: householdSnapshot.get("timezone"),
           profile,
         });
-        // Only an orphan chore (its appliance already gone) can match: never overwrite it, its
-        // lastDoneAt is history; it is counted once.
+        // A chore is never overwritten, its lastDoneAt is history. A built ID of this room is an
+        // orphan chore (its appliance already gone): skipped, counted once. A built ID used in
+        // another room is a moved chore (PATCH keeps IDs): the new chore gets an auto-ID instead.
         const existing = new Set(found.chores.map((doc) => doc.id));
         const added = chores.filter((chore) => !existing.has(chore.id));
         if (choreTotal + added.length > MAX_CHORES) {
           return { conflict: "choreLimit" };
         }
+        const choresRef = household(householdId).collection("chores");
+        // getAll needs at least one ref.
+        const taken =
+          added.length === 0
+            ? []
+            : await tx.getAll(...added.map(({ id }) => choresRef.doc(id)));
         const changes = {
           appliances: [...appliances, appliance],
           choreCount: existing.size + added.length,
         };
         tx.update(found.roomRef, changes);
-        for (const { id, ...chore } of added) {
-          tx.set(household(householdId).collection("chores").doc(id), chore);
-        }
+        added.forEach(({ id, ...chore }, index) => {
+          tx.set(
+            taken[index].exists ? choresRef.doc() : choresRef.doc(id),
+            chore,
+          );
+        });
         return { room: toRoom(roomId, { ...found.data, ...changes }) };
       });
     },

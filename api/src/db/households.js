@@ -5,7 +5,9 @@ import {
   readProfileInTransaction,
 } from "./users.js";
 
-const toIso = (timestamp) => timestamp?.toDate().toISOString() ?? null;
+// A stored Timestamp, a Date about to be written, or null.
+const toIso = (value) => (value?.toDate?.() ?? value)?.toISOString() ?? null;
+const toDate = (timestamp) => timestamp?.toDate() ?? null;
 
 // Firestore's limit of writes per batch.
 export const MAX_BATCH = 500;
@@ -381,6 +383,63 @@ export function createHouseholdStore(projectId) {
         return { deleted: true };
       });
     },
+    // One transaction, reads first (DATA-5): the household (its time zone; a parallel time zone change
+    // conflicts), the chore, then the rooms only when the place changes, so an orphan chore can still
+    // be edited. A move keeps the chore ID (completions refer to it) and recounts both rooms from the
+    // query, read before the write. `roomId` and `applianceType` are undefined when absent.
+    // `build({ stored, timezone })` returns { changes } or { fields }. Returns null (no household),
+    // { missing: "chore" | "roomId" | "applianceType" }, { fields } or { chore }.
+    async updateChore({ householdId, choreId, roomId, applianceType, build }) {
+      const choreRef = household(householdId).collection("chores").doc(choreId);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const householdSnapshot = await tx.get(household(householdId));
+        if (!householdSnapshot.exists) {
+          return null;
+        }
+        const snapshot = await tx.get(choreRef);
+        if (!snapshot.exists) {
+          return { missing: "chore" };
+        }
+        const data = snapshot.data();
+        const fromId = data.room?.id;
+        const moving = roomId !== undefined && roomId !== fromId;
+        // An appliance alone is looked up in the current room; an orphan has none (missing).
+        const targetId = roomId ?? (applianceType ? fromId : undefined);
+        const target = targetId
+          ? await readRoom(tx, householdId, targetId)
+          : null;
+        // One read per room: two updates of one room document would leave a wrong count.
+        const from =
+          moving && fromId ? await readRoom(tx, householdId, fromId) : null;
+        const located = placeOf({ target, roomId, applianceType, moving });
+        if (located.missing) {
+          return located;
+        }
+        const built = build({
+          stored: {
+            ...data,
+            lastDoneAt: toDate(data.lastDoneAt),
+            nextDueAt: toDate(data.nextDueAt),
+          },
+          timezone: householdSnapshot.get("timezone"),
+        });
+        if (built.fields) {
+          return built;
+        }
+        const changes = { ...built.changes, ...located.place };
+        // update throws on {}, for example on a resent identical recurrence.
+        if (Object.keys(changes).length > 0) {
+          tx.update(choreRef, changes);
+        }
+        if (moving) {
+          tx.update(target.roomRef, { choreCount: target.chores.length + 1 });
+          if (from) {
+            tx.update(from.roomRef, { choreCount: from.chores.length - 1 });
+          }
+        }
+        return { chore: toChoreRecord(choreId, { ...data, ...changes }) };
+      });
+    },
     // Sorted in memory: orderBy("nextDueAt") would drop chores that have no such field.
     async listChores(householdId) {
       const snapshot = await household(householdId).collection("chores").get();
@@ -423,10 +482,42 @@ function toRoom(id, { name, type, appliances, choreCount }) {
   };
 }
 
+// The chore's new `room` and `appliance` copies (DATA-3), from the target room read in the
+// transaction: { place } with only the copies that change, or { missing }. A move without
+// applianceType drops the appliance; whole maps, never dot paths.
+function placeOf({ target, roomId, applianceType, moving }) {
+  const place = {};
+  if (roomId !== undefined) {
+    if (!target) {
+      return { missing: "roomId" };
+    }
+    place.room = { id: roomId, name: target.data.name };
+    if (moving) {
+      place.appliance = null;
+    }
+  }
+  if (applianceType === null) {
+    place.appliance = null;
+  } else if (applianceType !== undefined) {
+    const found = (target?.data.appliances ?? []).find(
+      (item) => item.type === applianceType,
+    );
+    if (!found) {
+      return { missing: "applianceType" };
+    }
+    place.appliance = { type: found.type, name: found.name };
+  }
+  return { place };
+}
+
 function toChore(snapshot) {
-  const data = snapshot.data();
+  return toChoreRecord(snapshot.id, snapshot.data());
+}
+
+// The chore as the API returns it; dates may be stored Timestamps or Dates just written.
+function toChoreRecord(id, data) {
   return {
-    id: snapshot.id,
+    id,
     ...data,
     lastDoneAt: toIso(data.lastDoneAt),
     nextDueAt: toIso(data.nextDueAt),

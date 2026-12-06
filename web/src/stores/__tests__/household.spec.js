@@ -1,0 +1,76 @@
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, get, post } from "@/api/http.js";
+import { useHouseholdStore } from "../household.js";
+
+vi.mock("@/api/http.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  get: vi.fn(),
+  post: vi.fn(),
+}));
+
+describe("household store", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setActivePinia(createPinia());
+  });
+
+  it("loads the profile once per user and takes the newest household as the current one", async () => {
+    get.mockResolvedValue({ id: "u1", householdIds: ["a", "b"] });
+    const store = useHouseholdStore();
+
+    await store.ensureLoaded("u1");
+    await store.ensureLoaded("u1");
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith("/me");
+    expect(store.state).toBe("loaded");
+    expect(store.currentId).toBe("b");
+
+    get.mockResolvedValue({ id: "u2", householdIds: [] });
+    await store.ensureLoaded("u2");
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(store.currentId).toBeNull();
+  });
+
+  it("goes to error, never to no household, when the profile request fails, and loads again on the next call", async () => {
+    get.mockRejectedValue(new ApiError(500, "boom"));
+    const store = useHouseholdStore();
+
+    await store.ensureLoaded("u1");
+
+    expect(store.state).toBe("error");
+    expect(store.currentId).toBeNull();
+
+    get.mockResolvedValue({ householdIds: ["h1"] });
+    await store.ensureLoaded("u1");
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(store.state).toBe("loaded");
+    expect(store.currentId).toBe("h1");
+  });
+
+  it("creates a household and makes it current; a rejected create keeps the current one", async () => {
+    const store = useHouseholdStore();
+    store.householdIds = ["h1"];
+    const body = {
+      name: "Home",
+      templateId: "studio",
+      timezone: "Europe/Bucharest",
+      locale: "ro",
+    };
+    post.mockResolvedValue({ id: "h2", name: "Home" });
+
+    const household = await store.create(body);
+
+    expect(post).toHaveBeenCalledWith("/households", body);
+    expect(household.id).toBe("h2");
+    expect(store.currentId).toBe("h2");
+
+    post.mockRejectedValue(new ApiError(409, "conflict"));
+
+    await expect(store.create(body)).rejects.toMatchObject({ status: 409 });
+    expect(store.currentId).toBe("h2");
+  });
+});

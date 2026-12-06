@@ -72,8 +72,8 @@ Commit order: steps 1, 2, 3, 8, 6, 4, 5, 7 (see increment 4).
 - Changes: `web/src/App.vue`: `showProfileError`, the error state and retry button instead of `RouterView`, `retry()` as the plan's snippet
 - Decisions: a local `retrying` ref keeps the gate up and drives `:loading`
 - Tests: T8 (store in `error` on `/rooms` → profile error, retry button, navigation, no page heading; retry with `/me` resolved → the Rooms heading)
-- Review focus: the forced `router.replace` re-runs the guard on the same path
-- Deviation from the plan: the plan gated on `state === "error"` and bound `:loading` to `state === "loading"`. During a retry the store is `loading`, so the gate would drop at once: the button with its spinner would vanish and the page would render before the profile was known. `retrying` keeps the gate until the guard decides; a double click still sends one request (the button is loading, and `ensureLoaded` shares the promise). Impact: about 8 more lines in `App.vue`
+- Review focus: the forced `router.replace` re-runs the guard on the same path. Open edge: while the gate is up, a navigation link to another protected page also reloads the profile, with `retrying` false, so the gate drops and the current page renders without a household until `/me` answers (the rooms page shows its load error briefly). `App.spec.js` mounts without the guard, so retry-then-redirect to onboarding is first exercised in task-testing
+- Deviation from the plan: the plan gated on `state === "error"` and bound `:loading` to `state === "loading"`. During a retry the store is `loading`, so the gate would drop at once: the button with its spinner would vanish and the page would render before the profile was known. `retrying` keeps the gate until the guard decides; a double click still sends one request (the button is loading, and `ensureLoaded` shares the promise). Impact: `App.vue` has 52 changed lines against the plan's ~30: about 10 for `retrying` and its `try`/`finally`, the rest Prettier's line breaks
 
 ## Increment 8: plan step "7. Settings"
 

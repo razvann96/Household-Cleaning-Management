@@ -1,9 +1,9 @@
 ---
 task: completions-api
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Complete a chore (done, partial, skipped, postponed)
@@ -45,15 +45,18 @@ const SEARCH_DAYS = 731;
 // The first rule day strictly after `day`, never before `since`, in a whole period a multiple of INTERVAL
 // from the anchor's (rrule counts INTERVAL from dtstart, weeks from Monday); null when none in 731 days (SEC-9).
 function nextOccurrenceDay({ rule, since }, day) {
-  const anchor = since ?? day;
   const allowed = parseRule(rule);
   if (allowed === null) {
     throw new Error(`Stored rule outside the allow-list: ${rule}`);
   }
+  if (since !== undefined && since > day) {
+    return since; // a rule day by construction (D70) and the anchor, period 0 (R11)
+  }
+  const anchor = since ?? day;
   const parts = withDefaults(allowed, floating(anchor)); // rrule fills BYDAY etc. from dtstart
   const interval = Number(/(?:^|;)INTERVAL=(\d+)/.exec(rule)?.[1] ?? 1);
-  let from = since !== undefined && since > day ? since : addDays(day, 1);
-  const toDay = addDays(from, SEARCH_DAYS); // since may lie 737 days after a back-dated completion
+  let from = addDays(day, 1);
+  const toDay = addDays(from, SEARCH_DAYS);
   while (from <= toDay) {
     const start = wholePeriodStart(parts.freq, from);
     const found = searchRuleDay(parts, start, from, toDay);
@@ -140,7 +143,7 @@ Private `toCompletionRecord(id, data)`: explicit pick of `id`, `chore`, `room`, 
 
 ### Step 6. Route (`routes/households.js`)
 
-`POST /:householdId/chores/:choreId/completions`, any member (D60):
+`POST /:householdId/chores/:choreId/completions`, any member (scope constraint; task-doc-updates records it as a decision):
 
 1. `parseCompletionBody(req.body, { today: dayKey(now(), timezone) })`, `timezone` and `members` from `res.locals.household`; `fields` → 400 `{ error: "Invalid completion", fields }` before any read.
 2. `by = { uid, name: members[uid].name }`.
@@ -183,8 +186,8 @@ New `api/test/completions-api.test.js` (emulators, TEST-2, TEST-4: own uids and 
 | T10 | same | `minutes: 45` stores 45; `601` and `"x"` → 400 `fields.minutes` | R8 | new |
 | T11 | same | `once` chore `done`, also with `nextDueAt` already `null`: 201, `nextDueAt: null` | R12 | new |
 | T12 | same | unknown `status` → 400 `fields.status`; unknown chore → 404; no token → 401; outsider → 403; no completion written | R13 | new |
-| T13 | `recurrence.test.js` | `FREQ=WEEKLY;BYDAY=MO` done Sunday → Monday; done before `since` → `since`; `FREQ=WEEKLY` with `since` a Monday, done Thursday → next Monday | R11 | new |
-| T14 | `recurrence.test.js` | `FREQ=YEARLY;INTERVAL=99` with `since` → `null`, in under 100 ms | R11 | new |
+| T13 | `recurrence.test.js` | `FREQ=WEEKLY;BYDAY=MO` done Sunday → Monday; done before `since` → `since`; `FREQ=WEEKLY;BYDAY=MO,FR;BYSETPOS=1` with `since` Fri 2026-12-04, done Tue 12-01 → 12-04; `FREQ=WEEKLY` with `since` a Monday, done Thursday → next Monday | R11 | new |
+| T14 | `recurrence.test.js` | `FREQ=YEARLY;INTERVAL=99` with `since`, done on `since` → `null` (a walk to year 9999 would hit the test timeout) | R11 | new |
 | T15 | `recurrence.test.js` | `nextDueAt` equals `rrule` (`dtstart` = `since`, real INTERVAL, `after(day)`) for the 20 shapes of the existing comparison test plus `WEEKLY;INTERVAL=2;BYDAY=MO,FR;BYSETPOS=1`, `MONTHLY;INTERVAL=3;BYMONTHDAY=-1`, `DAILY;INTERVAL=5`; `since` from `firstRuleDay` from 2026-12-01; completion days `since` + 0, 3, 9, 30. Skips a WEEKLY+BYSETPOS result in the anchor's week (TD-chores-fixed-rules-F2) | R11 | new |
 
 Existing tests run again, unchanged: `recurrence.test.js`, `seed-generate.test.js`, `catalog-build.test.js`, `chores-write.test.js`, the chore edit tests, `rrule-validation.test.js`, `chores-validation.test.js`.
@@ -199,7 +202,7 @@ Commands: `npm --prefix api test` and `npm --prefix api run lint` (AGENTS.md); `
 
 ## Size
 
-- Production code: about 280 changed lines in 6 files (`recurrence.js` 50, `validation/chores.js` 10, `validation/completions.js` 65, `completions.js` 55, `db/households.js` 55, `routes/households.js` 45); new runtime dependencies: none
+- Production code: about 280 changed lines in 6 source files (`recurrence.js` 50, `validation/chores.js` 10, `validation/completions.js` 65, `completions.js` 55, `db/households.js` 55, `routes/households.js` 45), plus `api/package.json` as the seventh file (one line); new runtime dependencies: none
 - Increment budget: fits
 
 ## Risks
@@ -210,4 +213,9 @@ Commands: `npm --prefix api test` and `npm --prefix api run lint` (AGENTS.md); `
 
 ## Changes since the previous version
 
-None (version 1).
+| Critique item | Change |
+| --- | --- |
+| C1 | Step 1: `nextOccurrenceDay` returns `since` when `since > day` (after the allow-list check); the search always starts at `day` + 1 with a 731-day bound. T13 adds `WEEKLY;BYDAY=MO,FR;BYSETPOS=1` done before `since` |
+| Suggestion: D60 | Step 6 cites the scope constraint; task-doc-updates records the completion permission as a decision |
+| Suggestion: T14 timing | T14 asserts `null` only; the test timeout bounds the search |
+| Suggestion: file count | Size names `package.json` as the seventh file |

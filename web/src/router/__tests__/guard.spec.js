@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { onAuthStateChanged } from "firebase/auth";
+import { ApiError, get } from "@/api/http.js";
 import { authGuard, routes } from "../index.js";
 
 // No real Firebase (TEST-5): the listener reports the test's user in a microtask.
@@ -12,6 +13,10 @@ vi.mock("firebase/auth", () => ({
   signOut: vi.fn(),
 }));
 vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));
+vi.mock("@/api/http.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  get: vi.fn(),
+}));
 
 function startAs(firebaseUser) {
   onAuthStateChanged.mockImplementation((_, callback) => {
@@ -39,6 +44,7 @@ describe("authGuard", () => {
   });
 
   it("keeps a signed-in user on the page after a reload", async () => {
+    get.mockResolvedValue({ householdIds: ["h1"] });
     const router = startAs(ANA);
 
     await router.push("/rooms");
@@ -47,10 +53,33 @@ describe("authGuard", () => {
   });
 
   it("sends a signed-in user from the sign-in page to today", async () => {
+    get.mockResolvedValue({ householdIds: ["h1"] });
     const router = startAs(ANA);
 
     await router.push("/sign-in");
 
     expect(router.currentRoute.value.fullPath).toBe("/");
+  });
+  it("sends a signed-in user without a household to onboarding, and keeps them there", async () => {
+    get.mockResolvedValue({ householdIds: [] });
+    const router = startAs(ANA);
+
+    await router.push("/rooms");
+
+    expect(get).toHaveBeenCalledWith("/me");
+    expect(router.currentRoute.value.fullPath).toBe("/onboarding");
+
+    await router.push("/onboarding?again=1");
+
+    expect(router.currentRoute.value.fullPath).toBe("/onboarding?again=1");
+  });
+
+  it("keeps the asked-for page, never onboarding, when the profile request fails", async () => {
+    get.mockRejectedValue(new ApiError(500, "boom"));
+    const router = startAs(ANA);
+
+    await router.push("/rooms");
+
+    expect(router.currentRoute.value.fullPath).toBe("/rooms");
   });
 });

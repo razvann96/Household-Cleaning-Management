@@ -1,0 +1,158 @@
+<script setup>
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { ApiError, get } from "@/api/http.js";
+import BasePage from "@/components/BasePage.vue";
+import BaseState from "@/components/BaseState.vue";
+import { useChoresStore } from "@/stores/chores.js";
+import { useHouseholdStore } from "@/stores/household.js";
+import { useRoomsStore } from "@/stores/rooms.js";
+
+// Same limit as checkName in api/src/validation/households.js (MAX_NAME_LENGTH there).
+const MAX_NAME_LENGTH = 60;
+
+const { t, te, locale } = useI18n();
+const router = useRouter();
+const household = useHouseholdStore();
+const rooms = useRoomsStore();
+const chores = useChoresStore();
+
+const templates = ref([]);
+const loadState = ref("loading"); // loading | loaded | error
+const selected = ref(null);
+const name = ref("");
+const nameError = ref(null); // a translation key, shown next to the field
+const errorKey = ref(null); // a translation key, shown under the form
+const pending = ref(false);
+
+const nameErrors = computed(() =>
+  nameError.value ? [t(nameError.value)] : [],
+);
+
+// The API lists the templates in ID order (KI-chore-catalog-api-1): smallest home first (R5).
+onMounted(async () => {
+  try {
+    const list = await get("/catalog/templates");
+    templates.value = [...list].sort(
+      (a, b) => a.roomTypes.length - b.roomTypes.length,
+    );
+    loadState.value = "loaded";
+  } catch {
+    loadState.value = "error";
+  }
+});
+
+const templateName = (id) =>
+  te(`catalog.templates.${id}`) ? t(`catalog.templates.${id}`) : id;
+
+function choose(id) {
+  selected.value = id;
+  name.value = templateName(id);
+  nameError.value = null;
+  errorKey.value = null;
+}
+
+async function submit() {
+  // :loading only blocks clicks; Enter in the field submits again (a duplicate household).
+  if (pending.value) {
+    return;
+  }
+  const trimmed = name.value.trim();
+  if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) {
+    nameError.value = "onboarding.error.name"; // as checkName in the API (VUE-7)
+    return;
+  }
+  pending.value = true;
+  nameError.value = null;
+  errorKey.value = null;
+  try {
+    await household.create({
+      name: trimmed,
+      templateId: selected.value,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      locale: locale.value,
+    }); // R7
+    rooms.reset(); // the previous household's data never shows (R8)
+    chores.reset();
+    await router.push({ name: "rooms" });
+  } catch (error) {
+    // The API's field message is developer text (VUE-5): show the translated one.
+    if (error instanceof ApiError && error.fields.name) {
+      nameError.value = "onboarding.error.name";
+    } else {
+      errorKey.value = "onboarding.error.create"; // 409, other 400s, network (R9)
+    }
+  } finally {
+    pending.value = false;
+  }
+}
+</script>
+
+<template>
+  <BasePage :title="t('onboarding.title')">
+    <v-btn
+      v-if="household.currentId"
+      to="/rooms"
+      variant="text"
+      min-height="44"
+      class="mb-4"
+      data-testid="onboarding-back"
+    >
+      {{ t("onboarding.back") }}
+    </v-btn>
+    <p class="mb-4">{{ t("onboarding.intro") }}</p>
+    <BaseState v-if="loadState === 'loading'" type="loading" />
+    <BaseState
+      v-else-if="loadState === 'error'"
+      type="error"
+      :message="t('onboarding.error.templates')"
+    />
+    <template v-else>
+      <v-row>
+        <v-col
+          v-for="template in templates"
+          :key="template.id"
+          cols="12"
+          sm="4"
+        >
+          <!-- A div card, not a button: a <button> may not hold the title's div. -->
+          <v-card
+            role="button"
+            tabindex="0"
+            min-height="44"
+            :aria-pressed="selected === template.id"
+            :variant="selected === template.id ? 'tonal' : 'outlined'"
+            :data-testid="`template-${template.id}`"
+            @click="choose(template.id)"
+            @keydown.enter.prevent="choose(template.id)"
+            @keydown.space.prevent="choose(template.id)"
+          >
+            <v-card-title>{{ templateName(template.id) }}</v-card-title>
+            <v-card-subtitle class="pb-3">
+              {{ t("onboarding.rooms", template.roomTypes.length) }}
+            </v-card-subtitle>
+          </v-card>
+        </v-col>
+      </v-row>
+      <v-form v-if="selected" class="mt-6" @submit.prevent="submit">
+        <v-text-field
+          v-model="name"
+          :label="t('onboarding.nameLabel')"
+          :error-messages="nameErrors"
+          data-testid="household-name"
+        />
+        <v-btn
+          type="submit"
+          color="primary"
+          size="large"
+          :loading="pending"
+          data-testid="create-household"
+        >
+          {{ t("onboarding.create") }}
+        </v-btn>
+        <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+      </v-form>
+    </template>
+  </BasePage>
+</template>

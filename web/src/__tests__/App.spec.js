@@ -9,10 +9,12 @@ import { createAppI18n } from "@/i18n";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
 import roNav from "@/i18n/locales/nav/ro.json";
+import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
+import { useHouseholdStore } from "@/stores/household.js";
 import App from "../App.vue";
 
 // ApiError stays real: the stores import it.
@@ -28,8 +30,6 @@ vi.mock("firebase/auth", () => ({
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
 }));
-// No household ID, whatever web/.env.local holds on this machine: the rooms page goes to its error state.
-vi.mock("@/config.js", () => ({ getHouseholdId: () => null }));
 
 const originalWidth = window.innerWidth;
 const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
@@ -191,5 +191,60 @@ describe("App shell", () => {
     );
     expect(router.currentRoute.value.name).toBe("rooms");
     expect(wrapper.get('[data-testid="sidebar"]').text()).toContain("Ana");
+  });
+  it("shows the profile error with a retry instead of the page, and the page once the retry loads the profile", async () => {
+    get.mockImplementation(async (path) =>
+      path === "/me" ? { householdIds: ["h1"] } : [],
+    );
+    const wrapper = await mountApp("/rooms");
+    // mount() made the app's Pinia the active one.
+    useHouseholdStore().state = "error";
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      roOnboarding.onboarding.profileError,
+    );
+    expect(wrapper.find("h1").exists()).toBe(false);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+
+    await wrapper.get('[data-testid="profile-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(get).toHaveBeenCalledWith("/me");
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
+  });
+
+  it("keeps the profile error while a reload after the error is pending, until a navigation ends with the profile loaded", async () => {
+    let resolveMe;
+    get.mockImplementation((path) =>
+      path === "/me"
+        ? new Promise((resolve) => {
+            resolveMe = resolve;
+          })
+        : Promise.resolve([]),
+    );
+    const wrapper = await mountApp("/rooms");
+    const router = wrapper.vm.$router;
+    const household = useHouseholdStore();
+    household.state = "error";
+    await flushPromises();
+
+    // What the guard does on a navigation link: the store becomes "loading".
+    const reload = household.ensureLoaded(ANA.uid);
+    await flushPromises();
+    expect(household.state).toBe("loading");
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(true);
+    expect(wrapper.find("h1").exists()).toBe(false);
+
+    resolveMe({ householdIds: ["h1"] });
+    await reload;
+    await flushPromises();
+    expect(wrapper.find("h1").exists()).toBe(false);
+
+    await router.push("/settings");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.settings.title);
   });
 });

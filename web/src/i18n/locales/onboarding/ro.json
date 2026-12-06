@@ -1,0 +1,18 @@
+{
+  "onboarding": {
+    "title": "Configurează-ți locuința",
+    "intro": "Alege locuința care seamănă cel mai mult cu a ta. Camerele și treburile ei sunt create pentru tine și le poți schimba mai târziu.",
+    "rooms": "nicio cameră | {n} cameră | {n} camere",
+    "nameLabel": "Numele locuinței",
+    "create": "Creează locuința",
+    "back": "Înapoi la Camere",
+    "newHousehold": "Locuință nouă",
+    "profileError": "Profilul tău nu a putut fi încărcat. Verifică conexiunea și încearcă din nou.",
+    "retry": "Încearcă din nou",
+    "error": {
+      "templates": "Modelele de locuință nu au putut fi încărcate. Încearcă din nou mai târziu.",
+      "name": "Numele trebuie să aibă între 1 și 60 de caractere.",
+      "create": "Locuința nu a putut fi creată. Încearcă din nou mai târziu."
+    }
+  }
+}

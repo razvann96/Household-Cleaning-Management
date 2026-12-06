@@ -214,4 +214,37 @@ describe("App shell", () => {
     expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(false);
     expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
   });
+
+  it("keeps the profile error while a reload after the error is pending, until a navigation ends with the profile loaded", async () => {
+    let resolveMe;
+    get.mockImplementation((path) =>
+      path === "/me"
+        ? new Promise((resolve) => {
+            resolveMe = resolve;
+          })
+        : Promise.resolve([]),
+    );
+    const wrapper = await mountApp("/rooms");
+    const router = wrapper.vm.$router;
+    const household = useHouseholdStore();
+    household.state = "error";
+    await flushPromises();
+
+    // What the guard does on a navigation link: the store becomes "loading".
+    const reload = household.ensureLoaded(ANA.uid);
+    await flushPromises();
+    expect(household.state).toBe("loading");
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(true);
+    expect(wrapper.find("h1").exists()).toBe(false);
+
+    resolveMe({ householdIds: ["h1"] });
+    await reload;
+    await flushPromises();
+    expect(wrapper.find("h1").exists()).toBe(false);
+
+    await router.push("/settings");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.settings.title);
+  });
 });

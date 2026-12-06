@@ -4,7 +4,7 @@ artifact: pr
 branch: chores-edit-api
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/17
 ---
 
 # feat(chores): edit a chore with PATCH /api/households/:householdId/chores/:choreId

@@ -1,5 +1,5 @@
 // The repeat rules a custom chore may use (SEC-9): a strict subset of RFC 5545 RRULE, checked by hand
-// before rrule or the first-day search ever sees the text.
+// before the day search in recurrence.js ever sees the text.
 const MAX_RULE_LENGTH = 200;
 const FREQS = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"];
 const PART = /^([A-Z]+)=([A-Z0-9,-]+)$/;
@@ -50,8 +50,8 @@ function splitParts(rule) {
 const numbers = (value) =>
   value === undefined ? [] : value.split(",").map(Number);
 
-// The typed parts the first-day search needs; INTERVAL is checked but left out, because only rrule
-// uses it, from the stored text.
+// The typed parts the day search needs; INTERVAL is checked but left out, because only the next-day
+// search uses it, from the stored text.
 function toParts(parts) {
   const byDay = (parts.get("BYDAY")?.split(",") ?? []).map((day) => {
     const [, n, weekday] = WEEKDAY.exec(day);

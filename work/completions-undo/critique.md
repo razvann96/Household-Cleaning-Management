@@ -1,28 +1,32 @@
 ---
 task: completions-undo
 artifact: critique
-round: 1
-plan_version: 1
+round: 2
+plan_version: 2
 verdict: approved   # approved | changes-requested
 ---
 
-# Plan critique: completions-undo, round 1
+# Plan critique: completions-undo, round 2
 
 ## Checklist
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Every requirement in `scope.md` is covered | pass | R1 Step 1/T1; R2 restore + T2; R3 compare + T3, T4; R4 `max(0, …)` + T2, T5; R5 `applied = {}` default + T5; R6 `chore?.exists` + T6; R7 param check, store `missing`, `requireMember` + T7 |
-| One logical increment; existing behavior keeps working | pass | new route; the POST only gains an internal field, and `toCompletionRecord` (households.js:596) picks fields explicitly, so responses are unchanged |
-| Within the increment budget (files, lines, dependencies) | pass | own estimate: ~70–80 production lines in 3 files, no dependency |
-| Testable: essential tests mapped to requirements, commands given | pass | 6 new tests + 1 extended; every T maps to an R; commands from `AGENTS.md` |
-| Concise: under about 200 lines, snippets only for critical parts | pass | 143 lines; snippets only for the transaction writes, the comparison and the param check |
-| Follows `docs/standards/` (rule IDs) | pass | DATA-5 (one transaction, reads first), DATA-6 (only `applied` keys restored), API-9, SEC-9 (ID checked before any read), TEST-4, TEST-7. The read-then-`set` of stats departs from DATA-3's `increment()`; the scope chose it on purpose (never negative) |
-| Consistent with `docs/ARCHITECTURE.md` | pass | D61 (completions outlive chores → R6), D57 (re-anchor changes the values → no restore), D73 (ID `<choreId>--<day>`), D74 (`previous`) |
-| No over-engineering | pass | one helper (`sameInstant`), no options or layers |
+| Every requirement in `scope.md` is covered | pass | unchanged from round 1: R1 Step 1/T1; R2 T2; R3 T3, T4; R4 T2, T5; R5 T5; R6 T6; R7 param check, `missing`, `requireMember` + T7 |
+| One logical increment; existing behavior keeps working | pass | new route; the POST gains only an internal field, not returned (`toCompletionRecord`) |
+| Within the increment budget (files, lines, dependencies) | pass | own estimate unchanged: ~75 production lines in 3 files; reusing `isDay` removes the `DAY_PATTERN` constant; no dependency |
+| Testable: essential tests mapped to requirements, commands given | pass | 6 new tests + 1 extended, each mapped to an R; commands from `AGENTS.md` |
+| Concise: under about 200 lines, snippets only for critical parts | pass | about 150 lines |
+| Follows `docs/standards/` (rule IDs) | pass | DATA-5, DATA-6, API-9, SEC-9, TEST-4, TEST-7; JS-4 now met by reusing `isDay` |
+| Consistent with `docs/ARCHITECTURE.md` | pass | D57, D61, D73, D74; the route comment no longer cites D60 (rooms) and defers the new access decision to task-doc-updates |
+| No over-engineering | pass | one private helper (`sameInstant`) |
 | Placeholders recorded, with what removes them | pass | none needed; TD-completions-api-F1 stays open with a reason |
-| Snippets correct and secure | pass | checked: `slice(-10, -3)` gives `YYYY-MM`; `set` with `merge: true` merges the nested `minutes` map like the POST; a missing chore field reads as `undefined` → `null`; `chore.get` on a missing document is only reached through `exists`; `completionId` uniquely determines its chore (`slice(0, -12)`), so a `--` inside a chore ID causes no ambiguity |
-| Risks identified | pass | value coincidence, concurrent undo, ID length |
+| Snippets correct and secure | pass | checked: `isDay` is exported at `api/src/validation/chores.js:93` and the router already imports from that module (`routes/households.js:20`); `isDay` checks the pattern and a real calendar date, so the suffix is safe and `completionId` still equals `<choreId>--<day>` |
+| Risks identified | pass | value coincidence, concurrent undo (wording now matches the Admin SDK's locking), ID length |
+
+## Previous required changes
+
+Round 1 had none. Version 2 applies all three round 1 suggestions (table in the plan's "Changes since the previous version"); each is verified above.
 
 ## Required changes
 
@@ -32,9 +36,7 @@ verdict: approved   # approved | changes-requested
 
 ## Suggestions
 
-- Step 3: reuse the exported `isDay` from `api/src/validation/chores.js` instead of a second `DAY_PATTERN` in the router; it also rejects impossible dates such as `2026-13-40` (JS-4 reuse, one definition of a day key).
-- Step 3 comment: D60 is about rooms; cite the scope's decision (any member, any age) and let task-doc-updates record it as a new decision, as the plan already says.
-- Risks: the Admin SDK runs transactions with locks rather than optimistic retries; the outcome (the second undo sees the completion missing, 404) is the same, only the wording changes.
+- None.
 
 ## Decision
 

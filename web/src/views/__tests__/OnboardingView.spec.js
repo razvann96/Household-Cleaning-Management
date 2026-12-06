@@ -134,6 +134,24 @@ describe("OnboardingView", () => {
     expect(useHouseholdStore(pinia).currentId).toBe("h1");
   });
 
+  it("sends one create while the first is pending, even when the form is submitted again", async () => {
+    let resolvePost;
+    post.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve;
+      }),
+    );
+    const { wrapper } = await mountView();
+
+    await chooseAndCreate(wrapper, "studio");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    resolvePost({ id: "h2", name: "Studio" });
+    await flushPromises();
+  });
+
   it("links back to Rooms only when the user already has a household", async () => {
     const { wrapper: withHousehold } = await mountView({
       householdIds: ["h1"],

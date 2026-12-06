@@ -54,6 +54,10 @@ function choose(id) {
 }
 
 async function submit() {
+  // :loading only blocks clicks; Enter in the field submits again (a duplicate household).
+  if (pending.value) {
+    return;
+  }
   const trimmed = name.value.trim();
   if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) {
     nameError.value = "onboarding.error.name"; // as checkName in the API (VUE-7)

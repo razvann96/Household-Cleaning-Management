@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  buildChoreChanges,
   buildNewAppliance,
   buildNewChore,
   buildNewHousehold,
@@ -12,7 +13,10 @@ import { dayKey, dueState } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { requireRole } from "../middleware/roles.js";
-import { parseCreateChoreBody } from "../validation/chores.js";
+import {
+  parseCreateChoreBody,
+  parsePatchChoreBody,
+} from "../validation/chores.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -402,6 +406,56 @@ export function createHouseholdsRouter({ householdStore, now }) {
       .status(201)
       .location(`/api/households/${householdId}/chores/${result.chore.id}`)
       .json(withDue(result.chore, now(), timezone));
+  });
+
+  // Any member, as the other chore writes (D60). Validation before any read (API-5).
+  router.patch("/:householdId/chores/:choreId", async (req, res) => {
+    const { timezone, members } = res.locals.household;
+    const parsed = parsePatchChoreBody(req.body, {
+      actions: ACTIONS,
+      applianceTypes: APPLIANCE_TYPES,
+      members,
+      today: dayKey(now(), timezone),
+    });
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid chore", fields: parsed.fields });
+    }
+    const { roomId, applianceType, ...input } = parsed.value;
+    const { householdId, choreId } = req.params;
+    const result = await householdStore.updateChore({
+      householdId,
+      choreId,
+      roomId,
+      applianceType,
+      // Runs inside the transaction: today is recomputed in the household's current time zone.
+      build: ({ stored, timezone: zone }) =>
+        buildChoreChanges({
+          input,
+          stored,
+          timezone: zone,
+          today: dayKey(now(), zone),
+        }),
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (result.missing === "chore") {
+      return res.status(404).json({ error: "Chore not found" });
+    }
+    if (result.missing) {
+      return res.status(400).json({
+        error: "Invalid chore",
+        fields: { [result.missing]: REFERENCE_ERRORS[result.missing] },
+      });
+    }
+    if (result.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid chore", fields: result.fields });
+    }
+    res.json(withDue(result.chore, now(), timezone));
   });
 
   router.delete("/:householdId/chores/:choreId", async (req, res) => {

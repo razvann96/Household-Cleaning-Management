@@ -37,6 +37,12 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/onboarding",
+    name: "onboarding",
+    component: () => import("../views/OnboardingView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/sign-in",
     name: "sign-in",
     component: () => import("../views/SignInView.vue"),

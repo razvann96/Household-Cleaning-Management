@@ -9,6 +9,7 @@ import {
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
+import { buildCompletion } from "../completions.js";
 import { dayKey, dueState } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
@@ -17,6 +18,7 @@ import {
   parseCreateChoreBody,
   parsePatchChoreBody,
 } from "../validation/chores.js";
+import { parseCompletionBody } from "../validation/completions.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -464,6 +466,57 @@ export function createHouseholdsRouter({ householdStore, now }) {
       return res.status(404).json({ error: "Chore not found" });
     }
     res.status(204).end();
+  });
+
+  // Any member completes any chore, assigned or not (scope constraint); `by` is always the caller.
+  // Validation before any read (API-5). The day keys come from the time zone requireMember read.
+  router.post("/:householdId/chores/:choreId/completions", async (req, res) => {
+    const { timezone, members } = res.locals.household;
+    const parsed = parseCompletionBody(req.body, {
+      today: dayKey(now(), timezone),
+    });
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid completion", fields: parsed.fields });
+    }
+    const { householdId, choreId } = req.params;
+    const { uid } = req.user;
+    const by = { uid, name: members[uid].name };
+    const result = await householdStore.createCompletion({
+      householdId,
+      choreId,
+      day: parsed.value.on,
+      // Runs inside the transaction, with the household's current time zone.
+      build: ({ chore, timezone: zone }) =>
+        buildCompletion({
+          input: parsed.value,
+          chore,
+          by,
+          timezone: zone,
+          now: now(),
+        }),
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (result.missing) {
+      return res.status(404).json({ error: "Chore not found" });
+    }
+    if (result.conflict) {
+      return res
+        .status(409)
+        .json({ error: "The chore already has a completion on that day" });
+    }
+    res
+      .status(201)
+      .location(
+        `/api/households/${householdId}/chores/${choreId}/completions/${result.completion.id}`,
+      )
+      .json({
+        completion: result.completion,
+        chore: withDue(result.chore, now(), timezone),
+      });
   });
 
   return router;

@@ -40,7 +40,7 @@ Each step's tests are in that step's commit, so every commit stays green (GIT-3)
 - Review focus:
   - `isNth` counts from the end when `n` < 0, and counts in the year only for YEARLY without BYMONTH.
   - `periodEnd` for WEEKLY is the next Sunday, or the start day itself when that is a Sunday.
-  - `pickPositions` uses `days.at(-n)`.
+  - `pickPositions` uses `days.at(position)` for a negative position.
   - The loop bound is `start <= toDay`.
 - Deviation from the plan: three extra T3 rules (above); there is no impact on the code.
 
@@ -67,6 +67,18 @@ Each step's tests are in that step's commit, so every commit stays green (GIT-3)
 - Tests: T8 (`chores-write.test.js`): POST of `FREQ=WEEKLY;BYDAY=MO` with a client `since` returns 201. The response and the stored document (read through `householdRef`) both have `recurrence` `{ type, rule, since: "2026-12-07" }` and `nextDueAt` = local midnight on 12-07, and `due` is `upcoming`.
 - Review focus: `since` is a day key, so `startOfDay` gives local midnight in the household's zone.
 - Deviation from the plan: none
+
+## Increment 5: plan step "5. Tests": negative BYSETPOS in T3
+
+- Commit: `fd4c1c2` test(chores): compare negative BYSETPOS with rrule
+- Changes: `api/test/recurrence.test.js`: two more T3 rules
+- Decisions: none
+- Tests:
+  - T3 now has 20 rules (60 cases).
+  - `FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1` is the last weekday of the month.
+  - `FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-5` is out of range in December 2026, which has four Fridays. Both `rrule` and `pickPositions` skip that month and give 2027-01-01.
+- Review focus: none
+- Deviation from the plan: two extra T3 rules; there is no impact on the code.
 
 ## Commands
 

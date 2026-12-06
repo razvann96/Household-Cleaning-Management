@@ -9,10 +9,12 @@ import { createAppI18n } from "@/i18n";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
 import roNav from "@/i18n/locales/nav/ro.json";
+import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
+import { useHouseholdStore } from "@/stores/household.js";
 import App from "../App.vue";
 
 // ApiError stays real: the stores import it.
@@ -189,5 +191,27 @@ describe("App shell", () => {
     );
     expect(router.currentRoute.value.name).toBe("rooms");
     expect(wrapper.get('[data-testid="sidebar"]').text()).toContain("Ana");
+  });
+  it("shows the profile error with a retry instead of the page, and the page once the retry loads the profile", async () => {
+    get.mockImplementation(async (path) =>
+      path === "/me" ? { householdIds: ["h1"] } : [],
+    );
+    const wrapper = await mountApp("/rooms");
+    // mount() made the app's Pinia the active one.
+    useHouseholdStore().state = "error";
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      roOnboarding.onboarding.profileError,
+    );
+    expect(wrapper.find("h1").exists()).toBe(false);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+
+    await wrapper.get('[data-testid="profile-retry"]').trigger("click");
+    await flushPromises();
+
+    expect(get).toHaveBeenCalledWith("/me");
+    expect(wrapper.find('[data-testid="profile-retry"]').exists()).toBe(false);
+    expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
   });
 });

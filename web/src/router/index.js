@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.js";
+import { useHouseholdStore } from "@/stores/household.js";
 
 // One shared placeholder until each page has its own view (TD-web-layout-shell-1).
 const placeholder = () => import("../views/PlaceholderView.vue");
@@ -63,6 +64,18 @@ export async function authGuard(to) {
   }
   if (to.name === "sign-in" && auth.user) {
     return { name: "today" };
+  }
+  if (to.meta.requiresAuth) {
+    const household = useHouseholdStore();
+    await household.ensureLoaded(auth.user.uid);
+    // A failed load proves nothing: App shows the error and a retry, never onboarding (R4).
+    if (
+      household.state === "loaded" &&
+      !household.currentId &&
+      to.name !== "onboarding"
+    ) {
+      return { name: "onboarding" };
+    }
   }
 }
 

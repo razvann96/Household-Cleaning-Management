@@ -26,6 +26,16 @@ onMounted(async () => {
 
 <template>
   <BasePage :title="t('pages.settings.title')">
+    <section class="mb-6">
+      <v-btn
+        to="/onboarding"
+        variant="tonal"
+        min-height="44"
+        data-testid="new-household"
+      >
+        {{ t("onboarding.newHousehold") }}
+      </v-btn>
+    </section>
     <!-- TODO(TD-web-layout-shell-2): member settings replace this page's lone status block. -->
     <section>
       <h2 class="text-h6 mb-2">{{ t("pages.settings.status.title") }}</h2>

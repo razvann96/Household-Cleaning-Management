@@ -73,6 +73,15 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: D37 changes (task-doc-updates records it)
 - Deviation from the plan: none
 
+## Increment 8: comments in `validation/rrule.js`
+
+- Commit: `e1a4cbf` docs(rrule): update comments after removing rrule from the source
+- Changes: `api/src/validation/rrule.js`: the header and the `toParts` comment no longer say that `rrule` reads the rule or INTERVAL; comments only
+- Decisions: none
+- Tests: none (comments only)
+- Review focus: none
+- Deviation from the plan: an eighth file, not in the plan. Why: the old comments were false once `nextOccurrenceDay` read INTERVAL and no source imported `rrule`. Impact: 4 comment lines, no behaviour change
+
 ## Commands
 
 | Command | Result |
@@ -81,7 +90,9 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | lint: `npm --prefix api run lint` | no problems |
 | `rrule` imports in `api/src` | none |
 
-Size: 334 added and 29 removed lines in 6 source files plus `package.json`, above the plan's 280 estimate and about 10% over the 300-line guide; the excess is comments and Prettier line wrapping, not extra features.
+## Size
+
+Deviation from the plan (estimate about 280 lines). `api/src` gains 274 code lines, 42 comment lines and some blank lines, and loses 26 lines, in 7 source files plus `package.json`. The code fits the budget of about 300 changed lines; the code plus comments is about 340. Why: the comments explain the rrule-compatible phase logic and the R6 rule. Impact: the user accepted the size on 2026-12-06; nothing was trimmed.
 
 ## Notes for testing
 

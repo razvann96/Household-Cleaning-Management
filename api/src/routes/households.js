@@ -10,10 +10,11 @@ import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
 import { buildCompletion, buildRoomCompletions } from "../completions.js";
-import { dayKey, dueState } from "../dates.js";
+import { addDays, dayKey, dueState, startOfDay } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { requireRole } from "../middleware/roles.js";
+import { buildPlan } from "../plan.js";
 import {
   isDay,
   parseCreateChoreBody,
@@ -90,7 +91,7 @@ function requireMember(householdStore) {
   };
 }
 
-export function createHouseholdsRouter({ householdStore, now }) {
+export function createHouseholdsRouter({ householdStore, userStore, now }) {
   const router = Router();
 
   router.param("householdId", requireMember(householdStore));
@@ -429,6 +430,35 @@ export function createHouseholdsRouter({ householdStore, now }) {
       chores = chores.filter((chore) => chore.due === due);
     }
     res.json(chores);
+  });
+
+  // The caller's plan for the household's today; a member without a profile gets the default budget.
+  router.get("/:householdId/plan/today", async (req, res) => {
+    const { timezone } = res.locals.household;
+    const at = now(); // once: every part of the plan sees the same instant
+    const day = dayKey(at, timezone);
+    const { householdId } = req.params;
+    const { uid } = req.user;
+    // Up to the next local midnight, not +24 h, because of summer-time days.
+    const [chores, completions, profile] = await Promise.all([
+      householdStore.listChores(householdId),
+      householdStore.listCompletionsBetween(
+        householdId,
+        startOfDay(day, timezone),
+        startOfDay(addDays(day, 1), timezone),
+      ),
+      userStore.getProfile(uid),
+    ]);
+    res.json(
+      buildPlan({
+        chores: chores.map((chore) => withDue(chore, at, timezone)),
+        completions,
+        uid,
+        timeBudget: profile?.timeBudget,
+        today: day,
+        timezone,
+      }),
+    );
   });
 
   // Any member writes chores, as rooms and appliances (D60).

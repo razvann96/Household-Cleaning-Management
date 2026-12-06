@@ -1,9 +1,9 @@
 ---
 task: onboarding-ui
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Onboarding from a home template
@@ -54,7 +54,7 @@ Write a setup store (VUE-2). It does not import the rooms or chores stores, beca
 const householdIds = ref([]);
 const state = ref("idle"); // idle | loading | loaded | error
 let loadedFor = null; // the uid whose profile is loaded; stores outlive sign-out (KI-auth-web-google-3)
-let pending = null;
+let pending = null; // a switch to another uid mid-load reuses it; unlikely, and the next call reloads
 const currentId = computed(() => householdIds.value.at(-1) ?? null);
 
 // Once per uid; a failed load runs again at the next call (R1, R4). Shares one in-flight promise.
@@ -102,7 +102,7 @@ if (to.meta.requiresAuth) {
 
 ### Step 5. App shell gate (R4)
 
-In `App.vue`, `showProfileError` is true when `auth.user`, `route.meta.requiresAuth` and `household.state === "error"` all hold. Then the shell shows `<BaseState type="error" :message="t('onboarding.profileError')" />` and a `v-btn` (`data-testid="profile-retry"`, at least 44 px high, VUE-6) instead of `<RouterView />`. The navigation stays. `retry()` runs:
+In `App.vue`, `showProfileError` is true when `auth.user`, `route.meta.requiresAuth` and `household.state === "error"` all hold. Then the shell shows `<BaseState type="error" :message="t('onboarding.profileError')" />` and a `v-btn` (`data-testid="profile-retry"`, at least 44 px high, VUE-6, `:loading="household.state === 'loading'"` so a double click sends one request) instead of `<RouterView />`. The navigation stays. `retry()` runs:
 
 ```javascript
 await household.ensureLoaded(auth.user.uid);
@@ -117,11 +117,13 @@ if (household.state === "loaded") {
 `OnboardingView.vue` uses `<script setup>` and `BasePage` with the title `onboarding.title`, and stays under about 160 lines (VUE-1). The template list, the selection, the name and the errors are local state (VUE-2: used by one component).
 
 - On mount: `get("/catalog/templates")`, sorted with `[...list].sort((a, b) => a.roomTypes.length - b.roomTypes.length)` (R5). The page shows `BaseState` loading, then `BaseState` error with `onboarding.error.templates` on failure.
-- Each template is a `v-col` (`cols="12" sm="4"`) holding a `v-card` with `tag="button" type="button"`, `:aria-pressed`, `min-height="44"` and `data-testid="template-<id>"`. Native buttons give keyboard use. The variant is `tonal` when selected and `outlined` otherwise. The card title is `templateName(id)`, which is `catalog.templates.<id>` when `te` finds it and the ID otherwise. The subtitle is `t("onboarding.rooms", roomTypes.length)`.
+- Each template is a `v-col` (`cols="12" sm="4"`) holding a clickable `v-card` (default `div`, not `tag="button"`: `v-card-title` is a `div`, which a `<button>` may not contain). It gets `role="button"`, `tabindex="0"` (VCard does not set one), `:aria-pressed`, `@click`, `@keydown.enter.prevent` and `@keydown.space.prevent` calling `choose(id)`, `min-height="44"` and `data-testid="template-<id>"`. The variant is `tonal` when selected and `outlined` otherwise. The card title is `templateName(id)`, which is `catalog.templates.<id>` when `te` finds it and the ID otherwise. The subtitle is `t("onboarding.rooms", roomTypes.length)`.
 - `choose(id)` sets `selected`, sets `name` to `templateName(id)` and clears both errors (R6). The `v-form` with `v-text-field` (`label` `onboarding.nameLabel`, `:error-messages`) and the create button (`:loading="pending"`) appear only after a choice.
 - `submit()`:
 
 ```javascript
+// Same limit as checkName in api/src/validation/households.js (MAX_NAME_LENGTH there).
+const MAX_NAME_LENGTH = 60; // top level of <script setup>
 const trimmed = name.value.trim();
 if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) { // as checkName in the API (VUE-7)
   nameError.value = "onboarding.error.name";
@@ -184,6 +186,7 @@ Manual checks, with the emulators, `seed:catalog`, `seed`, and no `VITE_DEMO_HOU
 - R2: sign in as `demo-apartment-1@example.com`. `/rooms` lists the demo apartment's rooms.
 - R3, R5–R8, R11: sign in as a new account → `/onboarding` lists Studio, the 2–3 room apartment and House. Choose House, keep the name and create → Rooms lists 11 rooms. DevTools shows the POST body with `locale` and the zone.
 - R10: from Settings, "New household" opens onboarding with a back link.
+- R5, R6: Tab to a template card, press Enter and then Space → the card is selected and the name field appears.
 - R4: stop the API and reload `/rooms` → the error and the retry button show and the path stays. Start the API and retry → Rooms. Check at 360 px.
 
 ## Placeholders and tech debt
@@ -208,4 +211,11 @@ TD-rooms-chores-views-1 is resolved. KI-chore-catalog-api-1 is handled on the cl
 
 ## Changes since the previous version
 
-None (version 1).
+Revision at the user's request; critique round 1 approved with four suggestions, all taken.
+
+| Suggestion | Change |
+| --- | --- |
+| Card as `<button>` holds a `div` | Step 6: clickable `v-card` with `role="button"`, `tabindex`, Enter/Space handlers; a keyboard manual check |
+| Name limit | Step 6: `MAX_NAME_LENGTH = 60` defined in the view, with a comment pointing to `checkName` |
+| `ensureLoaded` across uids | Step 2: one-line comment on `pending` |
+| Retry double click | Step 5: retry button `:loading` while the store loads |

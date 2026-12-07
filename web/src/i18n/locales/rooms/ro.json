@@ -69,7 +69,7 @@
           "importance": "Alege mică, normală sau mare.",
           "notify": "Alege niciodată, rezumat zilnic sau push.",
           "applianceType": "Alege un aparat din această cameră sau niciunul.",
-          "dueOn": "Alege o zi de azi până la 2 ani înainte.",
+          "dueOn": "Alege o zi de azi până peste cel mult 2 ani.",
           "save": "Treaba nu a putut fi salvată. Încearcă din nou mai târziu."
         }
       }

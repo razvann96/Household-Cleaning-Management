@@ -2,7 +2,7 @@
 task: appliance-delete-ui
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -64,13 +64,22 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: the watch runs before the render (flush `pre`), so the first open already has the items
 - Deviation from the plan: none
 
+## Increment 7: fix "F1" (test report round 1)
+
+- Commit: `6a0e16f` test(web): give the lazy rooms page time to load after sign-in
+- Changes: `web/src/views/__tests__/SignInView.spec.js`: "lands on the asked-for page after a successful sign-in": `vi.waitFor` gets `{ timeout: 10000 }`, the test a 15 s timeout; comment explains the cold-start import
+- Decisions: the test timeout is raised too, since Vitest's 5 s default would cut a 10 s wait; no production code changes (the failure is the test's 1 s default wait, not the redirect)
+- Tests: the changed test passes; whole web suite 109 passed
+- Review focus: only the timeouts change; the assertion is the same
+- Deviation from the plan: outside the plan, by the user's decision recorded in the test report (F1 fails on `main` too)
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix web run test:unit -- --run` | 109 passed, 0 failed |
-| lint: `npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | built (existing chunk-size warning) |
+| test: `npm --prefix web run test:unit -- --run` | 109 passed, 0 failed (round 2) |
+| lint: `npm --prefix web run lint` | no problems (round 2) |
+| build: `npm --prefix web run build` | built (existing chunk-size warning); not rerun in round 2, only a test file changed |
 
 The API is untouched; `npm --prefix api test` was not run (the plan runs it once before the push). The very first web run of the session had 2 failures that did not repeat in 6 later runs with or without changes; probably a timeout on a cold start, details not captured.
 

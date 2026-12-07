@@ -17,10 +17,11 @@ import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import App from "../App.vue";
 
-// ApiError stays real: the stores import it.
+// ApiError stays real: the stores import it. patch: a switcher with the profile loaded saves the language.
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  patch: vi.fn(),
 }));
 // No real Firebase (TEST-5): mountApp sets the signed-in user in the store directly.
 vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));

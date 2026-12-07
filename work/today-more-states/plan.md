@@ -1,9 +1,9 @@
 ---
 task: today-more-states
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Partly done, Skip, Postpone and "Did it yesterday" on Today
@@ -24,8 +24,8 @@ Each `PlanRow` gets a ⋮ `v-menu` (as `ChoreRow`, D96) with four actions. A new
 
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
-| 1 | `web/src/planActions.js` | create | pure: `completionBody(action, day, until)`, `noticeOf(action)`, `POSTPONE_PRESETS`, `postponeRange(day)` |
-| 2 | `web/src/components/PlanRow.vue` | modify | ⋮ menu with four items; emits `record(action)`; Done also disabled while pending |
+| 1 | `web/src/planActions.js` | create | pure: `completionBody(action, day, until)`, `noticeOf(action, until, locale)`, `formatDay`, `POSTPONE_PRESETS`, `postponeRange(day)` |
+| 2 | `web/src/components/PlanRow.vue` | modify | ⋮ menu with four items, disabled while pending; emits `record(action)` |
 | 3 | `web/src/components/PostponeDialog.vue` | create | presets, date field with range check, Cancel; emits `postpone(until)` |
 | 4 | `web/src/stores/plan.js` | modify | `complete(chore, body = { status: "done" })` |
 | 5 | `web/src/views/TodayView.vue` | modify | one `onRecord(chore, action, until?)`; dialog state; action-specific snackbar and 409 texts |
@@ -58,22 +58,31 @@ export function completionBody(action, day, until) {
 }
 ```
 
-`noticeOf(action)` returns the snackbar key: `today.notice.<action>` (`done` maps to the existing text moved under `notice`). A day key is shown with `formatDay(day, locale)`: `Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })` on `${day}T00:00:00Z`, so no zone shift (D99); also exported here.
+A day key is shown with `formatDay(day, locale)`: `Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })` on `${day}T00:00:00Z`, so no zone shift (D99). `formatDay` throws `RangeError` for a missing day, so only `noticeOf` calls it, and only when `until` is set (C1):
+
+```javascript
+// The snackbar's key and params; `day` only for Postpone, the one action with `until`.
+export function noticeOf(action, until, locale) {
+  const key = `today.notice.${action}`; // done | partial | skipped | postponed | yesterday
+  return until ? { key, params: { day: formatDay(until, locale) } } : { key, params: {} };
+}
+```
 
 ### Step 2. `PlanRow.vue`
 
-- Emits `done` (unchanged) and `record` with the action name.
-- After Done, a `v-menu` whose activator is a 44 × 44 icon `v-btn` with `<span aria-hidden="true">⋮</span>`, `aria-label` `t('rooms.chore.actionsLabel', { title })`, `data-testid="plan-actions"`, `:disabled="pending"` (R8).
+- Emits `done` (unchanged) and `record` with the action name. Done is already `:disabled="pending"`; unchanged.
+- After Done, a `v-menu` whose activator is a 44 × 44 icon `v-btn` with `<span aria-hidden="true">⋮</span>`, `aria-label` `t('rooms.chore.actionsLabel', { title })`, `data-testid="plan-actions"`, `:disabled="pending"` (R8, the only new disabled binding).
 - Items (`min-height="44"`), in order: Partly done (`partial`), Skip (`skipped`), Postpone… (`postponed`), Did it yesterday (`yesterday`); `data-testid="plan-<action>"`; each `@click="emit('record', action)"`. Render them from a local array of `{ action, key }`.
 
 ### Step 3. `PostponeDialog.vue`
 
 Modelled on `ChoreDeleteDialog` (`modelValue`, `update:modelValue`, `max-width="480"`). Props: `chore` (title), `day` (the plan's day). Emits `postpone(until)`.
 
+- `range = computed(() => (isDay(props.day) ? postponeRange(props.day) : null))`: the day is `undefined` before the first load, and `addDays(undefined, …)` throws, so nothing calls `addDays` without a day (critique suggestion).
 - On open (watch `modelValue`): `picked = ""`, `error = null`.
-- Card title `today.postpone.title` with the chore's title. Three preset buttons (44 px, `data-testid="postpone-<key>"`), each emits `postpone(addDays(day, days))` and closes.
-- `v-text-field type="date"` (`v-model="picked"`, `:min`/`:max` from `postponeRange(day)`, label `today.postpone.pick`, `:error-messages`), then Cancel and a "Postpone" confirm (`data-testid="postpone-confirm"`).
-- `confirm()`: when `!isDay(picked) || picked < min || picked > max`, set `error = t("today.postpone.range")` and send nothing (R4, VUE-7); else emit and close.
+- Card title `today.postpone.title` with the chore's title. Three preset buttons (44 px, `data-testid="postpone-<key>"`, `:disabled="!range"`), each emits `postpone(addDays(day, days))` and closes.
+- `v-text-field type="date"` (`v-model="picked"`, `:min="range?.min"`, `:max="range?.max"`, label `today.postpone.pick`, `:error-messages`), then Cancel and a "Postpone" confirm (`data-testid="postpone-confirm"`, `:disabled="!range"`).
+- `confirm()`: when `!range` return; when `!isDay(picked) || picked < range.min || picked > range.max`, set `error = t("today.postpone.range")` and send nothing (R4, VUE-7); else emit and close.
 - The dialog does not call the store; the view does (one place for pending, errors and the snackbar).
 
 ### Step 4. `plan.js`
@@ -86,12 +95,12 @@ Modelled on `ChoreDeleteDialog` (`modelValue`, `update:modelValue`, `max-width="
 - 409: `{ type: "info", key: action === "yesterday" ? "today.alreadyRecorded.yesterday" : "today.alreadyRecorded.today" }` (R7); other errors `today.error.complete` (R8, unchanged).
 - `@done="onRecord(chore, 'done')"`; `@record="(action) => onAction(chore, action)"`, where `onAction` opens the dialog for `postponed` (`postponing = chore`, `postponeOpen = true`) and calls `onRecord` otherwise. The dialog's `postpone(until)` calls `onRecord(postponing, "postponed", until)`.
 - `PostponeDialog` mounted once, outside the state branches next to the snackbar (a refresh never unmounts it), `:day="plan.plan?.day"`, always mounted with `chore` nullable (as `ChoreDeleteDialog`), so the close transition keeps its title.
-- Snackbar text: `t(noticeOf(done.action), { title: done.completion.chore.title, day: formatDay(done.until, locale) })`. Undo passes `done.completion` (R6).
+- Snackbar text: a computed `notice = noticeOf(done.action, done.until, locale.value)`, then `t(notice.key, { title: done.completion.chore.title, ...notice.params })`; `until` is `undefined` for every action except Postpone, so no day is formatted then (C1). Undo passes `done.completion` (R6).
 - Keep the file under about 200 lines (VUE-1); the mapping lives in `planActions.js`.
 
 ### Step 6. Translations
 
-Move `today.completed` to `today.notice.done`; replace `today.alreadyDone` by `today.alreadyRecorded.{today,yesterday}`; add `today.actions.{partial,skipped,postponed,yesterday}`, `today.notice.{partial,skipped,postponed,yesterday}`, `today.postpone.{title,tomorrow,in3,nextWeek,pick,range,confirm,cancel}`. Same keys in both files (VUE-5). EN examples: "Partly done", "Skip", "Postpone…", "Did it yesterday"; "{title}: partly done", "{title} skipped", "{title} postponed to {day}", "{title} recorded for yesterday"; "Something was already recorded for this chore today." / "…yesterday."; "Pick a day from tomorrow to 30 days ahead."
+Move `today.completed` to `today.notice.done`; replace `today.alreadyDone` by `today.alreadyRecorded.{today,yesterday}`; add `today.actions.{partial,skipped,postponed,yesterday}`, `today.notice.{partial,skipped,postponed,yesterday}`, `today.postpone.{title,tomorrow,in3,nextWeek,pick,range,confirm,cancel}`. Same keys in both files (VUE-5). `today.error.complete` now serves every action: EN text becomes neutral, "The chore could not be recorded. Try again."; RO ("Treaba nu a putut fi marcată…") already fits and stays. EN examples: "Partly done", "Skip", "Postpone…", "Did it yesterday"; "{title}: partly done", "{title} skipped", "{title} postponed to {day}", "{title} recorded for yesterday"; "Something was already recorded for this chore today." / "…yesterday."; "Pick a day from tomorrow to 30 days ahead."
 
 ## Interfaces and data
 
@@ -103,9 +112,9 @@ Move `today.completed` to `today.notice.done`; replace `today.alreadyDone` by `t
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `web/src/__tests__/planActions.spec.js` | `completionBody` for all five actions with day 2026-12-07 (`on: "2026-12-06"`; `until` passed through); `postponeRange("2026-12-31")` crosses the year (`2027-01-01` … `2027-01-30`) | R2–R5 | new |
+| T1 | `web/src/__tests__/planActions.spec.js` | `completionBody` for all five actions with day 2026-12-07 (`on: "2026-12-06"`; `until` passed through); `postponeRange("2026-12-31")` crosses the year (`2027-01-01` … `2027-01-30`); `noticeOf("skipped", undefined, "en")` returns empty params without throwing (C1) | R2–R6 | new |
 | T2 | `web/src/views/__tests__/TodayView.spec.js` | a plan row and a later row each open a ⋮ with the four items; the button's `aria-label` is `rooms.chore.actionsLabel` with the title | R1 | new |
-| T3 | same | Skip: one POST `{ status: "skipped" }`, row leaves, plan fetched again, snackbar "skipped" text | R3, R6 | new |
+| T3 | same | Skip: one POST `{ status: "skipped" }`, row leaves, plan fetched again, snackbar shows the "skipped" text (a notice without `until`, C1) | R3, R6 | new |
 | T4 | same | Partly done: POST `{ status: "partial" }` without `minutes` | R2 | new |
 | T5 | same | Postpone → "In 3 days": POST `until: "2026-12-10"`; snackbar names the day; Undo sends the DELETE with the returned ID and refetches | R4, R6 | new |
 | T6 | same | Postpone with a picked day `2027-01-07` (+31): no POST, the field shows the range error | R4 | new |
@@ -137,4 +146,9 @@ Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix web run lint`
 
 ## Changes since the previous version
 
-—
+| Item | Change |
+| --- | --- |
+| C1 | `noticeOf(action, until, locale)` returns `{ key, params }` and formats the day only when `until` is set (Step 1 snippet, Step 5); T1 checks a notice without `until`, T3 the Skip snackbar |
+| Suggestion: dialog day | `PostponeDialog` computes the range only when `day` is a day key; presets and confirm disabled until then (Step 3) |
+| Suggestion: error text | EN `today.error.complete` made neutral ("could not be recorded"); RO already neutral (Step 6) |
+| Suggestion: Done pending | Step 2 and Files: Done is already disabled while pending; only ⋮ gets `:disabled` |

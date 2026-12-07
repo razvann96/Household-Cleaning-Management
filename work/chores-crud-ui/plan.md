@@ -19,7 +19,7 @@ The Room page gets a chores section component (`RoomChores.vue`) with an "Add ch
 - `api/src/db/households.js:751` `byNextDueAt`: by `nextDueAt`, `null` last, ties keep order (D28).
 - `web/src/components/ApplianceFormDialog.vue`: the dialog pattern to follow (D88): reset on open, `pending` guard, translated field messages, general `BaseState` error.
 - `web/src/stores/chores.js` already requests `GET /households/:id` (time zone); `rooms.js` imports `chores.js`.
-- Vuetify 4.3.6 `VSelect` renders an item whose `value` is `null` as selected when the model is `null` (`lib/composables/list-items.js:100`), so the shared pool is `{ value: null }`, no sentinel.
+- Vuetify 4.3.6 `VSelect` renders an item whose `value` is `null` as selected when the model is `null` (`lib/composables/list-items.js:100`), and `VSelect.js:129` wraps a `null` model as `[null]`, so the shared pool is `{ value: null }`, no sentinel. If T4 shows otherwise, use a sentinel that `ID_PATTERN` (`[A-Za-z0-9_-]`) cannot match, such as `":pool"`, mapped to `null` in the helper.
 
 ## Files
 
@@ -41,46 +41,43 @@ The Room page gets a chores section component (`RoomChores.vue`) with an "Add ch
 - `toForm(chore)`: `null` → `{ title: "", repeat: "elastic", everyDays: "7", minutes: "15", assignee: null }` (R1); a chore → `repeat` = its `recurrence.type`, `everyDays` = `String(everyDays ?? 7)`, `minutes` as a string, `assignee ?? null`. Numbers are strings because `v-text-field type="number"` gives strings; no clamping control, so 0 and 241 reach the check (R2).
 - `checkForm(form, members)` returns `{ field: translationKey }`, empty when valid; `newChoreBody(roomId, form)` returns exactly `{ title, roomId, recurrence, minutes, assignee }` with `assignee: null` explicit (R3); `choreChanges(chore, form)` returns only the changed core fields, never `recurrence` for a fixed chore (R5, R6).
 
+`checkForm` uses named limits as the API (`MAX_TITLE_LENGTH = 80`, `MAX_EVERY_DAYS = 365`, `MAX_MINUTES = 240`, JS-1) and `inRange(text, min, max)`: `String(text).trim() !== ""`, then `Number(text)` with `Number.isInteger` and the bounds (JS-3); the assignee must be `null` or `Object.hasOwn(members, assignee)`. `ERROR` (exported) maps each field to `rooms.chore.form.error.<field>`; `recurrence` is `{ type: "once" }` or `{ type: "elastic", everyDays: Number(form.everyDays) }`. Every `if` has braces; Prettier wraps long lines.
+
 ```javascript
-const inRange = (text, min, max) => {
-  const n = Number(text);
-  return String(text).trim() !== "" && Number.isInteger(n) && n >= min && n <= max;
-};
-// The same rules as api/src/validation/chores.js (VUE-7); `fixed` is never edited here (R6).
-export function checkForm(form, members) {
-  const errors = {};
-  const title = form.title.trim();
-  if (title.length < 1 || title.length > 80) errors.title = ERROR.title;
-  if (form.repeat === "elastic" && !inRange(form.everyDays, 1, 365)) errors.everyDays = ERROR.everyDays;
-  if (!inRange(form.minutes, 1, 240)) errors.minutes = ERROR.minutes;
-  if (form.assignee !== null && !Object.hasOwn(members, form.assignee)) errors.assignee = ERROR.assignee;
-  return errors;
-}
+// Only what differs from the stored chore (R5); a fixed rule is never sent (R6).
 export function choreChanges(chore, form) {
   const next = newChoreBody(chore.room.id, form);
-  const changes = {};
-  if (next.title !== chore.title) changes.title = next.title;
   const old = chore.recurrence;
-  if (old?.type !== "fixed" && (next.recurrence.type !== old?.type || next.recurrence.everyDays !== old?.everyDays)) changes.recurrence = next.recurrence;
-  if (next.minutes !== chore.minutes) changes.minutes = next.minutes;
-  if (next.assignee !== (chore.assignee ?? null)) changes.assignee = next.assignee;
+  const changes = {};
+  if (next.title !== chore.title) {
+    changes.title = next.title;
+  }
+  const repeatChanged =
+    next.recurrence.type !== old?.type ||
+    next.recurrence.everyDays !== old?.everyDays;
+  if (old?.type !== "fixed" && repeatChanged) {
+    changes.recurrence = next.recurrence;
+  }
+  // minutes and assignee (chore.assignee ?? null) follow the title's pattern
   return changes;
 }
 ```
-
-`ERROR` maps each field to `rooms.chore.form.error.<field>`; `recurrence` is `{ type: "once" }` or `{ type: "elastic", everyDays: Number(form.everyDays) }`. Lines over 80 characters are wrapped by Prettier.
 
 ### Step 2. Stores
 
 `chores.js`: add `members = ref({})`, set in `load()` from `household.members ?? {}` (test mocks answer only `timezone`), cleared in `reset()`; `choresPath()` as `roomsPath` in `rooms.js`. `useRoomsStore()` is called inside `create`, never at setup level (the two stores import each other).
 
 ```javascript
-// As byNextDueAt in api/src/db/households.js (D28); `== null` also covers fixtures without the field.
+// As byNextDueAt in api/src/db/households.js (D28); `?? null` also covers fixtures without the field.
 function dueOrder(a, b) {
-  if (a.nextDueAt == null || b.nextDueAt == null) {
-    return (a.nextDueAt == null) - (b.nextDueAt == null); // never-due last
+  const [first, second] = [a.nextDueAt ?? null, b.nextDueAt ?? null];
+  if (first === second) {
+    return 0;
   }
-  return a.nextDueAt < b.nextDueAt ? -1 : a.nextDueAt > b.nextDueAt ? 1 : 0;
+  if (first === null || second === null) {
+    return first === null ? 1 : -1; // never-due last
+  }
+  return first < second ? -1 : 1; // ISO strings of one format compare as dates
 }
 // The answered chore replaces its old copy at its due position; sort is stable, so ties keep their order.
 function place(chore) {
@@ -119,11 +116,17 @@ Props `modelValue`, `room`, `chore` (null = add). State: `form` (from `toForm` o
 ```javascript
 const API_FIELDS = { title: "title", recurrence: "everyDays", minutes: "minutes", assignee: "assignee" };
 async function submit() {
-  if (pending.value) return; // Enter submits again while saving (one request at a time, R7)
+  if (pending.value) {
+    return; // Enter submits again while saving (one request at a time, R7)
+  }
   errors.value = checkForm(form.value, chores.members);
-  if (Object.keys(errors.value).length) return; // no request (R2)
+  if (Object.keys(errors.value).length > 0) {
+    return; // no request (R2)
+  }
   const body = props.chore ? choreChanges(props.chore, form.value) : newChoreBody(props.room.id, form.value);
-  if (props.chore && !Object.keys(body).length) return close(); // nothing changed (R5)
+  if (Object.keys(body).length === 0) {
+    return close(); // an edit without change (R5); a new chore's body is never empty
+  }
   pending.value = true;
   errorKey.value = null;
   try {
@@ -132,13 +135,16 @@ async function submit() {
   } catch (error) {
     const named = Object.keys(error instanceof ApiError ? error.fields : {}).filter((key) => API_FIELDS[key]);
     // The API's text is developer text (VUE-5); roomId, body, 409, 404 and network get the general message.
-    if (named.length) errors.value = Object.fromEntries(named.map((key) => [API_FIELDS[key], ERROR[API_FIELDS[key]]]));
-    else errorKey.value = "rooms.chore.form.error.save";
-  } finally { pending.value = false; }
+    if (named.length > 0) {
+      errors.value = Object.fromEntries(named.map((key) => [API_FIELDS[key], ERROR[API_FIELDS[key]]]));
+    } else {
+      errorKey.value = "rooms.chore.form.error.save";
+    }
+  } finally {
+    pending.value = false;
+  }
 }
 ```
-
-`ERROR` is exported from `choreForm.js`.
 
 ### Step 5. `RoomChores.vue` and `RoomView.vue`
 
@@ -170,7 +176,7 @@ Under `rooms.chore`: `once`, `fixed`, `edit`, `editLabel`, `add`, and `form.{ ad
 | T9 | same | POST answered 409: general message, dialog open, list and `choreCount` unchanged; PATCH answered 400 `fields.minutes`: message next to minutes | R7 | new |
 | T10 | `web/src/components/__tests__/ChoreRow.spec.js` | once → "One-off", fixed → "On fixed days" | R8 | modified: "shows no recurrence text for a recurrence that is not elastic" is replaced, because R8 changes that requirement (TEST-7) |
 
-`mockApi` in `RoomView.spec.js` answers the household with `members` too; the existing tests stay unchanged otherwise.
+`mockApi` in `RoomView.spec.js` answers the household with `members` too. The first RoomView test reads the row with `wrapper.get("li").text()` and `toContain`, so the new Edit text does not break it; no other existing test changes.
 
 Commands: test and lint from `AGENTS.md` (`npm --prefix api test && npm --prefix web run test:unit -- --run`, `npm --prefix api run lint && npm --prefix web run lint`), `npm --prefix web run build`. R9 check: `(Get-Content web/src/views/RoomView.vue).Count` → at most about 200 (expected about 195).
 
@@ -185,8 +191,8 @@ No new placeholders: fields left out keep the API defaults or their stored value
 
 ## Size
 
-- Counting: added and changed lines; lines moved verbatim from `RoomView.vue` count once (in `RoomChores.vue`). Estimate: `choreForm.js` ~65, `ChoreFormDialog.vue` ~150, `RoomChores.vue` ~45, `ChoreRow.vue` +18, `chores.js` +35, `rooms.js` +8, `RoomView.vue` ~5 → about 325 lines of code in 7 files, plus about 25 lines in each of the 2 locale files (9 files).
-- Increment budget: at the edge of "about 300" (code ~8 % over), within 10 files; no new runtime dependency. If the dialog grows past about 160 lines, move the members' item list into `choreForm.js` (`assigneeItems(members)`).
+- Counting: added and changed lines; lines moved verbatim from `RoomView.vue` count once (in `RoomChores.vue`). Estimate: `choreForm.js` ~70, `ChoreFormDialog.vue` ~175 (`ApplianceFormDialog.vue` is 158 lines with two fields), `RoomChores.vue` ~45, `ChoreRow.vue` +18, `chores.js` +40, `rooms.js` +8, `RoomView.vue` ~5 → about 360 lines of code in 7 files, plus about 25 lines in each of the 2 locale files (9 files).
+- Increment budget: about 20 % over "about 300" lines (as the scope's own breakdown, about 375 before moved lines); within 10 files; no new runtime dependency. The design is already the smallest that meets R1–R9; a smaller increment needs a scope split (for example R4–R6, edit, into its own task), which is the user's decision.
 
 ## Risks
 

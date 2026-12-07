@@ -1,11 +1,27 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { ApiError, get } from "@/api/http.js";
+import { ApiError, get, patch, post } from "@/api/http.js";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useRoomsStore } from "@/stores/rooms.js";
+
+const choresPath = () => `/households/${useHouseholdStore().currentId}/chores`;
+
+// As byNextDueAt in api/src/db/households.js (D28); `?? null` also covers fixtures without the field.
+function dueOrder(a, b) {
+  const [first, second] = [a.nextDueAt ?? null, b.nextDueAt ?? null];
+  if (first === second) {
+    return 0;
+  }
+  if (first === null || second === null) {
+    return first === null ? 1 : -1; // never-due last
+  }
+  return first < second ? -1 : 1; // ISO strings of one format compare as dates
+}
 
 export const useChoresStore = defineStore("chores", () => {
   const chores = ref([]);
   const timezone = ref(null); // the household's zone: dates are shown in it (D29)
+  const members = ref({}); // uid → { name, role }: the assignee choices
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null);
 
@@ -28,6 +44,7 @@ export const useChoresStore = defineStore("chores", () => {
       ]);
       chores.value = choreList;
       timezone.value = household.timezone;
+      members.value = household.members ?? {};
       errorStatus.value = null;
       state.value = "loaded";
     } catch (error) {
@@ -70,10 +87,37 @@ export const useChoresStore = defineStore("chores", () => {
     );
   }
 
+  // The answered chore takes its old copy's place (or joins the end), then moves to its due
+  // position: sort is stable, so an edit that keeps the due date keeps the row where it was.
+  function place(chore) {
+    const known = chores.value.some((old) => old.id === chore.id);
+    const next = known
+      ? chores.value.map((old) => (old.id === chore.id ? chore : old))
+      : [...chores.value, chore];
+    chores.value = next.sort(dueOrder);
+  }
+
+  // The writes reject with the ApiError and change nothing when the request fails (R7).
+  async function create(body) {
+    const chore = await post(choresPath(), body);
+    place(chore);
+    // Called here, not at setup: the two stores import each other.
+    useRoomsStore().countChores(chore.room.id, 1); // the Rooms card (R3)
+    return chore;
+  }
+
+  // An edit can move nextDueAt (D71), so the answer is placed again (R5).
+  async function update(id, changes) {
+    const chore = await patch(`${choresPath()}/${id}`, changes);
+    place(chore);
+    return chore;
+  }
+
   // After a household switch: the previous household's chores never show (R8).
   function reset() {
     chores.value = [];
     timezone.value = null;
+    members.value = {};
     state.value = "idle";
     errorStatus.value = null;
   }
@@ -81,10 +125,13 @@ export const useChoresStore = defineStore("chores", () => {
   return {
     chores,
     timezone,
+    members,
     state,
     errorStatus,
     load,
     byRoom,
+    create,
+    update,
     renameRoom,
     renameAppliance,
     dropRoom,

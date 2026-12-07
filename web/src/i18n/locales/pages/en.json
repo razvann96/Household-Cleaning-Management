@@ -6,6 +6,36 @@
     "history": { "title": "History" },
     "settings": {
       "title": "Settings",
+      "preferences": {
+        "title": "My time and reminders",
+        "intro": "How many minutes you can give to chores each day. Switch a day off when you are not home.",
+        "days": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        },
+        "available": "Available",
+        "availableOn": "Available on {day}",
+        "minutesLabel": "Minutes on {day}",
+        "minutesSuffix": "min",
+        "digestTime": "Daily summary time",
+        "digestHint": "When you get the summary of the day's chores.",
+        "save": "Save",
+        "saved": "Saved.",
+        "retry": "Try again",
+        "loadError": "Your preferences could not be loaded.",
+        "saveError": "Your preferences could not be saved. Try again.",
+        "languageError": "The language could not be saved to your profile.",
+        "errors": {
+          "minutes": "Give whole minutes from 0 to 600.",
+          "digestTime": "Give a time as HH:MM.",
+          "timeBudget": "The time budget is not valid. Check every day."
+        }
+      },
       "status": {
         "title": "System status",
         "checking": "Checking the API…",

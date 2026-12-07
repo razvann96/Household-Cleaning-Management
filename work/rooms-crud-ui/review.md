@@ -1,31 +1,27 @@
 ---
 task: rooms-crud-ui
 artifact: review
-round: 1
+round: 2
 plan_version: 1
-reviewed_commit: ea2e8e6    # HEAD when the review started
+reviewed_commit: 4e8253c    # HEAD when the review started
 verdict: approved   # approved | changes-requested
 ---
 
-# Code review: rooms-crud-ui, round 1
+# Code review: rooms-crud-ui, round 2
 
 ## Reviewed
 
-- `git diff main...ea2e8e6`: 18 files, +1151 / -15 lines (web code, tests and translations 13 files +709 / -15; the rest task files)
+- `git diff main...4e8253c`: 19 files, +1237 / -15 lines (web code, tests and translations 13 files +724 / -15; the rest task files); new since round 1: `bac5c3b`, `f5968f3`, `4e8253c`
 - build: built (existing chunk-size warning only); test: 94 passed, 0 failed (18 files); lint: no problems
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `568b3d5` | 1. HTTP client | conforms; T1 also checks the query is kept and no body is sent |
-| 2 | `a9f4f3e` | 2. Chores store | conforms; copies, not mutation (JS-8); `room?.id` safe for chores without a room |
-| 3 | `754e5c2` | 3. Rooms store | conforms to the snippet; stores change only after the awaited request (R9); `roomsPath` at module level is justified |
-| 4 | `c716237` | 8. Translations | conforms; same keys in ro/en (`locales.spec`); 3 plural forms; order change justified |
-| 5 | `8328d78` | 4. RoomFormDialog + 7. RoomsView | conforms; critique suggestion taken (`pickType` keeps a typed name); merged steps justified (dialog tested through RoomsView); see F2 |
-| 6 | `f8e8a14` | 6. RoomView (rename) | conforms; dialogs outside the state branches (R7) |
-| 7 | `6a7619d` | 5. RoomDeleteDialog + 6. RoomView (delete) | conforms; `cascade` from the count shown; `deleting` emitted on every failure; `leaving` in `loading`/`notFound`; T11 observes every `h1` |
-| — | `12aa4d7`, `e919a94`, `ea2e8e6` | dev log | size overrun (378 vs ~300 lines, Prettier formatting, no extra scope) recorded and accepted by the user; every component under 200 lines (VUE-1) |
+| 1–7 | `568b3d5` … `6a7619d` | plan steps 1–8 | reviewed in round 1, unchanged since |
+| 8 | `bac5c3b` | F1 | conforms; `enableAutoUnmount(afterEach)` in both specs, `innerHTML` cleanup kept for the overlay container |
+| 9 | `f5968f3` | F2 | conforms in behaviour: in create mode nothing autofocuses, Vuetify 4.3.6 `VDialog` focuses its content on `after-enter`, so the first Tab reaches the type select; see F3 for the comment |
+| — | `4e8253c` | dev log | round 2 entries, size updated (379 lines) |
 
 Every plan step has an increment; every deviation is justified in `dev-log.md`.
 
@@ -33,20 +29,20 @@ Every plan step has an increment; every deviation is justified in `dev-log.md`.
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | nit | `web/src/views/__tests__/RoomView.spec.js:85`, `RoomsView.spec.js:78` | The specs now mount with `attachTo: document.body`, but cleanup only clears `document.body.innerHTML`; the Vue apps (and Vuetify overlay listeners) stay mounted between tests | TEST-4 | Optional: `enableAutoUnmount(afterEach)` from `@vue/test-utils` (or `wrapper.unmount()`) next to the existing cleanup |
-| F2 | nit | `web/src/components/RoomFormDialog.vue:122` | In create mode `autofocus` puts the focus on the name field, after the required type select that must be filled first | VUE-6 | Optional: autofocus the name only in rename mode (`:autofocus="!!room"`); check in task-testing |
-
-Checked without findings: error mapping (`fields.name` vs everything else, no API text shown, VUE-5/VUE-7); the 409 retry path keeps the dialog mounted through the chores reload and never cascades without the cascade wording shown (R7); delete after unmount uses the captured router (R8); the API's `?cascade=true` exact match, `checkName` 1–60 trimmed, `checkLocale` and `listChores` (all chores, so the shown count matches the API's 409 check); writes only through the stores and `http.js` (VUE-2, VUE-3, SEC-12); 44 px buttons (VUE-6); no debug output or dead code.
+| F3 | nit | `web/src/components/RoomFormDialog.vue:118` | The comment says the dialog focuses its first field, the type; `VDialog.onAfterEnter` focuses the dialog content (`contentEl`), not the select (the dev log repeats the claim) | JS-5 | Optional: "Create: no autofocus, so Tab starts at the type, which is picked first." |
 
 ## Previous findings
 
-None (round 1).
+| ID | Status | Notes |
+| --- | --- | --- |
+| F1 | fixed | `bac5c3b` |
+| F2 | fixed | `f5968f3`; focus order still a manual check in task-testing |
 
 ## Tech debt
 
 - Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (no placeholders; none in the diff)
-- Accepted as debt in this review: none (F1, F2 are optional nits)
+- Accepted as debt in this review: none (F3 is an optional nit)
 
 ## Decision
 
-approved: continue with task-testing. Manual checks carried over: Cancel focus on opening the delete dialog, 360 px layout of both dialogs, no scrim or scroll lock left on `/rooms` after a delete, and F2.
+approved: continue with task-testing. Manual checks carried over: Cancel focus on opening the delete dialog, 360 px layout of both dialogs, no scrim or scroll lock left on `/rooms` after a delete; F2: the add room dialog opens with no field focused and Tab reaches the type first, the rename dialog focuses the name.

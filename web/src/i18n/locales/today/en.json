@@ -1,0 +1,19 @@
+{
+  "today": {
+    "summary": "{left} of {budget} min left · {used} min done",
+    "done": "Done",
+    "doneLabel": "Done: {title}",
+    "later": "If you have more time ({n})",
+    "empty": "Nothing due today.",
+    "noneFits": "No chore fits the time left today.",
+    "retry": "Try again",
+    "completed": "{title} done",
+    "undo": "Undo",
+    "alreadyDone": "This chore was already done today.",
+    "error": {
+      "load": "Today's plan could not be loaded.",
+      "complete": "The chore could not be marked done. Try again.",
+      "undo": "The check-off could not be undone. Try again."
+    }
+  }
+}

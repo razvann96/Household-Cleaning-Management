@@ -71,4 +71,5 @@ The API is unchanged; its suite did not run.
 - Add: "Add appliance" → pick a type (the name fills in) → Save; the chip and the type's catalog chores appear. With all 15 types the button is disabled.
 - Rename: click a chip → Rename → the field shows the shown name → Save; the chip and the room's chores of that appliance show the new name.
 - Manual checks from the plan: the chip menu by keyboard (Enter opens it, arrows move); the 360 px layout of the chips, the button and the dialog.
+- Watch the type select during an add: the room is replaced before the chores reload, so the picked type leaves the select's items while the dialog is still open; the select may briefly show the raw key (`dishwasher`). Not visible in jsdom.
 - No Delete in the chip menu yet: appliance-delete-ui adds it.

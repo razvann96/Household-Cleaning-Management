@@ -4,7 +4,7 @@ artifact: pr
 branch: appliance-delete-ui
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/25
 ---
 
 # feat(web): delete a room's appliance from its page

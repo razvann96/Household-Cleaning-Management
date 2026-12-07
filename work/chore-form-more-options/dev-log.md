@@ -2,7 +2,7 @@
 task: chore-form-more-options
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -63,6 +63,42 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Tests: T6 add: collapsed, then medium/normal/digest/None selected, items None, Fridge, Old oven, nine-field POST. T7 edit: stored values and hint "Dec 1, 2026"; importance-only PATCH; re-open collapsed; picked day PATCHes `{ dueOn }` and the row's badge goes Overdue → Upcoming (critique suggestion 5). T8 oven + due day in the POST; the answer carries `appliance: { type: "oven", name: "Old oven" }`, and the oven's delete dialog says 1 chore (suggestion 4). T9 past day: section re-collapsed by the user opens again with the message, no POST. T10 fixed chore PATCH 400 `dueOn`: section opens with the translated message
 - Review focus: T9 and T10 collapse the section before saving, so they fail without the watch (checked once by disabling it)
 - Deviation from the plan: the production diff is 385 changed lines in 8 files (333 without the locale files), over the ~300 budget; the section is 151 lines, prettier writing one prop per line. The user accepted this budget overrun. Separately, the dialog is 213 lines, over VUE-1's ~200, though only bindings, the reset, the check context and the watch were added (critique suggestion 3 not met); getting under 200 needs a split of the dialog (for example the repeat block), left to the code review
+
+## Increment 7: finding F3 (round 2)
+
+- Commit: `ef05687` refactor(web): share the effort and importance levels
+- Changes: `web/src/choreForm.js`: `LEVELS` exported; `web/src/components/ChoreMoreOptions.vue`: imports it, local copy removed
+- Decisions: none
+- Tests: none new; T1 and T6 cover the levels
+- Review focus: none
+- Deviation from the plan: none
+
+## Increment 8: finding F4 (round 2)
+
+- Commit: `fd47c5d` fix(web): reword the Romanian due day error
+- Changes: `web/src/i18n/locales/rooms/ro.json`: `error.dueOn` is "Alege o zi de azi până peste cel mult 2 ani."
+- Decisions: the reviewer's wording
+- Tests: `locales.spec.js` (same keys)
+- Review focus: none
+- Deviation from the plan: none
+
+## Increment 9: finding F2 (round 2)
+
+- Commit: `54b15d9` fix(web): name the effort and importance toggles on screen
+- Changes: `web/src/components/ChoreMoreOptions.vue`: a caption with the field name above each toggle; the toggle gets `role="group"` and `aria-labelledby` the caption (ids from `useId()`) instead of `aria-label`; `web/src/views/__tests__/RoomView.spec.js`: T6 checks both captions and their link to the toggles
+- Decisions: Vuetify's button group has no role, so `role="group"` is added for the name to be announced; the visible text is the accessible name, so one translation key serves both
+- Tests: T6 extended: the captions read "Effort" and "Importance" and their ids are the toggles' `aria-labelledby`
+- Review focus: caption outside `v-input`, so the error message still sits under the toggle
+- Deviation from the plan: none
+
+## Increment 10: finding F1 (round 2)
+
+- Commit: `5439e64` refactor(web): move the chore repeat fields out of the dialog
+- Changes: `web/src/components/ChoreRepeatFields.vue` (new, 45 lines): the fixed chore's text, the repeat toggle and the "every days" field, with `defineModel` for `repeat` and `everyDays` and props `fixed`, `error`; `web/src/components/ChoreFormDialog.vue`: uses it, 213 → 184 lines (VUE-1)
+- Decisions: the component gets only the `everyDays` error key, not the whole error map; markup and test ids unchanged
+- Tests: none new; the existing repeat, fixed chore and `everyDays` tests in `RoomView.spec.js` pass unchanged
+- Review focus: behaviour unchanged (moved markup)
+- Deviation from the plan: one new file (9 production files in total); about 50 more changed production lines, past the budget the user already accepted for this task
 
 ## Commands
 

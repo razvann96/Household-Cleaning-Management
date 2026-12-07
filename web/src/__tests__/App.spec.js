@@ -1,8 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { createPinia } from "pinia";
+import { createPinia, setActivePinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { signOut as firebaseSignOut } from "firebase/auth";
+import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { get } from "@/api/http.js";
 import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
@@ -12,7 +12,7 @@ import roNav from "@/i18n/locales/nav/ro.json";
 import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
-import { routes } from "@/router";
+import { authGuard, routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import App from "../App.vue";
@@ -35,7 +35,8 @@ const originalWidth = window.innerWidth;
 const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
 
 // useDisplay() reads window.innerWidth when the plugin is created; jsdom has no layout.
-async function mountApp(path = "/", width = 1280) {
+// With guard, the real guard runs, so it loads the profile as in the app; Firebase reports ANA.
+async function mountApp(path = "/", width = 1280, { guard = false } = {}) {
   Object.defineProperty(window, "innerWidth", {
     value: width,
     configurable: true,
@@ -44,6 +45,11 @@ async function mountApp(path = "/", width = 1280) {
   const pinia = createPinia();
   useAuthStore(pinia).user = ANA;
   const router = createRouter({ history: createMemoryHistory(), routes });
+  if (guard) {
+    onAuthStateChanged.mockImplementation((_auth, callback) => callback(ANA));
+    setActivePinia(pinia); // the guard calls the stores outside a component
+    router.beforeEach(authGuard);
+  }
   router.push(path);
   await router.isReady();
   const wrapper = mount(App, {
@@ -159,6 +165,50 @@ describe("App shell", () => {
 
     expect(wrapper.get("h1").text()).toBe(roPages.pages.rooms.title);
     expect(document.documentElement.lang).toBe("ro");
+  });
+
+  it("applies the profile's language once the guard loads it, over the saved choice", async () => {
+    localStorage.setItem("household-cleaning.locale", "ro");
+    get.mockImplementation(async (path) =>
+      path === "/me" ? { householdIds: ["h1"], locale: "en" } : [],
+    );
+
+    const wrapper = await mountApp("/rooms", 1280, { guard: true });
+
+    expect(navLinks(wrapper, "sidebar").map((l) => l.text())).toEqual([
+      enNav.nav.today,
+      enNav.nav.rooms,
+      enNav.nav.history,
+      enNav.nav.settings,
+    ]);
+    expect(document.documentElement.lang).toBe("en");
+    expect(localStorage.getItem("household-cleaning.locale")).toBe("en");
+  });
+
+  it("applies the profile's language again when the same user signs in after choosing Romanian on the sign-in page", async () => {
+    get.mockImplementation(async (path) =>
+      path === "/me" ? { householdIds: ["h1"], locale: "en" } : [],
+    );
+    const wrapper = await mountApp("/rooms", 1280, { guard: true });
+    const router = wrapper.vm.$router;
+    expect(document.documentElement.lang).toBe("en");
+
+    await wrapper.get('[data-testid="sign-out"]').trigger("click");
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe("sign-in"),
+    );
+    await flushPromises();
+    await languageButton(wrapper, "ro").trigger("click");
+    expect(document.documentElement.lang).toBe("ro");
+
+    // What signIn leaves behind: the same user in the store, then SignInView navigates on.
+    useAuthStore().user = ANA;
+    await router.push("/rooms");
+    await flushPromises();
+
+    expect(get.mock.calls.filter(([path]) => path === "/me")).toHaveLength(2);
+    expect(document.documentElement.lang).toBe("en");
+    expect(wrapper.get("h1").text()).toBe(enPages.pages.rooms.title);
   });
 
   it("shows the signed-in user's name, and signing out lands on the sign-in page without the navigation", async () => {

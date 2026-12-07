@@ -75,7 +75,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 ## Size
 
-Production code: 378 added lines in 7 files (333 code, 25 blank, 20 comment), plus 46 translation lines in 2 files (9 files in all, as the plan counted them), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 146, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
+Production code: 378 added lines in 7 files (333 code, 25 blank, 20 comment), plus 42 translation lines in 2 files (9 files in all, as the plan counted them), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 146, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
 
 ## Commands
 

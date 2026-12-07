@@ -28,6 +28,16 @@
     },
     "add": "Add room",
     "actions": { "rename": "Rename", "delete": "Delete" },
+    "appliances": {
+      "add": "Add appliance",
+      "form": {
+        "addTitle": "Add an appliance",
+        "renameTitle": "Rename appliance",
+        "type": "Appliance type",
+        "name": "Appliance name",
+        "error": "The appliance could not be saved. Try again later."
+      }
+    },
     "form": {
       "createTitle": "Add a room",
       "renameTitle": "Rename room",

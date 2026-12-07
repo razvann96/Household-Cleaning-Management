@@ -30,6 +30,16 @@
     },
     "add": "Adaugă o cameră",
     "actions": { "rename": "Redenumește", "delete": "Șterge" },
+    "appliances": {
+      "add": "Adaugă aparat",
+      "form": {
+        "addTitle": "Adaugă un aparat",
+        "renameTitle": "Redenumește aparatul",
+        "type": "Tipul aparatului",
+        "name": "Numele aparatului",
+        "error": "Aparatul nu a putut fi salvat. Încearcă din nou mai târziu."
+      }
+    },
     "form": {
       "createTitle": "Adaugă o cameră",
       "renameTitle": "Redenumește camera",

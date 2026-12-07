@@ -35,6 +35,23 @@
       "confirm": "Amână",
       "cancel": "Renunță"
     },
+    "room": {
+      "open": "Bifează o cameră",
+      "title": "Bifează o cameră",
+      "room": "Camera",
+      "noRooms": "Nicio treabă încă.",
+      "loadError": "Treburile nu au putut fi încărcate.",
+      "statusLabel": "Starea pentru {title}",
+      "minutes": "Timp total (min, opțional)",
+      "minutesRange": "Scrie un număr întreg de la 0 la 600.",
+      "save": "Salvează",
+      "cancel": "Renunță",
+      "error": {
+        "save": "Camera nu a putut fi înregistrată. Încearcă din nou."
+      },
+      "notice": "{room}: făcute: {done}, sărite: {skipped}",
+      "noticeAlready": "{room}: făcute: {done}, sărite: {skipped}, deja înregistrate azi: {already}"
+    },
     "error": {
       "load": "Planul de azi nu a putut fi încărcat.",
       "complete": "Treaba nu a putut fi marcată. Încearcă din nou.",

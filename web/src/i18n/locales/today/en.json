@@ -35,6 +35,23 @@
       "confirm": "Postpone",
       "cancel": "Cancel"
     },
+    "room": {
+      "open": "Check off a room",
+      "title": "Check off a room",
+      "room": "Room",
+      "noRooms": "No chores yet.",
+      "loadError": "The chores could not be loaded.",
+      "statusLabel": "Status of {title}",
+      "minutes": "Total time (min, optional)",
+      "minutesRange": "Give a whole number from 0 to 600.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "error": {
+        "save": "The room could not be recorded. Try again."
+      },
+      "notice": "{room}: {done} done, {skipped} skipped",
+      "noticeAlready": "{room}: {done} done, {skipped} skipped, {already} already recorded today"
+    },
     "error": {
       "load": "Today's plan could not be loaded.",
       "complete": "The chore could not be recorded. Try again.",

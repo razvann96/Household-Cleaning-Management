@@ -5,7 +5,7 @@ import { addDays, isDay } from "@/days.js";
 const MAX_TITLE_LENGTH = 80;
 const MAX_EVERY_DAYS = 365;
 const MAX_MINUTES = 240;
-const LEVELS = [1, 2, 3]; // effort and importance
+export const LEVELS = [1, 2, 3]; // effort and importance
 export const NOTIFY = ["never", "digest", "push"];
 export const MAX_DAYS_AHEAD = 730;
 // The fields of the "More options" section: an error on one of them opens it.

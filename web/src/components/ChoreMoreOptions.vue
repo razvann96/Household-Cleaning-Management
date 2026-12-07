@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { applianceLabel } from "@/applianceLabel.js";
-import { MAX_DAYS_AHEAD, NOTIFY } from "@/choreForm.js";
+import { LEVELS, MAX_DAYS_AHEAD, NOTIFY } from "@/choreForm.js";
 import { addDays } from "@/days.js";
 
 // The chore dialog's collapsible "More options" section; the dialog owns the values and the errors.
@@ -23,7 +23,6 @@ const props = defineProps({
 
 const { t, te, locale } = useI18n();
 
-const LEVELS = [1, 2, 3];
 const EFFORT_LABELS = ["effortLight", "effortMedium", "effortHeavy"];
 const IMPORTANCE_LABELS = [
   "importanceLow",

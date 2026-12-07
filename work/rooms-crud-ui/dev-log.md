@@ -2,7 +2,7 @@
 task: rooms-crud-ui
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -73,9 +73,27 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: `confirm()` after unmount (the store drop unmounts the dialog via `v-if="room"`; navigation uses the captured router); `emit("deleting", false)` on every failure; `cascade` comes from the count the user saw
 - Deviation from the plan: size only: the dialog is 103 lines against about 80 planned (see Size, accepted by the user)
 
+## Increment 8: review F1 (unmount after each test)
+
+- Commit: `bac5c3b` test(web): unmount the room views after each test
+- Changes: `RoomView.spec.js`, `RoomsView.spec.js`: `enableAutoUnmount(afterEach)` after the existing `innerHTML` cleanup
+- Decisions: the `innerHTML` cleanup stays (it also removes Vuetify's overlay container)
+- Tests: no new test; both specs pass, 15 tests, no Vue warnings
+- Review focus: none
+- Deviation from the plan: none (fix round, requested by the user)
+
+## Increment 9: review F2 (focus in the add room dialog)
+
+- Commit: `f5968f3` fix(web): focus the room type first in the add room dialog
+- Changes: `components/RoomFormDialog.vue`: `:autofocus="!!room"` on the name field, with a comment; in create mode `VDialog` focuses its first field, the type select
+- Decisions: no unit test: jsdom runs no dialog transition, so the focus is a manual check (as R6)
+- Tests: existing T5–T10 pass unchanged
+- Review focus: none
+- Deviation from the plan: none (fix round, requested by the user)
+
 ## Size
 
-Production code: 378 added lines in 7 files (333 code, 25 blank, 20 comment), plus 42 translation lines in 2 files (9 files in all, as the plan counted them), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 146, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
+Production code: 378 added lines (379 after round 2) in 7 files (333 code, 25 blank, 20 comment), plus 42 translation lines in 2 files (9 files in all, as the plan counted them), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 147 after round 2, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
 
 ## Commands
 
@@ -91,5 +109,6 @@ The API is unchanged; its suite was not rerun (plan).
 
 - Start the emulators, the API and the web app (`AGENTS.md`, start); sign in and finish onboarding so the household has rooms.
 - Manual checks from the plan: Cancel has the focus when the delete dialog opens (jsdom runs no transition); both dialogs at 360 px.
+- Review F2: the add room dialog opens with the focus on the room type; the rename dialog on the name.
 - Critique suggestion: after a delete, check that no scrim or scroll lock stays on `/rooms`.
 - Rename in Romanian and English, add a room of each language, and delete a room with and without chores.

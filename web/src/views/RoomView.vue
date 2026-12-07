@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { applianceLabel } from "@/applianceLabel.js";
 import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
@@ -55,15 +56,7 @@ onMounted(() => {
   chores.load();
 });
 
-// The given name, else the catalog name of the type, else the type itself.
-function applianceLabel({ type, name }) {
-  if (name) {
-    return name;
-  }
-  return te(`catalog.appliances.${type}`)
-    ? t(`catalog.appliances.${type}`)
-    : type;
-}
+const label = (appliance) => applianceLabel(appliance, { t, te });
 
 // A room holds each catalog type at most once (the API answers 409).
 const freeTypes = computed(() =>
@@ -126,7 +119,7 @@ function openDelete(appliance) {
               class="appliance-chip"
               :data-testid="`appliance-${appliance.type}`"
             >
-              {{ applianceLabel(appliance) }}
+              {{ label(appliance) }}
             </v-chip>
           </template>
           <v-list>
@@ -174,7 +167,7 @@ function openDelete(appliance) {
         v-model="applianceFormOpen"
         :room="room"
         :appliance="selected"
-        :label="selected ? applianceLabel(selected) : ''"
+        :label="selected ? label(selected) : ''"
         :types="freeTypes"
       />
       <!-- Always mounted, as ApplianceFormDialog, so the open watch and after-enter run on the first open too. -->
@@ -182,7 +175,7 @@ function openDelete(appliance) {
         v-model="deleteApplianceOpen"
         :room="room"
         :appliance="toDelete"
-        :label="toDelete ? applianceLabel(toDelete) : ''"
+        :label="toDelete ? label(toDelete) : ''"
       />
     </template>
   </BasePage>

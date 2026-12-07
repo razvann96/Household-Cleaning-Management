@@ -7,6 +7,7 @@ import {
   newChoreBody,
   toForm,
 } from "@/choreForm.js";
+import { addDays, todayIn } from "@/days.js";
 
 const MEMBERS = { u1: { name: "Ana", role: "owner" } };
 const CHORE = {
@@ -92,5 +93,13 @@ describe("choreForm", () => {
       apiFieldErrors({ recurrence: "x" }, { ...form, repeat: "once" }),
     ).toEqual({});
     expect(apiFieldErrors({ roomId: "x" }, form)).toEqual({});
+  });
+
+  it("todayIn gives the household zone's day and addDays turns the year", () => {
+    // Noon UTC is already the next day at UTC+14.
+    expect(
+      todayIn("Pacific/Kiritimati", new Date("2026-12-07T12:00:00Z")),
+    ).toBe("2026-12-08");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   });
 });

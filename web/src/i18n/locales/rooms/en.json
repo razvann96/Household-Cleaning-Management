@@ -25,6 +25,27 @@
       "title": "Room not found",
       "message": "This room does not exist in your household.",
       "back": "Back to Rooms"
+    },
+    "add": "Add room",
+    "actions": { "rename": "Rename", "delete": "Delete" },
+    "form": {
+      "createTitle": "Add a room",
+      "renameTitle": "Rename room",
+      "type": "Room type",
+      "name": "Room name",
+      "save": "Save",
+      "cancel": "Cancel",
+      "error": {
+        "name": "The name must have between 1 and 60 characters.",
+        "save": "The room could not be saved. Try again later."
+      }
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "message": "The room has no chores. | Its {n} chore will be deleted too. | Its {n} chores will be deleted too.",
+      "confirm": "Delete room | Delete room and {n} chore | Delete room and {n} chores",
+      "cancel": "Cancel",
+      "error": "The room could not be deleted. Try again later."
     }
   }
 }

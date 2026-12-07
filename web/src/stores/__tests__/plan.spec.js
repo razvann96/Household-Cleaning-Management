@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, get, post } from "@/api/http.js";
+import { ApiError, del, get, post } from "@/api/http.js";
 import { useHouseholdStore } from "../household.js";
 import { usePlanStore } from "../plan.js";
 
@@ -134,5 +134,71 @@ describe("plan store", () => {
 
     expect(ids(store)).toEqual(["c2"]);
     expect(store.isPending("c2")).toBe(false);
+  });
+
+  describe("a room", () => {
+    const ROOM_PATH = "/households/h1/rooms/k/completions";
+    const completionOf = (id, status = "done") => ({
+      id: `${id}--2026-12-07`,
+      chore: { id },
+      room: { id: "k" },
+      status,
+    });
+    const deletePath = (id) =>
+      `/households/h1/chores/${id}/completions/${id}--2026-12-07`;
+
+    it("posts the room's body, drops the answered chores and fetches the plan again; a second call while it runs sends nothing", async () => {
+      const store = usePlanStore();
+      get.mockResolvedValue(planOf([chore("c1"), chore("c2"), chore("c3")]));
+      await store.load();
+      const answer = deferred();
+      post.mockReturnValue(answer.promise);
+      get.mockResolvedValue(planOf([chore("c3")]));
+      const body = {
+        chores: [
+          { id: "c1", status: "done" },
+          { id: "c2", status: "skipped" },
+        ],
+        minutes: 45,
+      };
+
+      const first = store.completeRoom("k", body);
+      const second = await store.completeRoom("k", body);
+
+      expect(second).toBeNull();
+      expect(store.roomPending).toBe(true);
+      expect(post).toHaveBeenCalledExactlyOnceWith(ROOM_PATH, body);
+      answer.resolve({
+        completions: [completionOf("c1"), completionOf("c2", "skipped")],
+        chores: [],
+        skipped: [],
+      });
+      await first;
+
+      expect(store.roomPending).toBe(false);
+      expect(ids(store)).toEqual(["c3"]);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("undoes every completion one by one: a 404 counts as undone, a failure does not stop the rest, one refresh, then one rejection", async () => {
+      const store = usePlanStore();
+      get.mockResolvedValue(planOf([]));
+      await store.load();
+      del
+        .mockRejectedValueOnce(new ApiError(404, "Completion not found"))
+        .mockRejectedValueOnce(new ApiError(500, "boom"))
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        store.undoAll(["c1", "c2", "c3"].map((id) => completionOf(id))),
+      ).rejects.toThrow("could not be undone");
+
+      expect(del.mock.calls).toEqual([
+        [deletePath("c1")],
+        [deletePath("c2")],
+        [deletePath("c3")],
+      ]);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -92,8 +92,30 @@ export const usePlanStore = defineStore("plan", () => {
     }
   }
 
+  const roomPending = ref(false);
+
+  // One room request at a time (R7): null while one is running. The answered chores leave at once (D102).
+  // A failed POST rejects with the ApiError and changes nothing (R10).
+  async function completeRoom(roomId, body) {
+    if (roomPending.value) {
+      return null;
+    }
+    roomPending.value = true;
+    try {
+      const answer = await post(
+        `${householdPath()}/rooms/${roomId}/completions`,
+        body,
+      );
+      answer.completions.forEach(({ chore }) => drop(chore.id));
+      refresh(); // not awaited, as in complete()
+      return answer;
+    } finally {
+      roomPending.value = false;
+    }
+  }
+
   // A 404 means the completion is already gone: it counts as undone (R8).
-  async function undo(completion) {
+  async function remove(completion) {
     try {
       await del(
         `${householdPath()}/chores/${completion.chore.id}/completions/${completion.id}`,
@@ -103,16 +125,38 @@ export const usePlanStore = defineStore("plan", () => {
         throw error;
       }
     }
+  }
+
+  async function undo(completion) {
+    await remove(completion);
     await refresh();
+  }
+
+  // Sequential: every DELETE is a transaction on the same month's stats document, so parallel
+  // ones would contend. A failure does not stop the rest (R9); one refresh, then one rejection.
+  async function undoAll(completions) {
+    let failed = false;
+    for (const completion of completions) {
+      await remove(completion).catch(() => {
+        failed = true;
+      });
+    }
+    await refresh();
+    if (failed) {
+      throw new Error("Some completions could not be undone");
+    }
   }
 
   return {
     plan,
     state,
     errorStatus,
+    roomPending,
     load,
     complete,
+    completeRoom,
     undo,
+    undoAll,
     isPending,
   };
 });

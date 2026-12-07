@@ -49,23 +49,23 @@ function dropAppliance(roomId, type) {
 
 ### Step 2. Rooms store: `removeAppliance`
 
-After `renameAppliance`, add and export. The DELETE answers 204 with no body, so the room is rebuilt locally; nothing changes before the request succeeds (the `await` throws first).
+After `renameAppliance`, add and export. The DELETE answers 204 with no body, so the room is rebuilt locally; nothing changes before the request succeeds (the `await` throws first). A `map`, as `remove` filters, so a room gone meanwhile (household switch) cannot throw after a successful delete.
 
 ```js
 async function removeAppliance(roomId, type, { cascade }) {
   await del(`${appliancesPath(roomId)}/${type}${cascade ? "?cascade=true" : ""}`);
-  const room = roomById(roomId);
-  replaceRoom({
-    ...room,
-    appliances: room.appliances.filter((item) => item.type !== type),
-  });
+  rooms.value = rooms.value.map((room) =>
+    room.id === roomId
+      ? { ...room, appliances: room.appliances.filter((item) => item.type !== type) }
+      : room,
+  );
   useChoresStore().dropAppliance(roomId, type);
 }
 ```
 
 ### Step 3. Locale keys
 
-Add `rooms.appliances.delete` to both files (same keys; Cancel reuses `rooms.delete.cancel`):
+Add `rooms.appliances.delete` to both files (same keys; Cancel reuses `rooms.delete.cancel`). The `\|` below is Markdown escaping: the JSON values use a plain `|`.
 
 | Key | en | ro |
 | --- | --- | --- |
@@ -176,6 +176,8 @@ Resolves TD-appliances-crud-ui-F1 (task-doc-updates marks it closed).
 
 - About 60 lines duplicated from `RoomDeleteDialog` (chosen in scope): accepted; a shared dialog is a later refactor if a third delete appears.
 - A chore whose `appliance` is `null` or missing must never match: `?.type` against a string type never equals `undefined`; T1 keeps `c3`.
+- The stores update before `close()`, so the fading dialog may show the 0-chore wording for one frame: accepted (the room dialog drops its chores the same way before navigating).
+- A failed reload after a 409 (R6) leaves the rooms and chores lists unchanged; only `chores.state` becomes `error`, so the page behind the open dialog shows its load error, as in the room flow.
 - After a successful delete `toDelete` still holds the removed appliance: the dialog is closed and its count is 0, so nothing shows; the next Delete click replaces it.
 
 ## Changes since the previous version

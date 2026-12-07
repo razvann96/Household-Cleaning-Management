@@ -14,7 +14,31 @@
       "effort": "Effort {n}/3",
       "every": "Every {interval}",
       "lastDone": "Last done {date}",
-      "neverDone": "Never done"
+      "neverDone": "Never done",
+      "once": "One-off",
+      "fixed": "On fixed days",
+      "edit": "Edit",
+      "editLabel": "Edit {title}",
+      "add": "Add chore",
+      "form": {
+        "addTitle": "Add a chore",
+        "editTitle": "Edit chore",
+        "title": "Chore",
+        "repeat": "Repeat",
+        "repeatElastic": "Every N days",
+        "repeatOnce": "One-off",
+        "everyDays": "Every how many days",
+        "minutes": "Minutes",
+        "assignee": "Who does it",
+        "pool": "Shared pool",
+        "error": {
+          "title": "The chore must have between 1 and 80 characters.",
+          "everyDays": "Give a whole number of days from 1 to 365.",
+          "minutes": "Give a whole number of minutes from 1 to 240.",
+          "assignee": "Pick a member of the household or the shared pool.",
+          "save": "The chore could not be saved. Try again later."
+        }
+      }
     },
     "due": {
       "overdue": "Overdue",

@@ -16,7 +16,31 @@
       "effort": "Efort {n}/3",
       "every": "La fiecare {interval}",
       "lastDone": "Ultima dată: {date}",
-      "neverDone": "Niciodată făcută"
+      "neverDone": "Niciodată făcută",
+      "once": "O singură dată",
+      "fixed": "În zile fixe",
+      "edit": "Editează",
+      "editLabel": "Editează {title}",
+      "add": "Adaugă o treabă",
+      "form": {
+        "addTitle": "Adaugă o treabă",
+        "editTitle": "Editează treaba",
+        "title": "Treaba",
+        "repeat": "Repetare",
+        "repeatElastic": "La fiecare N zile",
+        "repeatOnce": "O singură dată",
+        "everyDays": "La câte zile",
+        "minutes": "Minute",
+        "assignee": "Cine o face",
+        "pool": "Oricine (comun)",
+        "error": {
+          "title": "Treaba trebuie să aibă între 1 și 80 de caractere.",
+          "everyDays": "Dă un număr întreg de zile, de la 1 la 365.",
+          "minutes": "Dă un număr întreg de minute, de la 1 la 240.",
+          "assignee": "Alege un membru al locuinței sau „Oricine (comun)”.",
+          "save": "Treaba nu a putut fi salvată. Încearcă din nou mai târziu."
+        }
+      }
     },
     "due": {
       "overdue": "Întârziată",

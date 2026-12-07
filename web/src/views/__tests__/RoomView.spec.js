@@ -11,6 +11,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, del, get, patch, post } from "@/api/http.js";
 import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
+import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
@@ -251,6 +252,15 @@ describe("RoomView", () => {
       await click(field("save"));
     }
 
+    // Every test uses the first row's menu: inBody takes the first match.
+    async function openMenu(wrapper, action) {
+      await click(wrapper.get('[data-testid="chore-actions"]'));
+      await click(inBody(`[data-testid="${action}-chore"]`));
+    }
+
+    const deleteDialogOpen = (wrapper) =>
+      wrapper.findComponent(ChoreDeleteDialog).props("modelValue");
+
     it("opens an empty chore dialog from Add chore in a room without chores", async () => {
       mockApi({ chores: [] });
       const wrapper = await mountView("a");
@@ -327,7 +337,7 @@ describe("RoomView", () => {
       const wrapper = await mountView("a");
       await flushPromises();
 
-      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await openMenu(wrapper, "edit");
       expect(input("title").element.value).toBe("Defrost it all");
       expect(input("days").element.value).toBe("7");
       expect(input("minutes").element.value).toBe("15");
@@ -341,7 +351,7 @@ describe("RoomView", () => {
       expect(wrapper.get("li").text()).toContain("20 min");
       expect(wrapper.get('[data-testid="due-badge"]').text()).toBe("Today");
 
-      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await openMenu(wrapper, "edit");
       await save();
 
       expect(patch).toHaveBeenCalledOnce();
@@ -358,7 +368,7 @@ describe("RoomView", () => {
       const wrapper = await mountView("a");
       await flushPromises();
 
-      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await openMenu(wrapper, "edit");
       expect(field("fixed").text()).toContain(en.rooms.chore.fixed);
       expect(
         document.body.querySelector('[data-testid="chore-repeat-elastic"]'),
@@ -398,7 +408,7 @@ describe("RoomView", () => {
       const wrapper = await mountView("a");
       await flushPromises();
 
-      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await openMenu(wrapper, "edit");
       await input("minutes").setValue("30");
       await save();
 
@@ -407,6 +417,104 @@ describe("RoomView", () => {
       );
       expect(document.body.textContent).not.toContain("developer text");
       expect(useChoresStore().chores).toEqual([CHORE]);
+    });
+    it("opens a menu labelled with the chore's title, with Edit and Delete", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      const actions = wrapper.get('[data-testid="chore-actions"]');
+      expect(actions.attributes("aria-label")).toBe(
+        "Actions for Defrost it all",
+      );
+      await click(actions);
+
+      expect(inBody('[data-testid="edit-chore"]').text()).toBe(
+        en.rooms.chore.edit,
+      );
+      expect(inBody('[data-testid="delete-chore"]').text()).toBe(
+        en.rooms.actions.delete,
+      );
+    });
+
+    describe("delete", () => {
+      const others = [
+        { ...CHORE, id: "c2", title: "Wipe the hob" },
+        { ...CHORE, id: "c3", title: "Mop the floor" },
+      ];
+
+      async function mountWithThree() {
+        mockApi({
+          rooms: [{ ...ROOM, choreCount: 3 }],
+          chores: [CHORE, ...others],
+        });
+        const wrapper = await mountView("a");
+        await flushPromises();
+        return wrapper;
+      }
+
+      async function confirmDelete(wrapper) {
+        await openMenu(wrapper, "delete");
+        await click(inBody('[data-testid="confirm-chore-delete"]'));
+      }
+
+      it("deletes a chore after confirming: one DELETE, the row and the room's count without a reload", async () => {
+        del.mockResolvedValue(null);
+        const wrapper = await mountWithThree();
+
+        await openMenu(wrapper, "delete");
+        expect(document.body.textContent).toContain("Delete Defrost it all?");
+        expect(inBody('[data-testid="chore-delete-message"]').text()).toBe(
+          en.rooms.chore.delete.message,
+        );
+        // The focus on Cancel is checked by hand: the dialog's after-enter does not fire in jsdom.
+        const cancel = wrapper
+          .findComponent(ChoreDeleteDialog)
+          .findAllComponents({ name: "VBtn" })
+          .find((button) => button.text() === en.rooms.delete.cancel);
+        await click(cancel);
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(del).not.toHaveBeenCalled();
+
+        await confirmDelete(wrapper);
+
+        expect(del).toHaveBeenCalledExactlyOnceWith("/households/h1/chores/c1");
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(wrapper.findAll("li")).toHaveLength(2);
+        expect(wrapper.text()).not.toContain("Defrost it all");
+        expect(useRoomsStore().roomById("a").choreCount).toBe(2);
+        // The first load's three requests (rooms, chores, household): no reload after the delete.
+        expect(get).toHaveBeenCalledTimes(3);
+      });
+
+      it("treats a 404 as deleted: the dialog closes, the row goes and the count drops", async () => {
+        del.mockRejectedValue(new ApiError(404, "chore not found"));
+        const wrapper = await mountWithThree();
+
+        await confirmDelete(wrapper);
+
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(wrapper.findAll("li")).toHaveLength(2);
+        expect(useRoomsStore().roomById("a").choreCount).toBe(2);
+        expect(document.body.textContent).not.toContain(
+          en.rooms.chore.delete.error,
+        );
+      });
+
+      it("keeps the dialog open with the error and changes nothing when the DELETE answers 500", async () => {
+        del.mockRejectedValue(new ApiError(500, "boom"));
+        const wrapper = await mountWithThree();
+
+        await confirmDelete(wrapper);
+
+        expect(deleteDialogOpen(wrapper)).toBe(true);
+        expect(document.body.textContent).toContain(
+          en.rooms.chore.delete.error,
+        );
+        expect(wrapper.findAll("li")).toHaveLength(3);
+        expect(useChoresStore().chores).toHaveLength(3);
+        expect(useRoomsStore().roomById("a").choreCount).toBe(3);
+      });
     });
   });
 

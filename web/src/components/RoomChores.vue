@@ -1,11 +1,12 @@
 <script setup>
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
 import { useChoresStore } from "@/stores/chores.js";
 
-// The chores section of the Room page: the list, Add chore and the add/edit dialog.
+// The chores section of the Room page: the list, Add chore, the add/edit dialog and the delete dialog.
 defineProps({
   room: { type: Object, required: true },
 });
@@ -14,10 +15,17 @@ const { t } = useI18n();
 const chores = useChoresStore();
 const formOpen = ref(false);
 const selected = ref(null); // the chore being edited; null means add
+const deleteOpen = ref(false);
+const toDelete = ref(null); // kept after close, so the title stays during the leave transition
 
 function openForm(chore = null) {
   selected.value = chore;
   formOpen.value = true;
+}
+
+function openDelete(chore) {
+  toDelete.value = chore;
+  deleteOpen.value = true;
 }
 </script>
 
@@ -30,6 +38,7 @@ function openForm(chore = null) {
       :chore="chore"
       :timezone="chores.timezone"
       @edit="openForm(chore)"
+      @delete="openDelete(chore)"
     />
   </ul>
   <p v-else>{{ t("rooms.noChores") }}</p>
@@ -42,7 +51,9 @@ function openForm(chore = null) {
   >
     {{ t("rooms.chore.add") }}
   </v-btn>
-  <!-- Always mounted, so the open watch runs on the first open too. A chore save never
-       reloads the chores store, so this branch stays shown while the dialog is open. -->
+  <!-- Always mounted, outside the list's v-if: the open watch runs on the first open too, and
+       the delete dialog stays when the last row goes. A chore save or delete never reloads the
+       chores store, so this branch stays shown while a dialog is open. -->
   <ChoreFormDialog v-model="formOpen" :room="room" :chore="selected" />
+  <ChoreDeleteDialog v-model="deleteOpen" :chore="toDelete" />
 </template>

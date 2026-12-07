@@ -18,8 +18,14 @@
       "once": "One-off",
       "fixed": "On fixed days",
       "edit": "Edit",
-      "editLabel": "Edit {title}",
       "add": "Add chore",
+      "actionsLabel": "Actions for {title}",
+      "delete": {
+        "title": "Delete {title}?",
+        "message": "The chore will be deleted. Its history of completions stays.",
+        "confirm": "Delete chore",
+        "error": "The chore could not be deleted. Try again later."
+      },
       "form": {
         "addTitle": "Add a chore",
         "editTitle": "Edit chore",

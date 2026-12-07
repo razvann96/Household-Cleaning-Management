@@ -20,8 +20,14 @@
       "once": "O singură dată",
       "fixed": "În zile fixe",
       "edit": "Editează",
-      "editLabel": "Editează {title}",
       "add": "Adaugă o treabă",
+      "actionsLabel": "Acțiuni pentru {title}",
+      "delete": {
+        "title": "Ștergi {title}?",
+        "message": "Treaba va fi ștearsă. Istoricul ei de realizări rămâne.",
+        "confirm": "Șterge treaba",
+        "error": "Treaba nu a putut fi ștearsă. Încearcă din nou mai târziu."
+      },
       "form": {
         "addTitle": "Adaugă o treabă",
         "editTitle": "Editează treaba",

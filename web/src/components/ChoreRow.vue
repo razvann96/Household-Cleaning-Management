@@ -7,7 +7,7 @@ const props = defineProps({
   timezone: { type: String, default: null },
 });
 
-const emit = defineEmits(["edit"]);
+const emit = defineEmits(["edit", "delete"]);
 
 const { t, locale } = useI18n();
 
@@ -57,15 +57,37 @@ const lastDone = computed(() => {
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
       <v-spacer />
-      <v-btn
-        variant="text"
-        min-height="44"
-        :aria-label="t('rooms.chore.editLabel', { title: chore.title })"
-        data-testid="edit-chore"
-        @click="emit('edit')"
-      >
-        {{ t("rooms.chore.edit") }}
-      </v-btn>
+      <v-menu>
+        <template #activator="{ props: menu }">
+          <v-btn
+            v-bind="menu"
+            icon
+            variant="text"
+            width="44"
+            height="44"
+            :aria-label="t('rooms.chore.actionsLabel', { title: chore.title })"
+            data-testid="chore-actions"
+          >
+            <span aria-hidden="true">⋮</span>
+          </v-btn>
+        </template>
+        <v-list>
+          <v-list-item
+            min-height="44"
+            data-testid="edit-chore"
+            @click="emit('edit')"
+          >
+            {{ t("rooms.chore.edit") }}
+          </v-list-item>
+          <v-list-item
+            min-height="44"
+            data-testid="delete-chore"
+            @click="emit('delete')"
+          >
+            {{ t("rooms.actions.delete") }}
+          </v-list-item>
+        </v-list>
+      </v-menu>
     </div>
     <div class="text-body-2 text-medium-emphasis">
       {{ t("rooms.chore.minutes", { n: chore.minutes }) }} ·

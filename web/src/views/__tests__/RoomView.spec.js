@@ -11,6 +11,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, del, get, patch, post } from "@/api/http.js";
 import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
+import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
@@ -62,6 +63,8 @@ const CHORE = {
   due: "overdue",
 };
 
+const MEMBERS = { u1: { name: "Ana", role: "owner" } };
+
 function mockApi({ rooms = [ROOM], chores = [CHORE] } = {}) {
   get.mockImplementation(async (path) => {
     if (path === "/households/h1/rooms") {
@@ -69,7 +72,7 @@ function mockApi({ rooms = [ROOM], chores = [CHORE] } = {}) {
     }
     return path === "/households/h1/chores"
       ? chores
-      : { timezone: "Europe/Bucharest" };
+      : { timezone: "Europe/Bucharest", members: MEMBERS };
   });
 }
 
@@ -231,6 +234,180 @@ describe("RoomView", () => {
     );
     expect(useRoomsStore().roomById("a")).toEqual(ROOM);
     expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms/a");
+  });
+
+  describe("chores", () => {
+    const field = (name) => inBody(`[data-testid="chore-${name}"]`);
+    const input = (name) => inBody(`[data-testid="chore-${name}"] input`);
+    const choreDialogOpen = (wrapper) =>
+      wrapper.findComponent(ChoreFormDialog).props("modelValue");
+
+    async function click(target) {
+      await target.trigger("click");
+      await flushPromises();
+    }
+
+    async function save() {
+      await click(field("save"));
+    }
+
+    it("opens an empty chore dialog from Add chore in a room without chores", async () => {
+      mockApi({ chores: [] });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(en.rooms.noChores);
+      await click(wrapper.get('[data-testid="add-chore"]'));
+
+      expect(input("title").element.value).toBe("");
+      expect(input("days").element.value).toBe("7");
+      expect(input("minutes").element.value).toBe("15");
+      const select = wrapper
+        .findComponent(ChoreFormDialog)
+        .findComponent(VSelect);
+      expect(select.props("modelValue")).toBeNull();
+      expect(
+        inBody(
+          '[data-testid="chore-assignee"] .v-select__selection-text',
+        ).text(),
+      ).toBe(en.rooms.chore.form.pool);
+      expect(select.props("items").map((item) => item.value)).toEqual([
+        null,
+        "u1",
+      ]);
+    });
+
+    it("adds a chore: one POST with the five fields, the row and the room's count without a reload", async () => {
+      mockApi({ rooms: [{ ...ROOM, choreCount: 1 }] });
+      post.mockResolvedValue({
+        ...CHORE,
+        id: "c9",
+        title: "Wipe the hob",
+        lastDoneAt: null,
+        due: "today",
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Wipe the hob");
+      await save();
+
+      expect(post).toHaveBeenCalledExactlyOnceWith("/households/h1/chores", {
+        title: "Wipe the hob",
+        roomId: "a",
+        recurrence: { type: "elastic", everyDays: 7 },
+        minutes: 15,
+        assignee: null,
+      });
+      expect(choreDialogOpen(wrapper)).toBe(false);
+      const row = wrapper.findAll("li").at(1);
+      expect(row.text()).toContain("Wipe the hob");
+      expect(row.get('[data-testid="due-badge"]').text()).toBe("Today");
+      expect(useRoomsStore().roomById("a").choreCount).toBe(2);
+      expect(get).toHaveBeenCalledTimes(3); // the first load only
+    });
+
+    it("shows the title message and sends nothing for an empty title", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await save();
+
+      expect(field("title").text()).toContain(en.rooms.chore.form.error.title);
+      expect(post).not.toHaveBeenCalled();
+      expect(choreDialogOpen(wrapper)).toBe(true);
+    });
+
+    it("edits a chore: the dialog is prefilled, only the changed minutes are sent, and no change sends nothing", async () => {
+      mockApi();
+      patch.mockResolvedValue({ ...CHORE, minutes: 20, due: "today" });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="edit-chore"]'));
+      expect(input("title").element.value).toBe("Defrost it all");
+      expect(input("days").element.value).toBe("7");
+      expect(input("minutes").element.value).toBe("15");
+      await input("minutes").setValue("20");
+      await save();
+
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores/c1",
+        { minutes: 20 },
+      );
+      expect(wrapper.get("li").text()).toContain("20 min");
+      expect(wrapper.get('[data-testid="due-badge"]').text()).toBe("Today");
+
+      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await save();
+
+      expect(patch).toHaveBeenCalledOnce();
+      expect(choreDialogOpen(wrapper)).toBe(false);
+    });
+
+    it("keeps a fixed rule read-only and sends only the changed title", async () => {
+      const fixed = {
+        ...CHORE,
+        recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+      };
+      mockApi({ chores: [fixed] });
+      patch.mockResolvedValue({ ...fixed, title: "Mop" });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="edit-chore"]'));
+      expect(field("fixed").text()).toContain(en.rooms.chore.fixed);
+      expect(
+        document.body.querySelector('[data-testid="chore-repeat-elastic"]'),
+      ).toBeNull();
+      await input("title").setValue("Mop");
+      await save();
+
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores/c1",
+        { title: "Mop" },
+      );
+    });
+
+    it("keeps the dialog open with the general message and changes nothing when the POST answers 409", async () => {
+      mockApi({ rooms: [{ ...ROOM, choreCount: 1 }] });
+      post.mockRejectedValue(new ApiError(409, "too many chores"));
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Wipe the hob");
+      await save();
+
+      expect(document.body.textContent).toContain(
+        en.rooms.chore.form.error.save,
+      );
+      expect(choreDialogOpen(wrapper)).toBe(true);
+      expect(useChoresStore().chores).toEqual([CHORE]);
+      expect(useRoomsStore().roomById("a").choreCount).toBe(1);
+    });
+
+    it("shows the translated minutes message when the PATCH answers 400 for minutes", async () => {
+      mockApi();
+      patch.mockRejectedValue(
+        new ApiError(400, "invalid", { minutes: "developer text" }),
+      );
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="edit-chore"]'));
+      await input("minutes").setValue("30");
+      await save();
+
+      expect(field("minutes").text()).toContain(
+        en.rooms.chore.form.error.minutes,
+      );
+      expect(document.body.textContent).not.toContain("developer text");
+      expect(useChoresStore().chores).toEqual([CHORE]);
+    });
   });
 
   describe("appliances", () => {

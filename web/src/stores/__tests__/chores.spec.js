@@ -1,12 +1,15 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { get } from "@/api/http.js";
+import { get, patch, post } from "@/api/http.js";
 import { useHouseholdStore } from "../household.js";
 import { useChoresStore } from "../chores.js";
+import { useRoomsStore } from "../rooms.js";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
 }));
 
 const chore = (id, roomId) => ({ id, room: { id: roomId, name: roomId } });
@@ -38,6 +41,42 @@ describe("chores store", () => {
     expect(store.chores).toEqual([]);
     expect(store.timezone).toBeNull();
     expect(store.state).toBe("idle");
+  });
+
+  it("create places the answered chore in due order and counts it in its room; update moves an edited chore", async () => {
+    const due = (id, nextDueAt) => ({ ...chore(id, "a"), nextDueAt });
+    const store = useChoresStore();
+    const rooms = useRoomsStore();
+    store.chores = [due("c1", "2026-12-01"), due("c2", null)];
+    rooms.rooms = [{ id: "a", choreCount: 2 }];
+    post.mockResolvedValue(due("c3", "2026-12-05"));
+
+    await store.create({ title: "New" });
+
+    expect(post).toHaveBeenCalledWith("/households/h1/chores", {
+      title: "New",
+    });
+    expect(store.chores.map((c) => c.id)).toEqual(["c1", "c3", "c2"]);
+    expect(rooms.roomById("a").choreCount).toBe(3);
+
+    patch.mockResolvedValue(due("c1", "2026-12-09"));
+    await store.update("c1", { minutes: 20 });
+
+    expect(patch).toHaveBeenCalledWith("/households/h1/chores/c1", {
+      minutes: 20,
+    });
+    expect(store.chores.map((c) => c.id)).toEqual(["c3", "c1", "c2"]);
+  });
+
+  it("update keeps a chore whose due date did not change in its place among equal dates", async () => {
+    const store = useChoresStore();
+    store.chores = [chore("c1", "a"), chore("c2", "a"), chore("c3", "a")]; // all never due
+    patch.mockResolvedValue({ ...chore("c1", "a"), minutes: 20 });
+
+    await store.update("c1", { minutes: 20 });
+
+    expect(store.chores.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(store.chores[0].minutes).toBe(20);
   });
 
   it("goes to error when the household request fails", async () => {

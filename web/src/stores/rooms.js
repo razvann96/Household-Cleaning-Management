@@ -48,6 +48,15 @@ export const useRoomsStore = defineStore("rooms", () => {
     rooms.value = rooms.value.map((old) => (old.id === room.id ? room : old));
   }
 
+  // After a chore write: the Rooms card shows the count without a reload.
+  function countChores(roomId, delta) {
+    rooms.value = rooms.value.map((room) =>
+      room.id === roomId
+        ? { ...room, choreCount: (room.choreCount ?? 0) + delta }
+        : room,
+    );
+  }
+
   async function rename(id, name) {
     const room = await patch(`${roomsPath()}/${id}`, { name });
     // The answer is the full room, so the appliances stay.
@@ -108,6 +117,7 @@ export const useRoomsStore = defineStore("rooms", () => {
     errorStatus,
     load,
     roomById,
+    countChores,
     create,
     rename,
     remove,

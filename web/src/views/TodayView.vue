@@ -5,16 +5,20 @@ import { ApiError } from "@/api/http.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import PlanRow from "@/components/PlanRow.vue";
+import PostponeDialog from "@/components/PostponeDialog.vue";
+import { completionBody, noticeOf } from "@/planActions.js";
 import { usePlanStore } from "@/stores/plan.js";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const plan = usePlanStore();
 
 const message = ref(null); // { type: "error" | "info", key }
-const done = ref(null); // the last completion: what Undo takes back
+const done = ref(null); // { completion, action, until }: what Undo takes back and the notice names
 const snackbar = ref(false);
 const noticeKey = ref(0);
 const undoing = ref(false);
+const postponing = ref(null); // the chore the postpone dialog is for
+const postponeOpen = ref(false);
 
 // "idle" counts as loading: the first render runs before onMounted calls load().
 const loading = computed(() => ["idle", "loading"].includes(plan.state));
@@ -26,21 +30,43 @@ const empty = computed(
 
 onMounted(() => plan.load());
 
-async function onDone(chore) {
+// `until` is set only for Postpone, so no other notice formats a day.
+const notice = computed(() => {
+  if (!done.value) {
+    return "";
+  }
+  const { completion, action, until } = done.value;
+  const { key, params } = noticeOf(action, until, locale.value);
+  return t(key, { title: completion.chore.title, ...params });
+});
+
+async function onRecord(chore, action, until) {
   message.value = null;
   try {
-    const completion = await plan.complete(chore);
+    const body = completionBody(action, plan.plan.day, until);
+    const completion = await plan.complete(chore, body);
     if (completion) {
-      done.value = completion;
+      done.value = { completion, action, until };
       // A new key remounts the snackbar: its 8 s timer starts on activation only.
       noticeKey.value += 1;
       snackbar.value = true;
     }
   } catch (error) {
     const already = error instanceof ApiError && error.status === 409;
+    const day = action === "yesterday" ? "yesterday" : "today";
     message.value = already
-      ? { type: "info", key: "today.alreadyDone" }
+      ? { type: "info", key: `today.alreadyRecorded.${day}` }
       : { type: "error", key: "today.error.complete" };
+  }
+}
+
+// Postpone needs a day first; the dialog sends it back through onRecord.
+function onAction(chore, action) {
+  if (action === "postponed") {
+    postponing.value = chore;
+    postponeOpen.value = true;
+  } else {
+    onRecord(chore, action);
   }
 }
 
@@ -49,7 +75,7 @@ async function onUndo() {
   snackbar.value = false;
   undoing.value = true;
   try {
-    await plan.undo(done.value);
+    await plan.undo(done.value.completion);
   } catch {
     message.value = { type: "error", key: "today.error.undo" };
   } finally {
@@ -97,7 +123,8 @@ async function onUndo() {
             :key="chore.id"
             :chore="chore"
             :pending="plan.isPending(chore.id)"
-            @done="onDone(chore)"
+            @done="onRecord(chore, 'done')"
+            @record="(action) => onAction(chore, action)"
           />
         </ul>
         <p v-else>{{ t("today.noneFits") }}</p>
@@ -113,7 +140,8 @@ async function onUndo() {
                   :key="chore.id"
                   :chore="chore"
                   :pending="plan.isPending(chore.id)"
-                  @done="onDone(chore)"
+                  @done="onRecord(chore, 'done')"
+                  @record="(action) => onAction(chore, action)"
                 />
               </ul>
             </v-expansion-panel-text>
@@ -121,14 +149,20 @@ async function onUndo() {
         </v-expansion-panels>
       </template>
     </template>
-    <!-- Outside the state branches: a refresh never unmounts it (R6). -->
+    <!-- Outside the state branches: a refresh never unmounts them (R6). -->
+    <PostponeDialog
+      v-model="postponeOpen"
+      :chore="postponing"
+      :day="plan.plan?.day"
+      @postpone="(until) => onRecord(postponing, 'postponed', until)"
+    />
     <v-snackbar
       :key="noticeKey"
       v-model="snackbar"
       :timeout="8000"
       data-testid="undo-snackbar"
     >
-      {{ t("today.completed", { title: done?.chore.title }) }}
+      {{ notice }}
       <template #actions>
         <v-btn
           min-height="44"

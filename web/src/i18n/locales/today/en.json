@@ -7,9 +7,18 @@
     "empty": "Nothing due today.",
     "noneFits": "No chore fits the time left today.",
     "retry": "Try again",
-    "completed": "{title} done",
     "undo": "Undo",
-    "alreadyDone": "This chore was already done today.",
+    "notice": {
+      "done": "{title} done",
+      "partial": "{title}: partly done",
+      "skipped": "{title} skipped",
+      "postponed": "{title} postponed to {day}",
+      "yesterday": "{title} recorded for yesterday"
+    },
+    "alreadyRecorded": {
+      "today": "Something was already recorded for this chore today.",
+      "yesterday": "Something was already recorded for this chore yesterday."
+    },
     "actions": {
       "partial": "Partly done",
       "skipped": "Skip",
@@ -28,7 +37,7 @@
     },
     "error": {
       "load": "Today's plan could not be loaded.",
-      "complete": "The chore could not be marked done. Try again.",
+      "complete": "The chore could not be recorded. Try again.",
       "undo": "The check-off could not be undone. Try again."
     }
   }

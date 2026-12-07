@@ -7,9 +7,18 @@
     "empty": "Nimic de făcut azi.",
     "noneFits": "Nicio treabă nu încape în timpul rămas azi.",
     "retry": "Încearcă din nou",
-    "completed": "{title}: gata",
     "undo": "Anulează",
-    "alreadyDone": "Treaba a fost deja făcută azi.",
+    "notice": {
+      "done": "{title}: gata",
+      "partial": "{title}: făcută parțial",
+      "skipped": "{title}: sărită",
+      "postponed": "{title}: amânată pe {day}",
+      "yesterday": "{title}: notată pentru ieri"
+    },
+    "alreadyRecorded": {
+      "today": "Pentru treaba asta s-a notat deja ceva azi.",
+      "yesterday": "Pentru treaba asta s-a notat deja ceva ieri."
+    },
     "actions": {
       "partial": "Făcută parțial",
       "skipped": "Sari peste",

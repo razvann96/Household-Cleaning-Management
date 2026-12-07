@@ -1,51 +1,56 @@
 ---
 task: chore-form-more-options
 artifact: review
-round: 1
+round: 2
 plan_version: 1
-reviewed_commit: 4abadd1    # HEAD when the review started
+reviewed_commit: 513268c    # HEAD when the review started
 verdict: approved   # approved | changes-requested
 ---
 
-# Code review: chore-form-more-options, round 1
+# Code review: chore-form-more-options, round 2
 
 ## Reviewed
 
-- `git diff main...4abadd1`: 10 code files, +598 / -28 lines (production 385 changed lines in 8 files, 333 without the locale files; tests 236)
-- build: built (Vite chunk size warning only); test: 136 passed, 0 failed; lint: no problems
+- `git diff main...513268c`: 11 files, +674 / -65 lines (production 480 changed lines in 9 files, 428 without the locale files; tests 249); API untouched
+- build: built (Vite chunk size warning only); test: web 136 passed, 0 failed (API not run: no API change); lint: no problems (api and web)
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `6cc8b2f` | 1. `days.js` | conforms; `isDay` round trip refuses `2026-02-30` (T1), same behaviour as the API helpers |
-| 2 | `150803a` | 2. `applianceLabel.js` and `RoomView.vue` | conforms; body moved unchanged, three call sites through `label` |
-| 3 | `4f34d21` | 3. `choreForm.js` | conforms; dueOn check behind `today` (critique suggestion 1); diff against `toForm(chore)` gives no spurious change; RoomView "nine fields" test moved here, justified (GIT-3) |
-| 4 | `5642229` | 6. Locale files | conforms; same keys in `ro` and `en`; see F4 |
-| 5 | `1dae3da` | 4. `ChoreMoreOptions.vue` | conforms; `defineModel` per field, no prop mutation; appliance items built here instead of in the dialog, justified (keeps the dialog short); see F2, F3 |
-| 6 | `ad00fa0` | 5. `ChoreFormDialog.vue` | conforms; `watch(errors)` replaces `openOnError()` and covers local and API errors (T9, T10 collapse the section first); see F1 |
+| 1–6 | `6cc8b2f` … `ad00fa0` | steps 1–6 | reviewed in round 1, unchanged |
+| 7 | `ef05687` | F3 | conforms; `LEVELS` exported beside `NOTIFY`, local copy removed |
+| 8 | `fd47c5d` | F4 | conforms; reviewer's wording |
+| 9 | `54b15d9` | F2 | conforms; visible caption per toggle, `role="group"` + `aria-labelledby` with `useId()` ids; caption outside `v-input`, so the message stays under the toggle; T6 checks text and link |
+| 10 | `5439e64` | F1 | conforms; markup and test ids moved unchanged into `ChoreRepeatFields.vue` (45 lines), `defineModel` for `repeat` and `everyDays`, only the `everyDays` error key passed; dialog 213 → 184 lines; existing repeat and fixed-chore tests pass unchanged; see F5 |
 
-Every plan step has an increment; deviations are recorded and justified. The budget overrun (385 lines against ~300) is recorded in `dev-log.md` as accepted by the user.
+Every finding of round 1 has an increment; the extra file and lines are recorded in `dev-log.md` under the budget overrun the user accepted.
 
 ## Findings
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | minor | `web/src/components/ChoreFormDialog.vue` | 213 lines, past VUE-1's ~200; the added code is only bindings, the reset, the check context and the watch | VUE-1 | split the dialog (for example the repeat block into its own component) in a later task; accepted as debt |
-| F2 | minor | `web/src/components/ChoreMoreOptions.vue:72-113` | the effort and importance toggles have only an `aria-label`; a sighted user sees "Low / Normal / High" without saying it is the importance (the Repeat toggle has the same pattern, but its labels name the repeat) | VUE-6 | show the field name above each toggle (for example a small caption with `rooms.chore.form.effort` / `importance`); accepted as debt, task-testing checks it at 360 px |
-| F3 | nit | `web/src/components/ChoreMoreOptions.vue:25`, `web/src/choreForm.js:8` | `LEVELS = [1, 2, 3]` defined twice | JS-6 | export `LEVELS` from `choreForm.js`, as `NOTIFY`, and import it in the section |
-| F4 | nit | `web/src/i18n/locales/rooms/ro.json` (`error.dueOn`) | "de azi până la 2 ani înainte" reads unnaturally | VUE-5 | "Alege o zi de azi până peste cel mult 2 ani." or similar |
+| F1 | minor | `web/src/components/ChoreFormDialog.vue` | fixed: 184 lines | VUE-1 | none |
+| F2 | minor | `web/src/components/ChoreMoreOptions.vue` | fixed: captions name the toggles on screen and for screen readers; task-testing still checks 360 px | VUE-6 | none |
+| F3 | nit | `web/src/choreForm.js:8` | fixed | JS-6 | none |
+| F4 | nit | `web/src/i18n/locales/rooms/ro.json` | fixed | VUE-5 | none |
+| F5 | nit | `work/chore-form-more-options/dev-log.md` (increment 10) | says "about 50 more" production lines; the diff grew from 385 to 480 changed lines (the moved markup counts on both sides) | – | none required; task-gitops reports 480 in `pr.md` |
 
-Checked without finding: security (no new input reaches anything but the existing API endpoints, which validate; no `v-html`); the due day uses the household's zone (`todayIn(chores.timezone)`, D29), `""` and `null` mean no choice in check, body and diff; `errors` reset at opening runs the watch with no keys, so the section stays collapsed (R1); tests T1–T10 check the requirements, and the existing tests changed only where R7 changed the body (TEST-7); no debug output or dead code.
+Checked without finding: `ChoreRepeatFields` keeps `v-if="repeat === 'elastic'"` and the fixed chore's text; an absent `errors.everyDays` falls back to `null` (no message); no new input, request or `v-html`; no debug output or dead code.
 
 ## Previous findings
 
-None (round 1).
+| ID | Status |
+| --- | --- |
+| F1 | fixed in `5439e64` |
+| F2 | fixed in `54b15d9` |
+| F3 | fixed in `ef05687` |
+| F4 | fixed in `fd47c5d` |
 
 ## Tech debt
 
 - Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (no placeholder)
-- Accepted as debt in this review: F1, F2 (F3, F4 nits, accepted)
+- Accepted as debt in this review: none (F5 nit, accepted)
 
 ## Decision
 

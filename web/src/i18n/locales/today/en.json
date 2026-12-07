@@ -16,6 +16,16 @@
       "postponed": "Postpone…",
       "yesterday": "Did it yesterday"
     },
+    "postpone": {
+      "title": "Postpone {title}",
+      "tomorrow": "Tomorrow",
+      "in3": "In 3 days",
+      "nextWeek": "Next week",
+      "pick": "Another day",
+      "range": "Pick a day from tomorrow to 30 days ahead.",
+      "confirm": "Postpone",
+      "cancel": "Cancel"
+    },
     "error": {
       "load": "Today's plan could not be loaded.",
       "complete": "The chore could not be marked done. Try again.",

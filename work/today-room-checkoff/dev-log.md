@@ -2,7 +2,7 @@
 task: today-room-checkoff
 artifact: dev-log
 plan_version: 2
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -55,8 +55,18 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: a closed Vuetify dialog stays in the DOM, so T9/T11 check `.v-overlay--active` instead of the rows
 - Deviation from the plan: the user accepted the size (see below) instead of the plan's fallback (Undo all to a follow-up), which would have dropped R9 and still left about 345 lines
 
+## Increment 6: fix FAIL-1 (test report round 1), invisible checkbox
+
+- Commit: `678b39b` fix(today): draw the room check-off checkboxes with inline SVG
+- Changes: `web/src/svgIcon.js`: new, `svgIcon(path)` moved out of `AppNavigation.vue` unchanged; `AppNavigation.vue`: imports it (no behavior change); `RoomCheckoffDialog.vue`: `true-icon`/`false-icon` from two SVG paths (a box, the box with a tick), `color="primary"`
+- Decisions: the icons are set on this checkbox only, not as global Vuetify aliases, so the fix stays inside the task; the missing `v-select` arrow app-wide is the test report's known issue, left to task-doc-updates. Moving the helper avoids a second copy of it (D32 pattern)
+- Tests: new `TodayView.spec.js` test after T8: each Kitchen row's checkbox holds one SVG path, with the tick on the two due rows only (the font-icon `<i>` before the fix had no SVG)
+- Review focus: the tick follows `model-value`, so ticked and unticked rows now differ by more than the toggle; the 44 px rule is unchanged
+- Deviation from the plan: two more production files (`svgIcon.js` new, `AppNavigation.vue` refactored; 8 in total); about +12 net code lines
+
 ## Size
 
+- Round 2: +20 lines (`svgIcon.js`), +10 dialog, −15 net in `AppNavigation.vue`; 8 production files in total.
 - 372 changed production code lines in 4 code files (`RoomCheckoffDialog.vue` 222, `roomCheckoff.js` 58, `plan.js` 46, `TodayView.vue` 46, counted from `git diff --stat` as for today-ui), plus 34 JSON lines; 6 production files; no dependency. Over the "about 300" budget (plan estimate ~290); accepted by the user on 2026-12-07.
 - VUE-1: `RoomCheckoffDialog.vue` is 222 lines and `TodayView.vue` 212, slightly over "about 200"; left as is.
 
@@ -64,7 +74,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix web run test:unit -- --run` | 173 passed, 0 failed |
+| test: `npm --prefix web run test:unit -- --run` | round 2: 174 passed, 0 failed (round 1: 173) |
 | test: `npm --prefix api test` | 143 passed, 0 failed (no API change) |
 | lint: `npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built, with Vite's chunk size warning |
@@ -75,5 +85,6 @@ One full web run after increment 2 reported 1 failed of 168; the failing test wa
 
 - Start the emulators, the API and the web app (`AGENTS.md`), with a household that has chores in at least two rooms, some due today or overdue.
 - At 360 px: every control in the dialog is at least 44 px high (the checkbox relies on the scoped `--v-selection-control-size` rule), nothing scrolls sideways, the Done/Skip toggle wraps under the title.
+- Round 2: every row shows a box, with a tick when ticked (FAIL-1); the navigation icons look as before.
 - An all-already-recorded save (every ticked chore already done today) shows the notice with 0 counts and no Undo button.
 - Critique suggestion 3 concerns `plan.md` only and is not a development change.

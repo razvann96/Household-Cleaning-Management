@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
+import catalog from "@/i18n/locales/catalog/en.json";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -18,6 +20,8 @@ const renameOpen = ref(false);
 const deleteOpen = ref(false);
 // True from the delete request until the navigation: the room is gone, the page is not "not found" (R8).
 const leaving = ref(false);
+const applianceFormOpen = ref(false);
+const selected = ref(null); // the appliance being renamed; null means add
 
 const states = computed(() => [rooms.state, chores.state]);
 const room = computed(() => rooms.roomById(route.params.roomId));
@@ -56,6 +60,18 @@ function applianceLabel({ type, name }) {
     ? t(`catalog.appliances.${type}`)
     : type;
 }
+
+// A room holds each catalog type at most once (the API answers 409).
+const freeTypes = computed(() =>
+  Object.keys(catalog.catalog.appliances).filter(
+    (type) => !room.value?.appliances?.some((item) => item.type === type),
+  ),
+);
+
+function openForm(appliance = null) {
+  selected.value = appliance;
+  applianceFormOpen.value = true;
+}
 </script>
 
 <template>
@@ -90,12 +106,40 @@ function applianceLabel({ type, name }) {
         </v-btn>
       </div>
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
-      <div v-if="room.appliances?.length" class="d-flex flex-wrap ga-2 mb-6">
-        <v-chip v-for="appliance in room.appliances" :key="appliance.type">
-          {{ applianceLabel(appliance) }}
-        </v-chip>
+      <p v-if="!room.appliances?.length" class="mb-2">
+        {{ t("rooms.noAppliances") }}
+      </p>
+      <div class="d-flex flex-wrap align-center ga-2 mb-6">
+        <v-menu v-for="appliance in room.appliances" :key="appliance.type">
+          <template #activator="{ props: menu }">
+            <v-chip
+              v-bind="menu"
+              class="appliance-chip"
+              :data-testid="`appliance-${appliance.type}`"
+            >
+              {{ applianceLabel(appliance) }}
+            </v-chip>
+          </template>
+          <v-list>
+            <v-list-item
+              min-height="44"
+              data-testid="rename-appliance"
+              @click="openForm(appliance)"
+            >
+              {{ t("rooms.actions.rename") }}
+            </v-list-item>
+          </v-list>
+        </v-menu>
+        <v-btn
+          variant="tonal"
+          min-height="44"
+          :disabled="!freeTypes.length"
+          data-testid="add-appliance"
+          @click="openForm()"
+        >
+          {{ t("rooms.appliances.add") }}
+        </v-btn>
       </div>
-      <p v-else class="mb-6">{{ t("rooms.noAppliances") }}</p>
 
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
       <ul v-if="chores.byRoom(room.id).length">
@@ -117,6 +161,20 @@ function applianceLabel({ type, name }) {
         :room="room"
         @deleting="leaving = $event"
       />
+      <!-- An add reloads the chores, which shows the loading branch while the dialog submits. -->
+      <ApplianceFormDialog
+        v-model="applianceFormOpen"
+        :room="room"
+        :appliance="selected"
+        :label="selected ? applianceLabel(selected) : ''"
+        :types="freeTypes"
+      />
     </template>
   </BasePage>
 </template>
+
+<style scoped>
+.appliance-chip {
+  min-height: 44px; /* touch target (VUE-6) */
+}
+</style>

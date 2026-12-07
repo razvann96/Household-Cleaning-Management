@@ -6,9 +6,12 @@ import {
 } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { ApiError, del, get, patch } from "@/api/http.js";
+import { ApiError, del, get, patch, post } from "@/api/http.js";
+import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
+import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
@@ -227,5 +230,210 @@ describe("RoomView", () => {
     );
     expect(useRoomsStore().roomById("a")).toEqual(ROOM);
     expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms/a");
+  });
+
+  describe("appliances", () => {
+    const FRIDGE_CHORE = {
+      ...CHORE,
+      id: "c2",
+      title: "Clean the fridge",
+      appliance: { type: "fridge", name: "" },
+    };
+
+    async function openRename(wrapper) {
+      await wrapper.get('[data-testid="appliance-fridge"]').trigger("click");
+      await flushPromises();
+      await inBody('[data-testid="rename-appliance"]').trigger("click");
+      await flushPromises();
+    }
+
+    async function saveName(name) {
+      await inBody('[data-testid="appliance-name"] input').setValue(name);
+      await inBody('[data-testid="appliance-save"]').trigger("click");
+      await flushPromises();
+    }
+
+    async function openAdd(wrapper, type) {
+      await wrapper.get('[data-testid="add-appliance"]').trigger("click");
+      await flushPromises();
+      await wrapper.findComponent(VSelect).setValue(type);
+      await flushPromises();
+    }
+
+    it("opens a menu with Rename from an appliance chip", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await wrapper.get('[data-testid="appliance-fridge"]').trigger("click");
+      await flushPromises();
+
+      expect(inBody('[data-testid="rename-appliance"]').text()).toBe(
+        en.rooms.actions.rename,
+      );
+    });
+
+    it("shows no-appliances and an enabled Add appliance in a room without appliances", async () => {
+      mockApi({ rooms: [{ ...ROOM, appliances: [] }] });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(en.rooms.noAppliances);
+      const add = wrapper.get('[data-testid="add-appliance"]');
+      expect(add.text()).toBe(en.rooms.appliances.add);
+      expect(add.attributes("disabled")).toBeUndefined();
+    });
+
+    it("adds an appliance of a free type and shows it with its reloaded chores", async () => {
+      const added = {
+        ...ROOM,
+        appliances: [
+          ...ROOM.appliances,
+          { type: "dishwasher", name: "Dishwasher" },
+        ],
+      };
+      let roomLoads = 0;
+      let choreLoads = 0;
+      get.mockImplementation(async (path) => {
+        if (path === "/households/h1/rooms") {
+          roomLoads += 1;
+          return [ROOM];
+        }
+        if (path === "/households/h1/chores") {
+          choreLoads += 1;
+          return choreLoads === 1
+            ? [CHORE]
+            : [CHORE, { ...CHORE, id: "c3", title: "Descale the dishwasher" }];
+        }
+        return { timezone: "Europe/Bucharest" };
+      });
+      post.mockResolvedValue(added);
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await wrapper.get('[data-testid="add-appliance"]').trigger("click");
+      await flushPromises();
+      const offered = wrapper
+        .findComponent(VSelect)
+        .props("items")
+        .map((item) => item.value);
+      expect(offered).toHaveLength(13);
+      expect(offered).not.toContain("fridge");
+      expect(offered).not.toContain("oven");
+      await wrapper.findComponent(VSelect).setValue("dishwasher");
+      await flushPromises();
+      expect(inBody('[data-testid="appliance-name"] input').element.value).toBe(
+        "Dishwasher",
+      );
+      await saveName("  Dishwasher  ");
+
+      expect(post).toHaveBeenCalledWith("/households/h1/rooms/a/appliances", {
+        type: "dishwasher",
+        name: "Dishwasher",
+        locale: "en",
+      });
+      expect(roomLoads).toBe(1);
+      expect(wrapper.get('[data-testid="appliance-dishwasher"]').text()).toBe(
+        "Dishwasher",
+      );
+      expect(wrapper.text()).toContain("Descale the dishwasher");
+      expect(
+        wrapper.findComponent(ApplianceFormDialog).props("modelValue"),
+      ).toBe(false);
+    });
+
+    it("disables Add appliance when the room has every catalog type", async () => {
+      const appliances = Object.keys(catalog.catalog.appliances).map(
+        (type) => ({ type, name: "" }),
+      );
+      mockApi({ rooms: [{ ...ROOM, appliances }] });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      expect(
+        wrapper.get('[data-testid="add-appliance"]').attributes("disabled"),
+      ).toBeDefined();
+    });
+
+    it("renames an appliance: the chip and its chores' appliance name change", async () => {
+      mockApi({ chores: [CHORE, FRIDGE_CHORE] });
+      patch.mockResolvedValue({
+        ...ROOM,
+        appliances: [
+          { type: "fridge", name: "Frigider mic" },
+          ROOM.appliances[1],
+        ],
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openRename(wrapper);
+      expect(inBody('[data-testid="appliance-name"] input').element.value).toBe(
+        "Fridge",
+      );
+      await saveName("Frigider mic");
+
+      expect(patch).toHaveBeenCalledWith(
+        "/households/h1/rooms/a/appliances/fridge",
+        { name: "Frigider mic" },
+      );
+      expect(wrapper.get('[data-testid="appliance-fridge"]').text()).toBe(
+        "Frigider mic",
+      );
+      const fridgeChore = useChoresStore().chores.find(
+        (chore) => chore.id === "c2",
+      );
+      expect(fridgeChore.appliance.name).toBe("Frigider mic");
+    });
+
+    it("rejects a name of spaces without a request", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openRename(wrapper);
+      await saveName("   ");
+
+      expect(inBody('[data-testid="appliance-name"]').text()).toContain(
+        en.rooms.form.error.name,
+      );
+      expect(patch).not.toHaveBeenCalled();
+    });
+
+    it("shows the translated name message when the API rejects the appliance name", async () => {
+      mockApi();
+      patch.mockRejectedValue(
+        new ApiError(400, "name too long", { name: "developer text" }),
+      );
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openRename(wrapper);
+      await saveName("Frigider mic");
+
+      expect(inBody('[data-testid="appliance-name"]').text()).toContain(
+        en.rooms.form.error.name,
+      );
+      expect(document.body.textContent).not.toContain("developer text");
+    });
+
+    it("shows the save error in the dialog and keeps the room when the API answers 409", async () => {
+      mockApi();
+      post.mockRejectedValue(new ApiError(409, "appliance exists"));
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openAdd(wrapper, "dishwasher");
+      await inBody('[data-testid="appliance-save"]').trigger("click");
+      await flushPromises();
+
+      expect(document.body.textContent).toContain(
+        en.rooms.appliances.form.error,
+      );
+      expect(
+        wrapper.findComponent(ApplianceFormDialog).props("modelValue"),
+      ).toBe(true);
+      expect(useRoomsStore().roomById("a")).toEqual(ROOM);
+    });
   });
 });

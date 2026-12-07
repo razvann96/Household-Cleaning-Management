@@ -4,7 +4,7 @@ artifact: pr
 branch: today-more-states
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/30
 ---
 
 # feat(today): record partly done, skip, postpone and yesterday from today

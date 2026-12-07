@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
 import BaseState from "@/components/BaseState.vue";
 import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
+import ChoreRepeatFields from "@/components/ChoreRepeatFields.vue";
 import {
   MORE_FIELDS,
   apiFieldErrors,
@@ -127,42 +128,12 @@ async function submit() {
             autofocus
             data-testid="chore-title"
           />
-          <p v-if="fixed" class="mb-4" data-testid="chore-fixed">
-            {{ t("rooms.chore.form.repeat") }}: {{ t("rooms.chore.fixed") }}
-          </p>
-          <template v-else>
-            <v-btn-toggle
-              v-model="form.repeat"
-              mandatory
-              divided
-              variant="outlined"
-              class="mb-4"
-              :aria-label="t('rooms.chore.form.repeat')"
-            >
-              <v-btn
-                value="elastic"
-                min-height="44"
-                data-testid="chore-repeat-elastic"
-              >
-                {{ t("rooms.chore.form.repeatElastic") }}
-              </v-btn>
-              <v-btn
-                value="once"
-                min-height="44"
-                data-testid="chore-repeat-once"
-              >
-                {{ t("rooms.chore.form.repeatOnce") }}
-              </v-btn>
-            </v-btn-toggle>
-            <v-text-field
-              v-if="form.repeat === 'elastic'"
-              v-model="form.everyDays"
-              type="number"
-              :label="t('rooms.chore.form.everyDays')"
-              :error-messages="messages('everyDays')"
-              data-testid="chore-days"
-            />
-          </template>
+          <ChoreRepeatFields
+            v-model:repeat="form.repeat"
+            v-model:every-days="form.everyDays"
+            :fixed="fixed"
+            :error="errors.everyDays"
+          />
           <v-text-field
             v-model="form.minutes"
             type="number"

@@ -40,6 +40,20 @@ export const useChoresStore = defineStore("chores", () => {
     return chores.value.filter((chore) => chore.room?.id === roomId);
   }
 
+  // The API renames the chores' room copies too (DATA-8); this keeps the list in step without a reload.
+  function renameRoom(roomId, name) {
+    chores.value = chores.value.map((chore) =>
+      chore.room?.id === roomId
+        ? { ...chore, room: { ...chore.room, name } }
+        : chore,
+    );
+  }
+
+  // After a room delete: its chores are gone in the API too (cascade).
+  function dropRoom(roomId) {
+    chores.value = chores.value.filter((chore) => chore.room?.id !== roomId);
+  }
+
   // After a household switch: the previous household's chores never show (R8).
   function reset() {
     chores.value = [];
@@ -48,5 +62,15 @@ export const useChoresStore = defineStore("chores", () => {
     errorStatus.value = null;
   }
 
-  return { chores, timezone, state, errorStatus, load, byRoom, reset };
+  return {
+    chores,
+    timezone,
+    state,
+    errorStatus,
+    load,
+    byRoom,
+    renameRoom,
+    dropRoom,
+    reset,
+  };
 });

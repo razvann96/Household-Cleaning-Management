@@ -18,7 +18,6 @@
       "once": "One-off",
       "fixed": "On fixed days",
       "edit": "Edit",
-      "editLabel": "Edit {title}",
       "add": "Add chore",
       "actionsLabel": "Actions for {title}",
       "delete": {

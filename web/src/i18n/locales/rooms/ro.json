@@ -27,6 +27,27 @@
       "title": "Camera nu a fost găsită",
       "message": "Această cameră nu există în locuința ta.",
       "back": "Înapoi la Camere"
+    },
+    "add": "Adaugă o cameră",
+    "actions": { "rename": "Redenumește", "delete": "Șterge" },
+    "form": {
+      "createTitle": "Adaugă o cameră",
+      "renameTitle": "Redenumește camera",
+      "type": "Tipul camerei",
+      "name": "Numele camerei",
+      "save": "Salvează",
+      "cancel": "Renunță",
+      "error": {
+        "name": "Numele trebuie să aibă între 1 și 60 de caractere.",
+        "save": "Camera nu a putut fi salvată. Încearcă din nou mai târziu."
+      }
+    },
+    "delete": {
+      "title": "Ștergi {name}?",
+      "message": "Camera nu are treburi. | Treaba ei va fi ștearsă și ea. | Cele {n} treburi ale ei vor fi șterse și ele.",
+      "confirm": "Șterge camera | Șterge camera și {n} treabă | Șterge camera și {n} treburi",
+      "cancel": "Renunță",
+      "error": "Camera nu a putut fi ștearsă. Încearcă din nou mai târziu."
     }
   }
 }

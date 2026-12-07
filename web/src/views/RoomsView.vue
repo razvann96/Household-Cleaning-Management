@@ -1,14 +1,18 @@
 <script setup>
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
 const { t, te } = useI18n();
+const router = useRouter();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
+const formOpen = ref(false);
 
 // "idle" counts as loading: the first render runs before onMounted calls load().
 const loading = computed(() => ["idle", "loading"].includes(rooms.state));
@@ -25,6 +29,22 @@ const typeLabel = (type) =>
 
 <template>
   <BasePage :title="t('pages.rooms.title')">
+    <!-- Also with no rooms: the empty household gets its first one here (R2). -->
+    <v-btn
+      v-if="rooms.state === 'loaded'"
+      color="primary"
+      min-height="44"
+      class="mb-4"
+      data-testid="add-room"
+      @click="formOpen = true"
+    >
+      {{ t("rooms.add") }}
+    </v-btn>
+    <!-- The new room's page lists its default chores: RoomView reloads them (R3). -->
+    <RoomFormDialog
+      v-model="formOpen"
+      @saved="(room) => router.push(`/rooms/${room.id}`)"
+    />
     <BaseState v-if="loading" type="loading" />
     <BaseState
       v-else-if="rooms.state === 'error'"

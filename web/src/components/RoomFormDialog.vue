@@ -115,11 +115,12 @@ async function submit() {
             data-testid="room-type"
             @update:model-value="pickType"
           />
+          <!-- Create: the dialog focuses its first field, the type, which is picked first. -->
           <v-text-field
             v-model="name"
             :label="t('rooms.form.name')"
             :error-messages="nameErrors"
-            autofocus
+            :autofocus="!!room"
             data-testid="room-name"
           />
           <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />

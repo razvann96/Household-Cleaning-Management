@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, del, get, patch, post } from "@/api/http.js";
+import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
@@ -260,7 +261,17 @@ describe("RoomView", () => {
       await flushPromises();
     }
 
-    it("opens a menu with Rename from an appliance chip", async () => {
+    async function openDelete(wrapper) {
+      await wrapper.get('[data-testid="appliance-fridge"]').trigger("click");
+      await flushPromises();
+      await inBody('[data-testid="delete-appliance"]').trigger("click");
+      await flushPromises();
+    }
+
+    const deleteDialogOpen = (wrapper) =>
+      wrapper.findComponent(ApplianceDeleteDialog).props("modelValue");
+
+    it("opens a menu with Rename and Delete from an appliance chip", async () => {
       mockApi();
       const wrapper = await mountView("a");
       await flushPromises();
@@ -271,6 +282,92 @@ describe("RoomView", () => {
       expect(inBody('[data-testid="rename-appliance"]').text()).toBe(
         en.rooms.actions.rename,
       );
+      expect(inBody('[data-testid="delete-appliance"]').text()).toBe(
+        en.rooms.actions.delete,
+      );
+    });
+
+    it("deletes an appliance with its 2 chores after confirming: the chip and chores go, the type is offered again", async () => {
+      const secondChore = {
+        ...FRIDGE_CHORE,
+        id: "c4",
+        title: "Defrost the fridge",
+      };
+      mockApi({ chores: [CHORE, FRIDGE_CHORE, secondChore] });
+      del.mockResolvedValue(null);
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openDelete(wrapper);
+      expect(document.body.textContent).toContain("Delete Fridge?");
+      const confirm = inBody('[data-testid="confirm-appliance-delete"]');
+      expect(confirm.text()).toBe("Delete appliance and 2 chores");
+      // The focus on Cancel is checked by hand: the dialog's after-enter does not fire in jsdom.
+      await confirm.trigger("click");
+      await flushPromises();
+
+      expect(del).toHaveBeenCalledWith(
+        "/households/h1/rooms/a/appliances/fridge?cascade=true",
+      );
+      expect(deleteDialogOpen(wrapper)).toBe(false);
+      expect(wrapper.find('[data-testid="appliance-fridge"]').exists()).toBe(
+        false,
+      );
+      expect(wrapper.text()).not.toContain("Clean the fridge");
+      expect(wrapper.text()).not.toContain("Defrost the fridge");
+      expect(
+        wrapper.findComponent(ApplianceFormDialog).props("types"),
+      ).toContain("fridge");
+    });
+
+    it("keeps the appliance delete dialog open with the new count when the API answers 409", async () => {
+      let choreLoads = 0;
+      get.mockImplementation(async (path) => {
+        if (path === "/households/h1/rooms") {
+          return [ROOM];
+        }
+        if (path === "/households/h1/chores") {
+          choreLoads += 1;
+          return choreLoads === 1 ? [CHORE] : [CHORE, FRIDGE_CHORE]; // added elsewhere meanwhile
+        }
+        return { timezone: "Europe/Bucharest" };
+      });
+      del.mockRejectedValue(new ApiError(409, "appliance has chores"));
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openDelete(wrapper);
+      await inBody('[data-testid="confirm-appliance-delete"]').trigger("click");
+      await flushPromises();
+
+      expect(del).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/rooms/a/appliances/fridge",
+      );
+      expect(deleteDialogOpen(wrapper)).toBe(true);
+      expect(inBody('[data-testid="confirm-appliance-delete"]').text()).toBe(
+        "Delete appliance and 1 chore",
+      );
+      expect(wrapper.find('[data-testid="appliance-fridge"]').exists()).toBe(
+        true,
+      );
+    });
+
+    it("shows the delete error in the dialog and changes nothing when the API answers 404", async () => {
+      mockApi({ chores: [CHORE, FRIDGE_CHORE] });
+      del.mockRejectedValue(new ApiError(404, "not found"));
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openDelete(wrapper);
+      await inBody('[data-testid="confirm-appliance-delete"]').trigger("click");
+      await flushPromises();
+
+      expect(document.body.textContent).toContain(
+        en.rooms.appliances.delete.error,
+      );
+      expect(deleteDialogOpen(wrapper)).toBe(true);
+      expect(useRoomsStore().roomById("a")).toEqual(ROOM);
+      expect(useChoresStore().chores).toEqual([CHORE, FRIDGE_CHORE]);
     });
 
     it("shows no-appliances and an enabled Add appliance in a room without appliances", async () => {

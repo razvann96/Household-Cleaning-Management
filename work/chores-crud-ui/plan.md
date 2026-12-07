@@ -192,7 +192,7 @@ No new placeholders: fields left out keep the API defaults or their stored value
 ## Size
 
 - Counting: added and changed lines; lines moved verbatim from `RoomView.vue` count once (in `RoomChores.vue`). Estimate: `choreForm.js` ~70, `ChoreFormDialog.vue` ~175 (`ApplianceFormDialog.vue` is 158 lines with two fields), `RoomChores.vue` ~45, `ChoreRow.vue` +18, `chores.js` +40, `rooms.js` +8, `RoomView.vue` ~5 → about 360 lines of code in 7 files, plus about 25 lines in each of the 2 locale files (9 files).
-- Increment budget: about 20 % over "about 300" lines (as the scope's own breakdown, about 375 before moved lines); within 10 files; no new runtime dependency. The design is already the smallest that meets R1–R9; a smaller increment needs a scope split (for example R4–R6, edit, into its own task), which is the user's decision.
+- Increment budget: about 20 % over "about 300" lines (as the scope's own breakdown, about 375 before moved lines); within 10 files; no new runtime dependency. The design is already the smallest that meets R1–R9; a smaller increment needs a scope split (for example R4–R6, edit, into its own task), which is the user's decision. The user accepted the overage on 2026-12-07; no split.
 
 ## Risks
 

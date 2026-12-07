@@ -7,6 +7,7 @@ import {
 import { createPinia } from "pinia";
 import { h } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { ApiError, del, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
@@ -462,6 +463,237 @@ describe("TodayView", () => {
           "Wipe the hob postponed to Tue, Dec 8",
         ),
       );
+    });
+  });
+
+  describe("a room check-off", () => {
+    const KITCHEN = { id: "k", name: "Kitchen" };
+    const BATHROOM = { id: "b", name: "Bathroom" };
+    const kitchen = (id, title, due, assignee = null) => ({
+      id,
+      title,
+      room: KITCHEN,
+      due,
+      assignee,
+    });
+    // Two of the five Kitchen chores are assigned to another member; two are due.
+    const ROOM_CHORES = [
+      kitchen("k1", "Wipe the hob", "overdue", "u2"),
+      kitchen("k2", "Mop the floor", "today"),
+      kitchen("k3", "Descale the kettle", "upcoming", "u2"),
+      kitchen("k4", "Clean the oven", "upcoming"),
+      kitchen("k5", "Defrost the freezer", null),
+      { id: "b1", title: "Scrub the tub", room: BATHROOM, due: "today" },
+    ];
+    const ROOM_PATH = "/households/h1/rooms/k/completions";
+    const roomCompletion = (id, status) => ({
+      id: `${id}--2026-12-07`,
+      chore: { id },
+      room: KITCHEN,
+      status,
+    });
+    const ANSWER = {
+      completions: [
+        roomCompletion("k1", "done"),
+        roomCompletion("k2", "skipped"),
+      ],
+      chores: [],
+      skipped: [],
+    };
+
+    // By path, so the order of the plan and chores GETs does not matter.
+    function routeGet(chores = async () => ROOM_CHORES) {
+      get.mockImplementation(async (path) => {
+        if (path === PLAN_PATH) {
+          return planOf([]);
+        }
+        return path === "/households/h1/chores"
+          ? chores()
+          : { timezone: "Europe/Bucharest", members: {} };
+      });
+    }
+    const planGets = () =>
+      get.mock.calls.filter(([path]) => path === PLAN_PATH).length;
+    const roomRows = () => [
+      ...document.body.querySelectorAll('[data-testid="room-chore"]'),
+    ];
+    const checkbox = (row) =>
+      new DOMWrapper(row.querySelector('input[type="checkbox"]'));
+    const rowOf = (title) =>
+      roomRows().find((row) => row.textContent.includes(title));
+    const save = () => inBody('[data-testid="room-save"]');
+
+    async function openKitchen(wrapper) {
+      await click(wrapper.get('[data-testid="room-open"]'));
+      await wrapper.findComponent(VSelect).setValue("k");
+      await flushPromises();
+    }
+    async function pickSkip(title) {
+      const skip = [...rowOf(title).querySelectorAll("button")].find(
+        (button) => button.textContent.trim() === ro.today.actions.skipped,
+      );
+      await click(new DOMWrapper(skip));
+    }
+    async function saveKitchen(wrapper, minutes) {
+      await openKitchen(wrapper);
+      await pickSkip("Mop the floor");
+      await inBody('[data-testid="room-minutes"] input').setValue(minutes);
+      await click(save());
+    }
+
+    it("opens from an empty plan with every chore of the picked room, the due ones ticked as Done, in Romanian and labelled", async () => {
+      routeGet();
+      const wrapper = await mountToday();
+      expect(get).toHaveBeenCalledExactlyOnceWith(PLAN_PATH); // the chores load on opening only
+
+      await openKitchen(wrapper);
+
+      const select = wrapper.findComponent(VSelect);
+      expect(select.props("items").map(({ name }) => name)).toEqual([
+        "Bathroom",
+        "Kitchen",
+      ]);
+      expect(document.body.textContent).toContain(ro.today.room.title);
+      expect(save().text()).toBe(ro.today.room.save);
+      expect(roomRows()).toHaveLength(5);
+      const ticked = roomRows().filter((row) => checkbox(row).element.checked);
+      expect(
+        ticked.map((row) => row.querySelector("label").textContent),
+      ).toEqual(["Wipe the hob", "Mop the floor"]);
+      for (const row of roomRows()) {
+        const label = row.querySelector("label");
+        expect(label.getAttribute("for")).toBe(checkbox(row).element.id);
+      }
+      const toggle = rowOf("Wipe the hob").querySelector('[role="group"]');
+      expect(toggle.getAttribute("aria-label")).toBe(
+        "Starea pentru Wipe the hob",
+      );
+      expect(toggle.querySelector(".v-btn--active").textContent.trim()).toBe(
+        ro.today.done,
+      );
+      expect(save().attributes()).not.toHaveProperty("disabled");
+
+      await checkbox(rowOf("Wipe the hob")).setValue(false);
+      await checkbox(rowOf("Mop the floor")).setValue(false);
+
+      expect(save().attributes()).toHaveProperty("disabled");
+      expect(rowOf("Wipe the hob").querySelector('[role="group"]')).toBeNull();
+
+      await checkbox(rowOf("Clean the oven")).setValue(true);
+      expect(
+        rowOf("Clean the oven")
+          .querySelector(".v-btn--active")
+          .textContent.trim(),
+      ).toBe(ro.today.done);
+    });
+
+    it("saves the ticked chores with their status and the minutes, closes, refetches the plan and names the counts", async () => {
+      routeGet();
+      post.mockResolvedValue(ANSWER);
+      const wrapper = await mountToday();
+
+      await saveKitchen(wrapper, "45");
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(ROOM_PATH, {
+        chores: [
+          { id: "k1", status: "done" },
+          { id: "k2", status: "skipped" },
+        ],
+        minutes: 45,
+      });
+      // A closed dialog stays in the DOM; only its overlay turns inactive.
+      expect(
+        document.body.querySelector(
+          '.v-overlay--active [data-testid="room-save"]',
+        ),
+      ).toBeNull();
+      expect(planGets()).toBe(2);
+      await vi.waitFor(() =>
+        expect(inBody('[data-testid="undo-snackbar"]').text()).toContain(
+          "Kitchen: făcute: 1, sărite: 1",
+        ),
+      );
+    });
+
+    it("undoes the whole room: one DELETE per completion, then the plan", async () => {
+      routeGet();
+      post.mockResolvedValue(ANSWER);
+      del.mockResolvedValue(null);
+      const wrapper = await mountToday();
+      await saveKitchen(wrapper, "");
+
+      await vi.waitFor(() =>
+        expect(inBody('[data-testid="undo"]').exists()).toBe(true),
+      );
+      await click(inBody('[data-testid="undo"]'));
+
+      expect(del.mock.calls).toEqual([
+        [`${completionsPath("k1")}/k1--2026-12-07`],
+        [`${completionsPath("k2")}/k2--2026-12-07`],
+      ]);
+      expect(planGets()).toBe(3);
+      expect(messageText(wrapper)).toBeNull();
+    });
+
+    it("keeps the dialog and its ticks on a failed save, shows a minutes error by the field, and sends nothing past 600", async () => {
+      routeGet();
+      post.mockRejectedValueOnce(new ApiError(500, "boom"));
+      const wrapper = await mountToday();
+
+      await saveKitchen(wrapper, "45");
+
+      expect(
+        document.body.querySelector(
+          '.v-overlay--active [data-testid="room-save"]',
+        ),
+      ).not.toBeNull();
+      expect(roomRows()).toHaveLength(5);
+      expect(checkbox(rowOf("Wipe the hob")).element.checked).toBe(true);
+      expect(inBody('[data-testid="room-error"]').text()).toBe(
+        ro.today.room.error.save,
+      );
+      expect(planGets()).toBe(1);
+
+      post.mockRejectedValueOnce(
+        new ApiError(400, "Invalid completion", { minutes: "too many" }),
+      );
+      await click(save());
+
+      expect(inBody('[data-testid="room-minutes"]').text()).toContain(
+        ro.today.room.minutesRange,
+      );
+      expect(document.body.textContent).not.toContain("too many");
+      expect(
+        document.body.querySelector('[data-testid="room-error"]'),
+      ).toBeNull();
+
+      await inBody('[data-testid="room-minutes"] input').setValue("601");
+      await click(save());
+
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(inBody('[data-testid="room-minutes"]').text()).toContain(
+        ro.today.room.minutesRange,
+      );
+    });
+
+    it("shows the chores' load error with a Retry that loads them again", async () => {
+      let loads = 0;
+      routeGet(async () => {
+        loads += 1;
+        if (loads === 1) {
+          throw new ApiError(500, "boom");
+        }
+        return ROOM_CHORES;
+      });
+      const wrapper = await mountToday();
+
+      await click(wrapper.get('[data-testid="room-open"]'));
+
+      expect(document.body.textContent).toContain(ro.today.room.loadError);
+      await click(inBody('[data-testid="room-retry"]'));
+
+      expect(loads).toBe(2);
+      expect(wrapper.findComponent(VSelect).exists()).toBe(true);
     });
   });
 });

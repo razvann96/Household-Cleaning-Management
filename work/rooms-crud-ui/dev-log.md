@@ -53,7 +53,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: critique suggestion taken: picking a type replaces the name only when it is empty or still the previous type's title (`pickType`), so a typed name is kept; the reset watcher also clears `type`
 - Tests: T5 with no rooms "Add room" shows and picking `bathroom` fills "Bathroom"; T6 Save sends `{ type: "bathroom", name: "Baie", locale: "en" }` from "  Baie  " and the route becomes `/rooms/n1`; T7 a blank name shows `form.error.name` and `post` is not called; T8 a 409 shows `form.error.save`, rooms unchanged, route unchanged
 - Review focus: `submit()` error mapping (`fields.name` vs everything else); Save `:disabled` until a type is picked in create mode
-- Deviation from the plan: steps 4 and 7 in one commit, because the dialog is tested through RoomsView (T5–T8). T8 checks the text in `document.body`, not `[role="alert"]`: Vuetify's field messages also use `role="alert"`. T6 waits (`vi.waitFor`) for the lazy room route
+- Deviation from the plan: steps 4 and 7 in one commit, because the dialog is tested through RoomsView (T5–T8). T8 checks the text in `document.body`, not `[role="alert"]`: Vuetify's field messages also use `role="alert"`. T6 waits (`vi.waitFor`) for the lazy room route. Size: the dialog is 146 lines against about 100 planned, which takes the task over budget (see Size, accepted by the user)
 
 ## Increment 6: plan step "6. RoomView" (rename)
 
@@ -71,11 +71,11 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: the focus handler is `cancelButton.value?.$el.focus()` (named template ref); the dialog clears `errorKey` on each opening
 - Tests: T11 one chore: confirm reads "Delete room and 1 chore", `del` with `?cascade=true`, route `/rooms`, room gone, and a `MutationObserver` on the page records every `h1` text: never the not-found title; T12 page shows 0 chores, `del` rejects 409, the reload returns 1: `del` called exactly once without cascade, dialog still open (`modelValue` true) with "Delete room and 1 chore", room still in the store, route unchanged
 - Review focus: `confirm()` after unmount (the store drop unmounts the dialog via `v-if="room"`; navigation uses the captured router); `emit("deleting", false)` on every failure; `cascade` comes from the count the user saw
-- Deviation from the plan: none
+- Deviation from the plan: size only: the dialog is 103 lines against about 80 planned (see Size, accepted by the user)
 
 ## Size
 
-Production code: 378 added lines in 7 files (333 code, 25 blank, 20 comment), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 146, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
+Production code: 378 added lines in 7 files (333 code, 25 blank, 20 comment), plus 46 translation lines in 2 files (9 files in all, as the plan counted them), against the plan's ~270 and the budget's ~300. The extra is formatting: Prettier puts one attribute per line in the dialog templates (RoomFormDialog 146, RoomDeleteDialog 103 lines) and splits the store return objects. No extra scope. The user accepted the overrun. All components stay under 200 lines (VUE-1); RoomView is 122 lines.
 
 ## Commands
 

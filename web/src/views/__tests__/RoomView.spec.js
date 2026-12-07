@@ -439,6 +439,45 @@ describe("RoomView", () => {
       ).toBe(false);
     });
 
+    it("keeps the picked type's translated name while the chores reload after an add", async () => {
+      let releaseReload;
+      let choreLoads = 0;
+      get.mockImplementation(async (path) => {
+        if (path === "/households/h1/rooms") {
+          return [ROOM];
+        }
+        if (path === "/households/h1/chores") {
+          choreLoads += 1;
+          return choreLoads === 1
+            ? [CHORE]
+            : new Promise((resolve) => {
+                releaseReload = () => resolve([CHORE]);
+              });
+        }
+        return { timezone: "Europe/Bucharest" };
+      });
+      post.mockResolvedValue({
+        ...ROOM,
+        appliances: [...ROOM.appliances, { type: "dishwasher", name: "" }],
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openAdd(wrapper, "dishwasher");
+      await inBody('[data-testid="appliance-save"]').trigger("click");
+      await flushPromises();
+
+      // The room already has the dishwasher, so it is no longer a free type.
+      expect(releaseReload).toBeTypeOf("function");
+      expect(
+        inBody(
+          '[data-testid="appliance-type"] .v-select__selection-text',
+        ).text(),
+      ).toBe("Dishwasher");
+      releaseReload();
+      await flushPromises();
+    });
+
     it("disables Add appliance when the room has every catalog type", async () => {
       const appliances = Object.keys(catalog.catalog.appliances).map(
         (type) => ({ type, name: "" }),

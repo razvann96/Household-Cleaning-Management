@@ -14,7 +14,8 @@ const props = defineProps({
   room: { type: Object, required: true },
   appliance: { type: Object, default: null },
   label: { type: String, default: "" }, // the name the room page shows for the appliance
-  types: { type: Array, default: () => [] }, // the catalog types the room does not have yet
+  // The catalog types the room does not have yet, read when the dialog opens.
+  types: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["update:modelValue"]);
 
@@ -26,10 +27,13 @@ const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
 const errorKey = ref(null); // a translation key, shown under the fields
 const pending = ref(false);
+// A snapshot: after an add the picked type leaves props.types while the chores reload,
+// and the select would show the raw key until the dialog closes (R7).
+const offered = ref([]);
 
 const typeTitle = (key) => t(`catalog.appliances.${key}`);
 const typeItems = computed(() =>
-  props.types.map((key) => ({ value: key, title: typeTitle(key) })),
+  offered.value.map((key) => ({ value: key, title: typeTitle(key) })),
 );
 const nameErrors = computed(() =>
   nameError.value ? [t(nameError.value)] : [],
@@ -40,6 +44,7 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
+      offered.value = [...props.types];
       type.value = null;
       name.value = props.appliance ? props.label : "";
       nameError.value = null;

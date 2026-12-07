@@ -1,41 +1,38 @@
 ---
 task: today-more-states
 artifact: critique
-round: 1
-plan_version: 1
-verdict: changes-requested   # approved | changes-requested
+round: 2
+plan_version: 2
+verdict: approved   # approved | changes-requested
 ---
 
-# Plan critique: today-more-states, round 1
+# Plan critique: today-more-states, round 2
 
 ## Checklist
 
 | Check | Result | Notes |
 | --- | --- | --- |
 | Every requirement in `scope.md` is covered | pass | R1–R9 map to Steps 2–6 and T1–T9 |
-| One logical increment; existing behavior keeps working | fail | the snackbar text of Step 5 throws for every action except Postpone (C1), so Done breaks too |
-| Within the increment budget (files, lines, dependencies) | pass | own estimate: about 230–260 lines, 7 files, no dependency; `TodayView.vue` 145 → about 185 lines |
-| Testable: essential tests mapped to requirements, commands given | pass | `inBody` exists in `TodayView.spec.js`; T6's `2027-01-07` is +31, T1's year turn is right |
-| Concise: under about 200 lines, snippets only for critical parts | pass | 141 lines |
-| Follows `docs/standards/` (rule IDs) | pass | VUE-1, VUE-5 (checked by `locales.spec.js`), VUE-6 (44 px), VUE-7, JS-8 |
-| Consistent with `docs/ARCHITECTURE.md` | pass | D96 menu, D99 native field, D100 `days.js`, D101 Undo, D102 refetch; the API's `checkUntil` and half-minutes default for partial match |
+| One logical increment; existing behavior keeps working | pass | C1 fixed: `noticeOf` formats a day only when `until` is set, so the Done snackbar renders as before; T10 keeps the existing tests (keys `today.completed`, `today.alreadyDone` renamed in `TodayView.spec.js` too) |
+| Within the increment budget (files, lines, dependencies) | pass | own estimate: about 230–260 lines, 7 files, no dependency |
+| Testable: essential tests mapped to requirements, commands given | pass | `inBody` exists in `TodayView.spec.js:29`; T1 now covers a notice without `until` |
+| Concise: under about 200 lines, snippets only for critical parts | pass | 155 lines |
+| Follows `docs/standards/` (rule IDs) | pass | VUE-1, VUE-5, VUE-6, VUE-7, JS-8 |
+| Consistent with `docs/ARCHITECTURE.md` | pass | D96, D99, D100, D101, D102 |
 | No over-engineering | pass | |
-| Placeholders recorded, with what removes them | pass | none; follow-up today-past-days named |
-| Snippets correct and secure | fail | C1 |
+| Placeholders recorded, with what removes them | pass | none; follow-up today-past-days |
+| Snippets correct and secure | pass | `completionBody` and `noticeOf` read correctly; `addDays`/`isDay` exist in `web/src/days.js`; `PostponeDialog` guards `addDays` with `isDay(day)` |
 | Risks identified | pass | stale `plan.day`, 360 px, VUE-1 size |
 
 ## Required changes
 
-| ID | Plan section | Problem | Required change |
-| --- | --- | --- | --- |
-| C1 | Step 5 (snackbar text), Step 1 (`formatDay`) | `day: formatDay(done.until, locale)` is evaluated for every notice, but `until` is `undefined` except for Postpone; `Intl.DateTimeFormat#format` on `new Date("undefinedT00:00:00Z")` throws `RangeError: Invalid time value` (checked with node). Done, Partly done, Skip and Did it yesterday would crash the snackbar render; the existing Done tests (T10) would fail | Format the day only when `until` is set (for example `done.until ? formatDay(done.until, locale) : undefined`, or let `noticeOf` return the params), and state it in the plan; T3 or T10 already covers a non-postpone notice |
+None. C1 (round 1) is resolved in Step 1 and Step 5.
 
 ## Suggestions
 
-- `PostponeDialog` is always mounted with `:day="plan.plan?.day"`, which is `undefined` before the first load; compute `postponeRange(day)` only when `day` is set, so `addDays(undefined, …)` (also a `RangeError`) can never run, even if Vuetify renders the content eagerly in a later version.
-- `today.error.complete` reads "could not be marked done"; with Skip and Postpone using the same message, a neutral text ("could not be recorded") would fit every action.
-- Step 2: Done is already `:disabled="pending"` in `PlanRow.vue`; only the ⋮ button needs it.
+- Step 5 uses `locale.value`: `TodayView.vue` destructures only `t` from `useI18n()` today; add `locale`.
+- `onUndo` currently passes `done.value`; with `done = { completion, action, until }` it must pass `done.value.completion` (the plan says so in Step 5; easy to miss in the edit).
 
 ## Decision
 
-changes-requested: run task-planning again for C1.
+approved: development can start.

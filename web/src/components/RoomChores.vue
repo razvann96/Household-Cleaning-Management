@@ -1,0 +1,48 @@
+<script setup>
+import { ref } from "vue";
+import { useI18n } from "vue-i18n";
+import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
+import ChoreRow from "@/components/ChoreRow.vue";
+import { useChoresStore } from "@/stores/chores.js";
+
+// The chores section of the Room page: the list, Add chore and the add/edit dialog.
+defineProps({
+  room: { type: Object, required: true },
+});
+
+const { t } = useI18n();
+const chores = useChoresStore();
+const formOpen = ref(false);
+const selected = ref(null); // the chore being edited; null means add
+
+function openForm(chore = null) {
+  selected.value = chore;
+  formOpen.value = true;
+}
+</script>
+
+<template>
+  <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
+  <ul v-if="chores.byRoom(room.id).length">
+    <ChoreRow
+      v-for="chore in chores.byRoom(room.id)"
+      :key="chore.id"
+      :chore="chore"
+      :timezone="chores.timezone"
+      @edit="openForm(chore)"
+    />
+  </ul>
+  <p v-else>{{ t("rooms.noChores") }}</p>
+  <v-btn
+    variant="tonal"
+    min-height="44"
+    class="mt-2"
+    data-testid="add-chore"
+    @click="openForm()"
+  >
+    {{ t("rooms.chore.add") }}
+  </v-btn>
+  <!-- Always mounted, so the open watch runs on the first open too. A chore save never
+       reloads the chores store, so this branch stays shown while the dialog is open. -->
+  <ChoreFormDialog v-model="formOpen" :room="room" :chore="selected" />
+</template>

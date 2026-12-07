@@ -6,7 +6,7 @@ import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
-import ChoreRow from "@/components/ChoreRow.vue";
+import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
@@ -157,16 +157,7 @@ function openDelete(appliance) {
         </v-btn>
       </div>
 
-      <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
-      <ul v-if="chores.byRoom(room.id).length">
-        <ChoreRow
-          v-for="chore in chores.byRoom(room.id)"
-          :key="chore.id"
-          :chore="chore"
-          :timezone="chores.timezone"
-        />
-      </ul>
-      <p v-else>{{ t("rooms.noChores") }}</p>
+      <RoomChores :room="room" />
     </template>
     <!-- Outside the state branches: a chores reload, as after a 409 on a room or an
          appliance delete, does not close them (R7).

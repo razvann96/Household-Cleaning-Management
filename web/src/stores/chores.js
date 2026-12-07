@@ -49,6 +49,15 @@ export const useChoresStore = defineStore("chores", () => {
     );
   }
 
+  // The API renames the chores' appliance copies too (D65); this keeps the list in step without a reload.
+  function renameAppliance(roomId, type, name) {
+    chores.value = chores.value.map((chore) =>
+      chore.room?.id === roomId && chore.appliance?.type === type
+        ? { ...chore, appliance: { ...chore.appliance, name } }
+        : chore,
+    );
+  }
+
   // After a room delete: its chores are gone in the API too (cascade).
   function dropRoom(roomId) {
     chores.value = chores.value.filter((chore) => chore.room?.id !== roomId);
@@ -70,6 +79,7 @@ export const useChoresStore = defineStore("chores", () => {
     load,
     byRoom,
     renameRoom,
+    renameAppliance,
     dropRoom,
     reset,
   };

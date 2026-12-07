@@ -1,19 +1,35 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { get } from "@/api/http.js";
+import { ApiError, get, patch } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import RoomView from "../RoomView.vue";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  del: vi.fn(),
 }));
+
+// The dialogs are teleported to <body>, outside the wrapper.
+const inBody = (selector) =>
+  new DOMWrapper(document.body.querySelector(selector));
+
+async function rename(wrapper, name) {
+  await wrapper.get('[data-testid="rename-room"]').trigger("click");
+  await flushPromises();
+  await inBody('[data-testid="room-name"] input').setValue(name);
+  await inBody('[data-testid="room-save"]').trigger("click");
+  await flushPromises();
+}
 
 const ROOM = {
   id: "a",
@@ -53,6 +69,7 @@ async function mountView(roomId) {
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
   return mount(RoomView, {
+    attachTo: document.body,
     global: {
       plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
     },
@@ -105,5 +122,36 @@ describe("RoomView", () => {
     expect(wrapper.get("h1").text()).toBe(en.rooms.notFound.title);
     expect(wrapper.text()).toContain(en.rooms.notFound.message);
     expect(wrapper.get('a[href="/rooms"]').text()).toBe(en.rooms.notFound.back);
+  });
+
+  it("renames the room: the title and the chores' room name change at once", async () => {
+    mockApi();
+    patch.mockResolvedValue({ ...ROOM, name: "Living" });
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    await rename(wrapper, "Living");
+
+    expect(patch).toHaveBeenCalledWith("/households/h1/rooms/a", {
+      name: "Living",
+    });
+    expect(wrapper.get("h1").text()).toBe("Living");
+    expect(useChoresStore().byRoom("a")[0].room.name).toBe("Living");
+  });
+
+  it("shows the translated name message when the API rejects the name", async () => {
+    mockApi();
+    patch.mockRejectedValue(
+      new ApiError(400, "name too long", { name: "developer text" }),
+    );
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    await rename(wrapper, "Living");
+
+    const field = inBody('[data-testid="room-name"]');
+    expect(field.text()).toContain(en.rooms.form.error.name);
+    expect(document.body.textContent).not.toContain("developer text");
+    expect(wrapper.get("h1").text()).toBe("Cooking corner");
   });
 });

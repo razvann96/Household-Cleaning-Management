@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
+import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -12,6 +13,7 @@ const route = useRoute();
 const { t, te } = useI18n();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
+const renameOpen = ref(false);
 
 const states = computed(() => [rooms.state, chores.state]);
 // "idle" counts as loading: the first render runs before onMounted calls load().
@@ -60,6 +62,16 @@ function applianceLabel({ type, name }) {
       <v-btn to="/rooms" min-height="44">{{ t("rooms.notFound.back") }}</v-btn>
     </template>
     <template v-else>
+      <div class="d-flex ga-2 mb-4">
+        <v-btn
+          variant="text"
+          min-height="44"
+          data-testid="rename-room"
+          @click="renameOpen = true"
+        >
+          {{ t("rooms.actions.rename") }}
+        </v-btn>
+      </div>
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
       <div v-if="room.appliances?.length" class="d-flex flex-wrap ga-2 mb-6">
         <v-chip v-for="appliance in room.appliances" :key="appliance.type">
@@ -78,6 +90,11 @@ function applianceLabel({ type, name }) {
         />
       </ul>
       <p v-else>{{ t("rooms.noChores") }}</p>
+    </template>
+    <!-- Outside the state branches: a chores reload does not close them (R7).
+         The title and the rows read the stores, so a rename shows at once (R4). -->
+    <template v-if="room">
+      <RoomFormDialog v-model="renameOpen" :room="room" />
     </template>
   </BasePage>
 </template>

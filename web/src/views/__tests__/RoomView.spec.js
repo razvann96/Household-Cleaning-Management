@@ -287,7 +287,7 @@ describe("RoomView", () => {
       ]);
     });
 
-    it("adds a chore: one POST with the five fields, the row and the room's count without a reload", async () => {
+    it("adds a chore: one POST with the nine fields, the row and the room's count without a reload", async () => {
       mockApi({ rooms: [{ ...ROOM, choreCount: 1 }] });
       post.mockResolvedValue({
         ...CHORE,
@@ -309,6 +309,10 @@ describe("RoomView", () => {
         recurrence: { type: "elastic", everyDays: 7 },
         minutes: 15,
         assignee: null,
+        effort: 2,
+        importance: 2,
+        notify: "digest",
+        applianceType: null,
       });
       expect(choreDialogOpen(wrapper)).toBe(false);
       const row = wrapper.findAll("li").at(1);

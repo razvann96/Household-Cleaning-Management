@@ -52,15 +52,48 @@ describe("choreForm", () => {
     expect(checkForm(form, MEMBERS)).toEqual({});
   });
 
-  it("newChoreBody has exactly the five fields, the title trimmed and the shared pool as null", () => {
-    const form = { ...toForm(null), title: "  Wipe  " };
+  it("checkForm with the room's appliances and today refuses a due day out of range, an unknown appliance and effort 4", () => {
+    const context = { applianceTypes: ["oven"], today: "2026-12-07" };
+    const valid = {
+      ...toForm(null),
+      title: "Wipe",
+      applianceType: "oven",
+      dueOn: "2026-12-07",
+    };
+    const check = (changes) =>
+      checkForm({ ...valid, ...changes }, MEMBERS, context);
 
-    expect(newChoreBody("a", form)).toEqual({
+    expect(check({})).toEqual({});
+    expect(check({ dueOn: "2028-12-06" })).toEqual({}); // today + 730
+    for (const dueOn of ["2026-12-06", "2028-12-07", "2026-02-30"]) {
+      expect(check({ dueOn })).toEqual({ dueOn: ERROR.dueOn });
+    }
+    expect(check({ dueOn: "" })).toEqual({});
+    expect(check({ dueOn: null })).toEqual({});
+    expect(check({ applianceType: "fridge" })).toEqual({
+      applianceType: ERROR.applianceType,
+    });
+    expect(check({ effort: 4 })).toEqual({ effort: ERROR.effort });
+  });
+
+  it("newChoreBody has exactly the nine fields with their defaults, the title trimmed and the shared pool as null", () => {
+    const form = { ...toForm(null), title: "  Wipe  " };
+    const body = {
       title: "Wipe",
       roomId: "a",
       recurrence: { type: "elastic", everyDays: 7 },
       minutes: 15,
       assignee: null,
+      effort: 2,
+      importance: 2,
+      notify: "digest",
+      applianceType: null,
+    };
+
+    expect(newChoreBody("a", form)).toEqual(body);
+    expect(newChoreBody("a", { ...form, dueOn: "2027-01-10" })).toEqual({
+      ...body,
+      dueOn: "2027-01-10",
     });
   });
 
@@ -82,6 +115,24 @@ describe("choreForm", () => {
     });
   });
 
+  it("choreChanges sends a changed importance, a removed appliance and a picked due day, also for a fixed chore", () => {
+    const linked = { ...CHORE, appliance: { type: "oven", name: "Old oven" } };
+    const fixed = {
+      ...CHORE,
+      recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+    };
+
+    expect(choreChanges(CHORE, { ...toForm(CHORE), importance: 3 })).toEqual({
+      importance: 3,
+    });
+    expect(
+      choreChanges(linked, { ...toForm(linked), applianceType: null }),
+    ).toEqual({ applianceType: null });
+    expect(
+      choreChanges(fixed, { ...toForm(fixed), dueOn: "2027-01-10" }),
+    ).toEqual({ dueOn: "2027-01-10" });
+  });
+
   it("apiFieldErrors maps recurrence to the days field only while it is shown", () => {
     const form = toForm(CHORE);
 
@@ -93,6 +144,10 @@ describe("choreForm", () => {
       apiFieldErrors({ recurrence: "x" }, { ...form, repeat: "once" }),
     ).toEqual({});
     expect(apiFieldErrors({ roomId: "x" }, form)).toEqual({});
+    expect(apiFieldErrors({ dueOn: "x", applianceType: "y" }, form)).toEqual({
+      dueOn: ERROR.dueOn,
+      applianceType: ERROR.applianceType,
+    });
   });
 
   it("todayIn gives the household zone's day and addDays turns the year", () => {

@@ -1,10 +1,11 @@
 <script setup>
-import { computed, h, ref } from "vue";
+import { computed, ref } from "vue";
 import { useDisplay } from "vuetify";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import { useAuthStore } from "@/stores/auth.js";
+import { svgIcon } from "@/svgIcon.js";
 
 const { mobile } = useDisplay();
 const { t } = useI18n();
@@ -30,30 +31,12 @@ async function signOut() {
   await router.push({ name: "sign-in" });
 }
 
-// A tiny inline-SVG icon from one path, so no icon font or icon set is needed.
-function icon(path) {
-  return () =>
-    h(
-      "svg",
-      {
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": 2,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-        "aria-hidden": "true",
-      },
-      [h("path", { d: path })],
-    );
-}
-
 const items = [
   // sun
   {
     to: "/",
     label: "nav.today",
-    icon: icon(
+    icon: svgIcon(
       "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
     ),
   },
@@ -61,19 +44,21 @@ const items = [
   {
     to: "/rooms",
     label: "nav.rooms",
-    icon: icon("M3 11l9-8l9 8M5 10v10h14V10M10 20v-6h4v6"),
+    icon: svgIcon("M3 11l9-8l9 8M5 10v10h14V10M10 20v-6h4v6"),
   },
   // clock
   {
     to: "/history",
     label: "nav.history",
-    icon: icon("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2"),
+    icon: svgIcon("M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2"),
   },
   // sliders
   {
     to: "/settings",
     label: "nav.settings",
-    icon: icon("M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"),
+    icon: svgIcon(
+      "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4",
+    ),
   },
 ];
 </script>

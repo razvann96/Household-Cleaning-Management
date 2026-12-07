@@ -587,6 +587,20 @@ describe("TodayView", () => {
       ).toBe(ro.today.done);
     });
 
+    it("draws every checkbox with an inline SVG, a tick only on the ticked rows (no icon font, D32)", async () => {
+      routeGet();
+      const wrapper = await mountToday();
+
+      await openKitchen(wrapper);
+
+      const drawn = roomRows().map((row) => {
+        const paths = row.querySelectorAll(".v-selection-control svg path");
+        expect(paths).toHaveLength(1);
+        return paths[0].getAttribute("d").includes("M8 12");
+      });
+      expect(drawn).toEqual([true, true, false, false, false]);
+    });
+
     it("saves the ticked chores with their status and the minutes, closes, refetches the plan and names the counts", async () => {
       routeGet();
       post.mockResolvedValue(ANSWER);

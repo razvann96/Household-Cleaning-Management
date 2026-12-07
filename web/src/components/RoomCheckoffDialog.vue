@@ -11,6 +11,7 @@ import {
 } from "@/roomCheckoff.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { usePlanStore } from "@/stores/plan.js";
+import { svgIcon } from "@/svgIcon.js";
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
@@ -23,6 +24,12 @@ const plan = usePlanStore();
 
 // As in ChoreRow: the text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
+
+// Vuetify draws its checkbox with font icons, and the app loads none (D32).
+const BOX =
+  "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z";
+const boxIcon = svgIcon(BOX);
+const checkedIcon = svgIcon(`${BOX}M8 12l3 3l5-6`);
 
 const roomId = ref(null);
 const ticks = ref({}); // chore ID → "done" | "skipped"; an absent key is unticked
@@ -144,6 +151,9 @@ async function save() {
                 class="room-check flex-grow-0"
                 :label="chore.title"
                 :model-value="chore.id in ticks"
+                :true-icon="checkedIcon"
+                :false-icon="boxIcon"
+                color="primary"
                 hide-details
                 @update:model-value="(on) => tick(chore.id, on)"
               />

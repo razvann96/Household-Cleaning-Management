@@ -39,11 +39,37 @@
         "minutes": "Minute",
         "assignee": "Cine o face",
         "pool": "Oricine (comun)",
+        "more": "Mai multe opțiuni",
+        "effort": "Efort",
+        "effortLight": "Ușor",
+        "effortMedium": "Mediu",
+        "effortHeavy": "Greu",
+        "importance": "Importanță",
+        "importanceLow": "Mică",
+        "importanceNormal": "Normală",
+        "importanceHigh": "Mare",
+        "notify": {
+          "label": "Notificări",
+          "never": "Niciodată",
+          "digest": "Rezumat zilnic",
+          "push": "Push"
+        },
+        "appliance": "Aparat",
+        "noAppliance": "Niciunul",
+        "dueOn": "Ziua scadentă",
+        "dueEmptyNew": "Gol: e de făcut azi.",
+        "dueCurrent": "Gol păstrează următoarea zi scadentă: {date}.",
+        "dueNone": "Gol o lasă neprogramată.",
         "error": {
           "title": "Treaba trebuie să aibă între 1 și 80 de caractere.",
           "everyDays": "Dă un număr întreg de zile, de la 1 la 365.",
           "minutes": "Dă un număr întreg de minute, de la 1 la 240.",
           "assignee": "Alege un membru al locuinței sau „Oricine (comun)”.",
+          "effort": "Alege ușor, mediu sau greu.",
+          "importance": "Alege mică, normală sau mare.",
+          "notify": "Alege niciodată, rezumat zilnic sau push.",
+          "applianceType": "Alege un aparat din această cameră sau niciunul.",
+          "dueOn": "Alege o zi de azi până la 2 ani înainte.",
           "save": "Treaba nu a putut fi salvată. Încearcă din nou mai târziu."
         }
       }

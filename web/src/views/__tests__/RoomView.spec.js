@@ -1,4 +1,9 @@
-import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+} from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -85,6 +90,8 @@ describe("RoomView", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
+  // Mounted with attachTo: unmount, so no app or overlay listener outlives its test (TEST-4).
+  enableAutoUnmount(afterEach);
 
   it("shows the room's name, appliances and a chore row with its details and due badge", async () => {
     mockApi();

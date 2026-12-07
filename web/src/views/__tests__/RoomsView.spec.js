@@ -1,4 +1,9 @@
-import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+} from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VSelect } from "vuetify/components";
@@ -78,6 +83,8 @@ describe("RoomsView", () => {
   afterEach(() => {
     document.body.innerHTML = "";
   });
+  // Mounted with attachTo: unmount, so no app or overlay listener outlives its test (TEST-4).
+  enableAutoUnmount(afterEach);
 
   it("shows a card per room with its translated type and counts, linking to the room", async () => {
     mockApi(ROOMS);

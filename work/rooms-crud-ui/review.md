@@ -34,7 +34,7 @@ Every plan step has an increment; every deviation is justified in `dev-log.md`.
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
 | F1 | nit | `web/src/views/__tests__/RoomView.spec.js:85`, `RoomsView.spec.js:78` | The specs now mount with `attachTo: document.body`, but cleanup only clears `document.body.innerHTML`; the Vue apps (and Vuetify overlay listeners) stay mounted between tests | TEST-4 | Optional: `enableAutoUnmount(afterEach)` from `@vue/test-utils` (or `wrapper.unmount()`) next to the existing cleanup |
-| F2 | nit | `web/src/components/RoomFormDialog.vue:123` | In create mode `autofocus` puts the focus on the name field, after the required type select that must be filled first | VUE-6 | Optional: autofocus the name only in rename mode (`:autofocus="!!room"`); check in task-testing |
+| F2 | nit | `web/src/components/RoomFormDialog.vue:122` | In create mode `autofocus` puts the focus on the name field, after the required type select that must be filled first | VUE-6 | Optional: autofocus the name only in rename mode (`:autofocus="!!room"`); check in task-testing |
 
 Checked without findings: error mapping (`fields.name` vs everything else, no API text shown, VUE-5/VUE-7); the 409 retry path keeps the dialog mounted through the chores reload and never cascades without the cascade wording shown (R7); delete after unmount uses the captured router (R8); the API's `?cascade=true` exact match, `checkName` 1–60 trimmed, `checkLocale` and `listChores` (all chores, so the shown count matches the API's 409 check); writes only through the stores and `http.js` (VUE-2, VUE-3, SEC-12); 44 px buttons (VUE-6); no debug output or dead code.
 

@@ -7,7 +7,7 @@ import BaseState from "@/components/BaseState.vue";
 const route = useRoute();
 const { t } = useI18n();
 
-// TODO(TD-web-layout-shell-1): Today and History share this placeholder until their real pages replace it.
+// TODO(TD-web-layout-shell-1): History uses this placeholder until its real page replaces it.
 </script>
 
 <template>

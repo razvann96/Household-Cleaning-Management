@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 
-// One shared placeholder until each page has its own view (TD-web-layout-shell-1).
+// The History page's placeholder until it has its own view (TD-web-layout-shell-1).
 const placeholder = () => import("../views/PlaceholderView.vue");
 
 // Exported so tests use the real route table.
@@ -10,8 +10,8 @@ export const routes = [
   {
     path: "/",
     name: "today",
-    component: placeholder,
-    meta: { titleKey: "pages.today.title", requiresAuth: true },
+    component: () => import("../views/TodayView.vue"),
+    meta: { requiresAuth: true },
   },
   {
     path: "/rooms",

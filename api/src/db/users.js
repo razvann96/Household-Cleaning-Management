@@ -4,10 +4,10 @@ import { getDb } from "./firestore.js";
 const DEFAULT_LOCALE = "ro";
 
 // Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget is optional
-// and left out when unset.
+// and digestTime are optional and left out when unset.
 function toProfile(
   id,
-  { displayName, email, locale, householdIds, timeBudget },
+  { displayName, email, locale, householdIds, timeBudget, digestTime },
 ) {
   return {
     id,
@@ -16,6 +16,7 @@ function toProfile(
     locale,
     householdIds,
     ...(timeBudget && { timeBudget }),
+    ...(digestTime && { digestTime }),
   };
 }
 
@@ -44,8 +45,9 @@ export function createUserStore(projectId) {
       return snapshot.exists ? toProfile(uid, snapshot.data()) : null;
     },
     // Read and write in one transaction, so two first sign-ins cannot both create (DATA-5).
-    // Returns { created, profile }; name and email come from the verified token.
-    async upsertProfile({ uid, email, name }) {
+    // Returns { created, profile }; name and email come from the verified token. locale is used only
+    // for a new profile: an existing one keeps its language.
+    async upsertProfile({ uid, email, name, locale }) {
       const ref = user(uid);
       return getDb(projectId).runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
@@ -59,7 +61,7 @@ export function createUserStore(projectId) {
         }
         const data = {
           ...fresh,
-          locale: DEFAULT_LOCALE,
+          locale: locale ?? DEFAULT_LOCALE,
           householdIds: [],
           createdAt: FieldValue.serverTimestamp(),
         };

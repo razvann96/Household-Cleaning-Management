@@ -33,6 +33,12 @@ const PREFERRER = {
   displayName: "Elena Pop",
   email: "me-preferrer@example.com",
 };
+// Its profile is deleted and created again by the PUT locale test.
+const LOCALIZER = {
+  uid: "me-localizer",
+  displayName: "Radu Pop",
+  email: "me-localizer@example.com",
+};
 const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 
 let server;
@@ -41,7 +47,14 @@ let url;
 const profileDoc = (uid) => getDb(PID).collection("users").doc(uid);
 
 before(async () => {
-  for (const user of [NEW_USER, READER, BUDGETER, NO_PROFILE, PREFERRER]) {
+  for (const user of [
+    NEW_USER,
+    READER,
+    BUDGETER,
+    NO_PROFILE,
+    PREFERRER,
+    LOCALIZER,
+  ]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
   }
@@ -207,6 +220,39 @@ test("PATCH /api/me with an unsupported locale answers 400 and changes nothing",
   assert.equal(invalid.status, 400);
   assert.ok(invalid.body.fields.locale);
   assert.deepEqual((await profileDoc(PREFERRER.uid).get()).data(), before);
+});
+
+test("PATCH /api/me stores a valid digestTime and GET returns it; other shapes answer 400", async () => {
+  const token = await idTokenFor(PREFERRER.uid);
+  await call("PUT", token);
+
+  const patched = await call("PATCH", token, { digestTime: "07:30" });
+  assert.equal(patched.status, 200);
+  const found = await call("GET", token);
+  assert.equal(found.body.digestTime, "07:30");
+
+  for (const digestTime of ["7:30", "24:00", 730]) {
+    const invalid = await call("PATCH", token, { digestTime });
+    assert.equal(invalid.status, 400, JSON.stringify(digestTime));
+    assert.ok(invalid.body.fields.digestTime);
+  }
+});
+
+test("PUT /api/me takes the locale for a new profile only, and falls back to ro for an unsupported one", async () => {
+  await profileDoc(LOCALIZER.uid).delete();
+  const token = await idTokenFor(LOCALIZER.uid);
+
+  const created = await call("PUT", token, { locale: "en" });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.locale, "en");
+  const refreshed = await call("PUT", token, { locale: "ro" });
+  assert.equal(refreshed.status, 200);
+  assert.equal(refreshed.body.locale, "en");
+
+  await profileDoc(LOCALIZER.uid).delete();
+  const fallback = await call("PUT", token, { locale: "fr" });
+  assert.equal(fallback.status, 201);
+  assert.equal(fallback.body.locale, "ro");
 });
 
 test("PATCH /api/me without a profile answers 404 and creates none", async () => {

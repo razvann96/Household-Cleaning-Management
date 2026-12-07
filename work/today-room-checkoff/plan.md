@@ -1,9 +1,9 @@
 ---
 task: today-room-checkoff
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Check off a whole room on Today
@@ -20,8 +20,9 @@ Today gets a "Check off a room" button that opens a new `RoomCheckoffDialog`. Th
 - `web/src/stores/plan.js`: `complete`, `undo` (a 404 counts as undone), `drop`, `refresh` (silent, newest answer only, D102).
 - `web/src/stores/chores.js`: `load()` makes two GETs (the chores and the household); `byRoom(id)` keeps the API's due order; each chore carries `room: { id, name }` (DATA-8) and `due`.
 - `web/src/views/TodayView.vue` (178 lines): one snackbar with Undo (D101, D105); the dialogs sit outside the state branches.
-- `PostponeDialog.vue`: the dialog pattern (`modelValue`, a reset on open, 44 px buttons). `PlanRow`/`ChoreRow`: the due chip with a local `DUE_COLORS` map and the `rooms.due.*` texts.
-- Tests: `TodayView.spec.js` and `plan.spec.js` mock `get`, `post` and `del`; `RoomView.spec.js` drives a `v-select` with `findComponent(VSelect).setValue(...)`.
+- `PostponeDialog.vue`: the dialog pattern (`modelValue`, a reset on open, 44 px buttons). `ChoreRow.vue:15,51`: the due chip (`v-if="chore.due"`, `DUE_COLORS` with `upcoming`, `rooms.due.*`); `ChoreMoreOptions.vue:87`: a 44 px wrapping `v-btn-toggle`.
+- Vuetify sizes a checkbox with `--v-selection-control-size: 40px`, set inside the `vuetify-components` cascade layer (`VSelectionControl.css:37`), so an unlayered scoped rule overrides it.
+- Tests: `TodayView.spec.js` and `plan.spec.js` mock `get`, `post` and `del`; `RoomView.spec.js` drives a `v-select` with `findComponent(VSelect).setValue(...)` and routes `get` by path with `mockImplementation` (`:71`).
 
 ## Files
 
@@ -44,7 +45,7 @@ Today gets a "Check off a room" button that opens a new `RoomCheckoffDialog`. Th
 - `MAX_MINUTES = 600`: the API's limit, with a comment that cites it.
 - `roomsOf(chores)` returns `[{ id, name }]`, one entry per `chore.room.id`, sorted by `name` with `localeCompare`. Chores without `room` are ignored.
 - `defaultTicks(chores)` returns `{ [id]: "done" }` for each chore whose `due` is `overdue` or `today` (R4). An absent key means unticked.
-- `parseMinutes(text)`: `""` (after trim) → `{}`; `/^\d+$/` and ≤ `MAX_MINUTES` → `{ value: Number(text) }`; anything else → `{ error: true }` (R6, VUE-7).
+- `parseMinutes(text)`: trim first; `""` → `{}`; the trimmed text matches `/^\d+$/` and is ≤ `MAX_MINUTES` → `{ value: Number(trimmed) }`; anything else (`"2.5"`, `"-1"`, `"1e2"`, `"abc"`) → `{ error: true }` (R6, VUE-7).
 - `roomBody(ticks, minutes)` returns `{ chores: Object.entries(ticks).map(([id, status]) => ({ id, status })) }` and adds `minutes` only when it is defined and some status is `done`, because the API drops it otherwise (R5, R6).
 - `roomNotice(room, answer)` returns the key and params of the snackbar text (R8):
 
@@ -106,7 +107,18 @@ The props and emits are `modelValue`, `update:modelValue` and `saved({ room, ans
 - Template, in a `v-card` with `max-width="480"`:
   - `chores.state` `loading`/`idle`: `BaseState type="loading"`. `error`: `BaseState type="error"` with `today.room.loadError`, plus a 44 px Retry (`today.retry`, `data-testid="room-retry"`) that calls `chores.load()` (R2). No rooms: `today.room.noRooms`.
   - A `v-select` (`data-testid="room-select"`, label `today.room.room`, items `rooms` as `item-title="name"`, `item-value="id"`).
-  - A `ul` of rows (`data-testid="room-chore"`). Each row has a `v-checkbox` whose label is the chore title, so it is named after its chore (R11), with `:model-value="id in ticks"` and `hide-details`, followed by a due chip (`rooms.due.*` and a local `DUE_COLORS`, as `PlanRow`). A ticked row also gets a `v-btn-toggle` (`mandatory`, `density="comfortable"`, `aria-label` `today.room.statusLabel` with the title) with Done (`today.done`) and Skip (`today.actions.skipped`), each `min-height="44"`. Unticking deletes the key (R5). The row is `d-flex flex-wrap`, so the toggle wraps at 360 px.
+  - A `ul` of rows (`data-testid="room-chore"`), each `d-flex flex-wrap align-center`, so the toggle wraps under the title at 360 px:
+    - a `v-checkbox` with `class="room-check"`, the chore title as its label, so it is named after its chore (R11), `:model-value="id in ticks"` and `hide-details`; unticking deletes the key (R5);
+    - a due chip with `v-if="chore.due"` (never-due chores have `due: null`), `ChoreRow`'s `DUE_COLORS` (`overdue`, `today`, `upcoming`) and `rooms.due.*`;
+    - on a ticked row, a `v-btn-toggle` as in `ChoreMoreOptions.vue:87`: `mandatory`, `divided`, `variant="outlined"`, `class="flex-wrap h-auto"`, `role="group"`, `aria-label` `today.room.statusLabel` with the title, no `density`; Done (`today.done`) and Skip (`today.actions.skipped`), each `min-height="44"`.
+  - 44 px (R11, VUE-6): `h-auto` lets the toggle grow to its 44 px buttons; the checkbox gets a scoped rule, unlayered, so it wins over Vuetify's layered 40 px:
+
+```css
+/* 44px touch target (VUE-6): Vuetify's checkbox is 40px. */
+.room-check :deep(.v-selection-control) {
+  --v-selection-control-size: 44px;
+}
+```
   - A `v-text-field` (`data-testid="room-minutes"`, `inputmode="numeric"`, label `today.room.minutes`, `:error-messages="minutesError ?? []"`).
   - `v-alert` (`type="error"`, `:icon="false"`, tonal, `data-testid="room-error"`) when `error` is set.
   - Actions: Cancel (`today.room.cancel`) and Save (`data-testid="room-save"`, `:disabled="!Object.keys(ticks).length || plan.roomPending"`, `:loading="plan.roomPending"`) (R7).
@@ -176,7 +188,7 @@ The Romanian texts put each label before its number, so they need no plural form
 | T1 | `roomCheckoff.spec.js` | `roomsOf` returns Kitchen and Bathroom once each, sorted | R2 | new |
 | T2 | `roomCheckoff.spec.js` | `defaultTicks` ticks only the overdue and today chores, as `done` | R4 | new |
 | T3 | `roomCheckoff.spec.js` | `roomBody`: A done, B skipped, C unticked → only A and B; `minutes: 45` added; no `minutes` when empty or when nothing is done | R5, R6 | new |
-| T4 | `roomCheckoff.spec.js` | `parseMinutes`: `""` → no value, `"45"` → 45, `"601"` and `"2.5"` → error | R6 | new |
+| T4 | `roomCheckoff.spec.js` | `parseMinutes`: `""` → no value, `" 45 "` → 45, `"601"`, `"2.5"` and `"1e2"` → error | R6 | new |
 | T5 | `roomCheckoff.spec.js` | `roomNotice`: 3 done, 1 skipped, `skipped: [x]` → `noticeAlready` with 3/1/1; none already → `notice` | R8 | new |
 | T6 | `plan.spec.js` | `completeRoom` posts the body to the room path, drops the answered chores, refetches the plan; a second call while the first runs returns null without a POST | R7, R8 | new |
 | T7 | `plan.spec.js` | `undoAll` over 3 completions: one DELETE each; a 404 counts as undone; a 500 on the second still deletes the third, refetches once and rejects | R9 | new |
@@ -187,7 +199,7 @@ The Romanian texts put each label before its number, so they need no plural form
 | T12 | `TodayView.spec.js` | the chores GET fails → loading error with Retry; Retry loads again | R2 | new |
 | — | all existing web tests (`TodayView.spec.js`, `plan.spec.js`, `locales.spec.js`, …) | unchanged; none edited (TEST-7) | — | existing |
 
-The room is picked in the tests with `findComponent(VSelect).setValue("k")`, as in `RoomView.spec.js`. The dialog content is teleported, so the tests query it through `document.body`.
+T8–T12 route `get` by path with `mockImplementation` (`/plan` → the plan, `/chores` → the chores, the household path → the household), as `RoomView.spec.js:71`, so the order of the plan and chores GETs does not matter. The room is picked with `findComponent(VSelect).setValue("k")`. The dialog content is teleported, so the tests query it through `document.body`.
 
 Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix web run lint` and `npm --prefix web run build` (no API change; run `npm --prefix api test` once to confirm). Manual check (task-testing): at 360 px in the browser on the emulators, every control is at least 44 px high, nothing scrolls sideways, and the toggle wraps under the title.
 
@@ -199,17 +211,23 @@ Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix web run lint`
 
 ## Size
 
-- Production code: about 285 changed lines in 4 code files (`roomCheckoff.js` ~55, `RoomCheckoffDialog.vue` ~170, `plan.js` ~35, `TodayView.vue` ~25, with one attribute per line), plus 2 translation files (~20 lines each, JSON). New runtime dependencies: none.
+- Production code: about 290 changed lines in 4 code files (`roomCheckoff.js` ~55, `RoomCheckoffDialog.vue` ~175 with the scoped style, `plan.js` ~35, `TodayView.vue` ~25, with one attribute per line), plus 2 translation files (~20 lines each, JSON). New runtime dependencies: none.
 - Increment budget: fits, tight (6 production files; the code alone is under 300 lines, about 325 with the JSON, counted as in today-ui). If development goes past 300 code lines, the scope's split applies: Undo all moves to a follow-up and the room notice shows without Undo (`TODO(TD-today-room-checkoff-1)`).
 
 ## Risks
 
-- The API's `skipped` field name may be mistaken for the Skip status: `roomNotice` and T5 pin it down.
-- Parallel DELETEs could contend on the month's stats document: `undoAll` runs them one at a time, which takes N round trips (at most one room).
-- `TodayView.vue` reaches about 200 lines (VUE-1): the notice logic stays in `roomCheckoff.js`; the next Today task splits the snackbar into a component if it grows.
-- The chores store is shared with the Room pages: `load()` replaces its list with fresh data of the same household, which those pages load again on every visit anyway.
-- Minutes with no Done chore would be ignored by the API: the web leaves them out (`roomBody`), so nothing is silently lost.
+- The API's `skipped` may be mistaken for the Skip status: `roomNotice` and T5 pin it down.
+- Parallel DELETEs would contend on the month's stats document: `undoAll` runs them one at a time (at most one room).
+- `TodayView.vue` reaches about 200 lines (VUE-1): the notice logic stays in `roomCheckoff.js`; a later Today task moves the snackbar to a component if it grows.
+- The chores store is shared with the Room pages: `load()` replaces its list with fresh data of the same household, which those pages reload on every visit anyway.
+- The 44 px checkbox relies on Vuetify's CSS variable and layer: the 360 px manual check measures it.
 
 ## Changes since the previous version
 
-—
+| Change | Why |
+| --- | --- |
+| Checkbox: `room-check` class with a scoped `--v-selection-control-size: 44px`; toggle: `ChoreMoreOptions` pattern (`flex-wrap h-auto`, `role="group"`, no density) | C1 (R11, VUE-6) |
+| Due chip `v-if="chore.due"`, `ChoreRow`'s `DUE_COLORS` with `upcoming` | suggestions 1, 2 |
+| `parseMinutes` tests the trimmed text against `/^\d+$/`; T4 adds `" 45 "` and `"1e2"` | suggestion 3 |
+| T8–T12 route `get` by path with `mockImplementation` | suggestion 4 |
+| Risks shortened to keep the plan near 200 lines | rule 7 |

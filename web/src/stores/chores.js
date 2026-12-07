@@ -63,6 +63,13 @@ export const useChoresStore = defineStore("chores", () => {
     chores.value = chores.value.filter((chore) => chore.room?.id !== roomId);
   }
 
+  // After an appliance delete: its chores are gone in the API too (cascade, D64).
+  function dropAppliance(roomId, type) {
+    chores.value = chores.value.filter(
+      (chore) => !(chore.room?.id === roomId && chore.appliance?.type === type),
+    );
+  }
+
   // After a household switch: the previous household's chores never show (R8).
   function reset() {
     chores.value = [];
@@ -81,6 +88,7 @@ export const useChoresStore = defineStore("chores", () => {
     renameRoom,
     renameAppliance,
     dropRoom,
+    dropAppliance,
     reset,
   };
 });

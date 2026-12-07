@@ -1,0 +1,19 @@
+{
+  "today": {
+    "summary": "Mai ai {left} din {budget} min · {used} min făcute",
+    "done": "Gata",
+    "doneLabel": "Gata: {title}",
+    "later": "Dacă mai ai timp ({n})",
+    "empty": "Nimic de făcut azi.",
+    "noneFits": "Nicio treabă nu încape în timpul rămas azi.",
+    "retry": "Încearcă din nou",
+    "completed": "{title}: gata",
+    "undo": "Anulează",
+    "alreadyDone": "Treaba a fost deja făcută azi.",
+    "error": {
+      "load": "Planul de azi nu a putut fi încărcat.",
+      "complete": "Treaba nu a putut fi marcată. Încearcă din nou.",
+      "undo": "Bifarea nu a putut fi anulată. Încearcă din nou."
+    }
+  }
+}

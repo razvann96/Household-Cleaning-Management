@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned or done.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–29 cover the mandatory stages 1–9; items 30–42 belong to stage 10: the bonus points first, then the rest of the brief's MVP.
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–46 belong to stage 10: the bonus points first, then the rest of the brief's MVP.
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -34,22 +34,24 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 26 | chores-crud-ui | Stage 8 · Add a custom chore and edit any chore on the Room page through the chore routes: one `ChoreFormDialog` for the core fields (title, every N days or once, minutes, assignee or shared pool), checked like the API; a PATCH sends only the changed fields and never a fixed rule; the answered chore placed in due order and the Rooms card count bumped without a reload (D93–D95); each row shows its repeat for every type; the chores section moved to `RoomChores.vue` (TD-appliance-delete-ui-F1). Delete and the other fields split off to `chore-delete-ui` and `chore-form-more-options`; the chore list is the per-room list | done | https://github.com/razvann96/Household-Cleaning-Management/pull/26 |
 | 27 | chore-delete-ui | Stage 8 · Delete a chore from its row, with a confirmation (`DELETE .../chores/:choreId`, the room's chore count − 1); split from `chores-crud-ui`. Each row's Edit button became a ⋮ menu with Edit and Delete (D96); a `ChoreDeleteDialog` says the history stays; a 404 counts as deleted (D97); the row and the Rooms card count change without a reload | done | https://github.com/razvann96/Household-Cleaning-Management/pull/27 |
 | 28 | chore-form-more-options | Stage 8 · Effort, importance, notification level, appliance and first due day (`dueOn`) in a "More options" section of the chore form; split from `chores-crud-ui`. The section is collapsed at every opening (D98); the due day is a native date field, empty on edit, and a picked day reschedules (D99, D71); the form checks the five fields in the household's zone (D100) and opens the section on their errors; `ChoreRepeatFields` and `applianceLabel` split out | done | https://github.com/razvann96/Household-Cleaning-Management/pull/28 |
-| 29 | today-ui | Stage 8 · Today page: the daily plan within the time budget, one-tap and whole-room check-off, the four states, "did it yesterday", undo | planned | |
-| 30 | member-settings-ui | Stage 8 · Member preferences: time budget per weekday, available days, language (saved in the profile; today only in the browser, web-i18n), digest time | planned | |
-| 31 | validation-messages | Stage 9 · Client-side validation in every form with translated messages; the API's 400 field errors shown next to the fields; messages for 401, 403, 404, 409 and 500 | planned | |
-| 32 | deploy | Stage 10 · Bonus +10: web app on Firebase Hosting, API on Cloud Run or another host, Firestore rules and indexes deployed, production configuration documented; `firestore.indexes.json` and the readiness check against the real project (firestore-connection) | planned | |
-| 33 | history-infinite-scroll | Stage 10 · Bonus +5: completion history per chore, room and person, with cursor pagination in the API and infinite scroll in the web app | planned | |
-| 34 | chores-multi-sort | Stage 10 · Bonus +5: chore list sorted by several criteria chosen in the UI (due date, importance, room, duration) | planned | |
-| 35 | realtime-today | Stage 10 · Bonus +5: real-time Today page with read-only Firestore listeners for household members, security rules updated; writes stay in the API | planned | |
-| 36 | household-invites | Stage 10 · Invitations by link, QR code or e-mail with expiry and revocation, joining in a transaction, owner and member roles, leaving, removing a member, transferring ownership, switching between households | planned | |
-| 37 | vacation-mode | Stage 10 · Vacation mode: pause the household and resume without a pile of overdue chores | planned | |
-| 38 | calendar-view | Stage 10 · In-app calendar (day, week, month) with the planned chores | planned | |
-| 39 | pwa-install | Stage 10 · Installable PWA (manifest, a service worker that never caches the API), install step in onboarding, with the iPhone instructions | planned | |
-| 40 | completion-photo | Stage 10 · Bonus +5: optional photo when a chore is done, stored in Firebase Storage through the API | planned | |
-| 41 | account-data-export | Stage 10 · GDPR: export my data, delete my account, clear rules for the shared household data when a member leaves | planned | |
-| 42 | e2e-smoke | Stage 10 · End-to-end smoke test (sign in, household, chores, check-off) on the emulators; final usage instructions | planned | |
-| 43 | daily-digest | Stage 10 · One daily digest at the chosen time (web push or e-mail), quiet hours and a daily notification cap | planned | |
-| 44 | ui-ux-polish | Stage 10 · UI and UX only, no new data: more icons (rooms, appliances, chore actions), clearer visual states and small interaction comforts, such as swipe or long-press gestures for the room and appliance actions (appliances-crud-ui); inspiration from the competitors in `docs/PRODUCT_BRIEF.md` ("Concurența": Tody, Sweepy, Home Routines, OurHome), also at https://claude.ai/artifact/3N2FPJ88YiWPExoDT5Bvs5 | planned | |
+| 29 | today-ui | Stage 8 · Today page (`TodayView`, plan store `plan.js`): the daily plan within the time budget with the minutes left, a collapsed "If you have more time (N)" section, one-tap Done with an Undo snackbar (about 8 s); after each write the plan is fetched again from the API (D101–D103); loading, error with Retry and empty states. The other states and "did it yesterday" split off to `today-more-states`, whole-room check-off to `today-room-checkoff` | done | https://github.com/razvann96/Household-Cleaning-Management/pull/29 |
+| 30 | today-more-states | Stage 8 · A ⋮ menu per Today row with partial, skipped, postponed (pick the day) and "did it yesterday" (split from `today-ui`) | planned | |
+| 31 | today-room-checkoff | Stage 8 · Whole-room check-off on Today: tick a room's chores, done or skipped, with an optional total time (D79; split from `today-ui`) | planned | |
+| 32 | member-settings-ui | Stage 8 · Member preferences: time budget per weekday, available days, language (saved in the profile; today only in the browser, web-i18n), digest time | planned | |
+| 33 | validation-messages | Stage 9 · Client-side validation in every form with translated messages; the API's 400 field errors shown next to the fields; messages for 401, 403, 404, 409 and 500 | planned | |
+| 34 | deploy | Stage 10 · Bonus +10: web app on Firebase Hosting, API on Cloud Run or another host, Firestore rules and indexes deployed, production configuration documented; `firestore.indexes.json` and the readiness check against the real project (firestore-connection) | planned | |
+| 35 | history-infinite-scroll | Stage 10 · Bonus +5: completion history per chore, room and person, with cursor pagination in the API and infinite scroll in the web app | planned | |
+| 36 | chores-multi-sort | Stage 10 · Bonus +5: chore list sorted by several criteria chosen in the UI (due date, importance, room, duration) | planned | |
+| 37 | realtime-today | Stage 10 · Bonus +5: real-time Today page with read-only Firestore listeners for household members, security rules updated; writes stay in the API | planned | |
+| 38 | household-invites | Stage 10 · Invitations by link, QR code or e-mail with expiry and revocation, joining in a transaction, owner and member roles, leaving, removing a member, transferring ownership, switching between households | planned | |
+| 39 | vacation-mode | Stage 10 · Vacation mode: pause the household and resume without a pile of overdue chores | planned | |
+| 40 | calendar-view | Stage 10 · In-app calendar (day, week, month) with the planned chores | planned | |
+| 41 | pwa-install | Stage 10 · Installable PWA (manifest, a service worker that never caches the API), install step in onboarding, with the iPhone instructions | planned | |
+| 42 | completion-photo | Stage 10 · Bonus +5: optional photo when a chore is done, stored in Firebase Storage through the API | planned | |
+| 43 | account-data-export | Stage 10 · GDPR: export my data, delete my account, clear rules for the shared household data when a member leaves | planned | |
+| 44 | e2e-smoke | Stage 10 · End-to-end smoke test (sign in, household, chores, check-off) on the emulators; final usage instructions | planned | |
+| 45 | daily-digest | Stage 10 · One daily digest at the chosen time (web push or e-mail), quiet hours and a daily notification cap | planned | |
+| 46 | ui-ux-polish | Stage 10 · UI and UX only, no new data: more icons (rooms, appliances, chore actions), clearer visual states and small interaction comforts, such as swipe or long-press gestures for the room and appliance actions (appliances-crud-ui); inspiration from the competitors in `docs/PRODUCT_BRIEF.md` ("Concurența": Tody, Sweepy, Home Routines, OurHome), also at https://claude.ai/artifact/3N2FPJ88YiWPExoDT5Bvs5 | planned | |
 
 ## Follow-ups
 

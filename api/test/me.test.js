@@ -27,6 +27,12 @@ const NO_PROFILE = {
   displayName: "Dan Pop",
   email: "me-no-profile@example.com",
 };
+// With a profile for the locale and digest time tests.
+const PREFERRER = {
+  uid: "me-preferrer",
+  displayName: "Elena Pop",
+  email: "me-preferrer@example.com",
+};
 const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 
 let server;
@@ -35,7 +41,7 @@ let url;
 const profileDoc = (uid) => getDb(PID).collection("users").doc(uid);
 
 before(async () => {
-  for (const user of [NEW_USER, READER, BUDGETER, NO_PROFILE]) {
+  for (const user of [NEW_USER, READER, BUDGETER, NO_PROFILE, PREFERRER]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
   }
@@ -174,6 +180,33 @@ test("PATCH /api/me with an invalid timeBudget or none answers 400 and changes n
   assert.ok(empty.body.fields.body);
 
   assert.deepEqual((await profileDoc(BUDGETER.uid).get()).data(), before);
+});
+
+test("PATCH /api/me with only a locale changes it and keeps the time budget; only unknown fields answer 400", async () => {
+  const token = await idTokenFor(PREFERRER.uid);
+  await call("PUT", token);
+  await call("PATCH", token, { timeBudget: BUDGET });
+
+  const patched = await call("PATCH", token, { locale: "en" });
+
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.locale, "en");
+  assert.deepEqual(patched.body.timeBudget, BUDGET);
+  const unknownOnly = await call("PATCH", token, { role: "admin" });
+  assert.equal(unknownOnly.status, 400);
+  assert.ok(unknownOnly.body.fields.body);
+});
+
+test("PATCH /api/me with an unsupported locale answers 400 and changes nothing", async () => {
+  const token = await idTokenFor(PREFERRER.uid);
+  await call("PUT", token);
+  const before = (await profileDoc(PREFERRER.uid).get()).data();
+
+  const invalid = await call("PATCH", token, { locale: "fr" });
+
+  assert.equal(invalid.status, 400);
+  assert.ok(invalid.body.fields.locale);
+  assert.deepEqual((await profileDoc(PREFERRER.uid).get()).data(), before);
 });
 
 test("PATCH /api/me without a profile answers 404 and creates none", async () => {

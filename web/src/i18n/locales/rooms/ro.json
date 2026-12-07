@@ -38,6 +38,12 @@
         "type": "Tipul aparatului",
         "name": "Numele aparatului",
         "error": "Aparatul nu a putut fi salvat. Încearcă din nou mai târziu."
+      },
+      "delete": {
+        "title": "Ștergi {name}?",
+        "message": "Aparatul nu are treburi. | Treaba lui va fi ștearsă și ea. | Cele {n} treburi ale lui vor fi șterse și ele.",
+        "confirm": "Șterge aparatul | Șterge aparatul și {n} treabă | Șterge aparatul și {n} treburi",
+        "error": "Aparatul nu a putut fi șters. Încearcă din nou mai târziu."
       }
     },
     "form": {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { applianceLabel } from "@/applianceLabel.js";
 import { LEVELS, MAX_DAYS_AHEAD, NOTIFY } from "@/choreForm.js";
@@ -23,6 +23,8 @@ const props = defineProps({
 
 const { t, te, locale } = useI18n();
 
+// The shown field names also name the toggles for screen readers (VUE-6).
+const ids = { effort: useId(), importance: useId() };
 const EFFORT_LABELS = ["effortLight", "effortMedium", "effortHeavy"];
 const IMPORTANCE_LABELS = [
   "importanceLow",
@@ -70,6 +72,13 @@ const dueHint = computed(() => {
         {{ t("rooms.chore.form.more") }}
       </v-expansion-panel-title>
       <v-expansion-panel-text>
+        <div
+          :id="ids.effort"
+          class="text-body-2 mb-1"
+          data-testid="chore-effort-label"
+        >
+          {{ t("rooms.chore.form.effort") }}
+        </div>
         <v-input
           :error-messages="messages('effort')"
           hide-details="auto"
@@ -81,7 +90,8 @@ const dueHint = computed(() => {
             divided
             variant="outlined"
             class="flex-wrap h-auto"
-            :aria-label="t('rooms.chore.form.effort')"
+            role="group"
+            :aria-labelledby="ids.effort"
           >
             <v-btn
               v-for="(level, index) in LEVELS"
@@ -94,6 +104,13 @@ const dueHint = computed(() => {
             </v-btn>
           </v-btn-toggle>
         </v-input>
+        <div
+          :id="ids.importance"
+          class="text-body-2 mb-1"
+          data-testid="chore-importance-label"
+        >
+          {{ t("rooms.chore.form.importance") }}
+        </div>
         <v-input
           :error-messages="messages('importance')"
           hide-details="auto"
@@ -105,7 +122,8 @@ const dueHint = computed(() => {
             divided
             variant="outlined"
             class="flex-wrap h-auto"
-            :aria-label="t('rooms.chore.form.importance')"
+            role="group"
+            :aria-labelledby="ids.importance"
           >
             <v-btn
               v-for="(level, index) in LEVELS"

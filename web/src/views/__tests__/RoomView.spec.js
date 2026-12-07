@@ -325,6 +325,16 @@ describe("RoomView", () => {
       expect(sectionOpen()).toBe(true);
       expect(selected("effort-2")).toBe(true);
       expect(selected("importance-2")).toBe(true);
+      // Each toggle shows its field name, which also names it (F2).
+      for (const name of ["effort", "importance"]) {
+        const label = field(`${name}-label`);
+        expect(label.text()).toBe(en.rooms.chore.form[name]);
+        expect(
+          field(`${name}-2`).element.parentElement.getAttribute(
+            "aria-labelledby",
+          ),
+        ).toBe(label.attributes("id"));
+      }
       expect(selectionText("notify")).toBe(en.rooms.chore.form.notify.digest);
       expect(selectionText("appliance")).toBe(en.rooms.chore.form.noAppliance);
       expect(

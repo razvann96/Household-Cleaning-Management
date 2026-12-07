@@ -65,6 +65,8 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 The API is untouched, so its suite was not run (rule 8).
 
+Size (`git diff main --stat`, production code without tests): 300 changed lines (281 added, 19 deleted) in 7 files, against the plan's about 230; at the budget's about 300, no new dependency. Growth: `PostponeDialog.vue` 103 (plan ~95), `TodayView.vue` 56 (~40), the locale files 60 (~50), `PlanRow.vue` 32, `planActions.js` 44, `plan.js` 5.
+
 ## Notes for testing
 
 - Start the emulators, the API and the web app (`README.md`); sign in and have chores due today, one with a later due day for "If you have more time".

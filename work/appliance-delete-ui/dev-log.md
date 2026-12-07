@@ -52,8 +52,8 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/views/RoomView.vue`: import, `deleteApplianceOpen`, `toDelete`, `openDelete`, Delete `v-list-item` (44 px, `delete-appliance`) after Rename, the always-mounted `ApplianceDeleteDialog` under `v-if="room"`, the dialogs comment updated; `web/src/views/__tests__/RoomView.spec.js`: T2–T5, helpers `openDelete`, `deleteDialogOpen`
 - Decisions: T3 checks "the type is offered again" through `ApplianceFormDialog`'s `types` prop (critique suggestion), not by opening the select
 - Tests: T2 the chip menu shows Rename and Delete (existing test extended and renamed); T3 fridge with 2 chores: title "Delete Fridge?", button "Delete appliance and 2 chores", DELETE with `?cascade=true`, dialog closed, chip and both fridge chores gone, `fridge` back in the add dialog's types; T4 count 0, DELETE answers 409, reload returns a fridge chore: one DELETE without cascade, dialog open with "Delete appliance and 1 chore", chip still there; T5 DELETE answers 404: translated error, dialog open, room equals `ROOM`, chores unchanged
-- Review focus: `toDelete` is not cleared on close (title kept during the leave transition)
-- Deviation from the plan: T3 does not check the focus on Cancel: the dialog's `after-enter` does not fire in jsdom (`document.activeElement` stayed the page root for 1 s). As the plan allows, the assertion is dropped, with a comment in the test; task-testing checks the focus by hand
+- Review focus: `toDelete` is not cleared on close (title kept during the leave transition); `RoomView.vue` is now 204 lines, just past VUE-1's "about 200": a split is outside this plan
+- Deviation from the plan: T3 does not check the focus on Cancel: in jsdom the focus never reached Cancel (`document.activeElement` stayed the page root for 1 s; the cause, `after-enter` not firing or transitions stubbed by the test utils, was not investigated). As the plan allows, the assertion is dropped, with a comment in the test; task-testing checks the focus by hand
 
 ## Increment 6: plan step "6. `ApplianceFormDialog.vue` (R7)"
 

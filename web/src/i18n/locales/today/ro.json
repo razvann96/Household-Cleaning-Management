@@ -7,9 +7,34 @@
     "empty": "Nimic de făcut azi.",
     "noneFits": "Nicio treabă nu încape în timpul rămas azi.",
     "retry": "Încearcă din nou",
-    "completed": "{title}: gata",
     "undo": "Anulează",
-    "alreadyDone": "Treaba a fost deja făcută azi.",
+    "notice": {
+      "done": "{title}: gata",
+      "partial": "{title}: făcută parțial",
+      "skipped": "{title}: sărită",
+      "postponed": "{title}: amânată pe {day}",
+      "yesterday": "{title}: notată pentru ieri"
+    },
+    "alreadyRecorded": {
+      "today": "Pentru treaba asta s-a notat deja ceva azi.",
+      "yesterday": "Pentru treaba asta s-a notat deja ceva ieri."
+    },
+    "actions": {
+      "partial": "Făcută parțial",
+      "skipped": "Sari peste",
+      "postponed": "Amână…",
+      "yesterday": "Am făcut-o ieri"
+    },
+    "postpone": {
+      "title": "Amână: {title}",
+      "tomorrow": "Mâine",
+      "in3": "Peste 3 zile",
+      "nextWeek": "Săptămâna viitoare",
+      "pick": "Altă zi",
+      "range": "Alege o zi între mâine și peste 30 de zile.",
+      "confirm": "Amână",
+      "cancel": "Renunță"
+    },
     "error": {
       "load": "Planul de azi nu a putut fi încărcat.",
       "complete": "Treaba nu a putut fi marcată. Încearcă din nou.",

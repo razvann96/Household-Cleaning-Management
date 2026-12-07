@@ -68,7 +68,8 @@ export const usePlanStore = defineStore("plan", () => {
 
   // Resolves with the completion; null when the chore's POST is already running (R9).
   // The row stays while the POST runs and on failure (R7), and leaves on success (R5).
-  async function complete(chore) {
+  // `body` carries the state (done, partial, skipped, postponed) and a past `on`: one path for all (D102).
+  async function complete(chore, body = { status: "done" }) {
     if (isPending(chore.id)) {
       return null;
     }
@@ -76,7 +77,7 @@ export const usePlanStore = defineStore("plan", () => {
     try {
       const { completion } = await post(
         `${householdPath()}/chores/${chore.id}/completions`,
-        { status: "done" },
+        body,
       );
       drop(chore.id);
       refresh(); // not awaited: the Undo shows at once

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { ApiError, del, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import { formatDay } from "@/planActions.js";
 import roPages from "@/i18n/locales/pages/ro.json";
 import roRooms from "@/i18n/locales/rooms/ro.json";
 import en from "@/i18n/locales/today/en.json";
@@ -195,7 +196,7 @@ describe("TodayView", () => {
     post.mockRejectedValueOnce(new ApiError(409, "already completed"));
     await click(rows(wrapper).at(0).get('[data-testid="done"]'));
 
-    expect(messageText(wrapper)).toBe(ro.today.alreadyDone);
+    expect(messageText(wrapper)).toBe(ro.today.alreadyRecorded.today);
     expect(get).toHaveBeenCalledTimes(2);
   });
 
@@ -268,5 +269,199 @@ describe("TodayView", () => {
     expect(wrapper.get('[data-testid="later"]').text()).toContain(
       en.today.later.replace("{n}", "1"),
     );
+  });
+
+  describe("the other states", () => {
+    // Menus and the dialog are teleported; a closed menu stays in the DOM, so read the newest open one.
+    const openOverlay = () =>
+      [...document.body.querySelectorAll(".v-overlay--active")].at(-1);
+    const menuTexts = () =>
+      [...openOverlay().querySelectorAll('[data-testid^="plan-"]')].map(
+        (item) => item.textContent.trim(),
+      );
+
+    async function openMenu(row) {
+      await click(row.get('[data-testid="plan-actions"]'));
+    }
+    async function pick(row, action) {
+      await openMenu(row);
+      await click(
+        new DOMWrapper(
+          openOverlay().querySelector(`[data-testid="plan-${action}"]`),
+        ),
+      );
+    }
+    const snackbarText = () => inBody('[data-testid="undo-snackbar"]').text();
+    const notice = (messages, action, params) =>
+      Object.entries(params).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, value),
+        messages.today.notice[action],
+      );
+    const ACTION_KEYS = ["partial", "skipped", "postponed", "yesterday"];
+
+    it("gives a plan row and a later row a named ⋮ menu with the four actions", async () => {
+      get.mockResolvedValue(planOf([HOB], [PLANTS]));
+      const wrapper = await mountToday();
+      await click(wrapper.get('[data-testid="later"] button'));
+
+      for (const [index, chore] of [HOB, PLANTS].entries()) {
+        const actions = rows(wrapper)
+          .at(index)
+          .get('[data-testid="plan-actions"]');
+        expect(actions.attributes("aria-label")).toBe(
+          roRooms.rooms.chore.actionsLabel.replace("{title}", chore.title),
+        );
+        await openMenu(rows(wrapper).at(index));
+        expect(menuTexts()).toEqual(
+          ACTION_KEYS.map((key) => ro.today.actions[key]),
+        );
+      }
+    });
+
+    it("skips a chore: one POST, the row leaves, the plan is fetched again and the notice says skipped", async () => {
+      get.mockResolvedValueOnce(PLAN).mockResolvedValue(planOf([PLANTS]));
+      post.mockResolvedValue(completionOf(HOB));
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "skipped");
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(completionsPath("c1"), {
+        status: "skipped",
+      });
+      expect(rows(wrapper)).toHaveLength(1);
+      expect(get).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() =>
+        expect(snackbarText()).toContain(
+          notice(ro, "skipped", { title: HOB.title }),
+        ),
+      );
+    });
+
+    it("records a chore as partly done without minutes", async () => {
+      get.mockResolvedValue(PLAN);
+      post.mockResolvedValue(completionOf(HOB));
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "partial");
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(completionsPath("c1"), {
+        status: "partial",
+      });
+    });
+
+    it("postpones a chore by a preset, names the day, and Undo deletes the returned completion", async () => {
+      get.mockResolvedValue(PLAN);
+      post.mockResolvedValue(completionOf(HOB));
+      del.mockResolvedValue(null);
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "postponed");
+      await click(inBody('[data-testid="postpone-in3"]'));
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(completionsPath("c1"), {
+        status: "postponed",
+        until: "2026-12-10",
+      });
+      await vi.waitFor(() =>
+        expect(snackbarText()).toContain(
+          notice(ro, "postponed", {
+            title: HOB.title,
+            day: formatDay("2026-12-10", "ro"),
+          }),
+        ),
+      );
+
+      await click(inBody('[data-testid="undo"]'));
+
+      expect(del).toHaveBeenCalledExactlyOnceWith(
+        `${completionsPath("c1")}/c1--2026-12-07`,
+      );
+      expect(get).toHaveBeenCalledTimes(3);
+    });
+
+    it("sends no postpone for a picked day past 30 days and shows the range error", async () => {
+      get.mockResolvedValue(PLAN);
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "postponed");
+      await new DOMWrapper(
+        document.body.querySelector('input[type="date"]'),
+      ).setValue("2027-01-07");
+      await click(inBody('[data-testid="postpone-confirm"]'));
+
+      expect(post).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain(ro.today.postpone.range);
+    });
+
+    it("records a chore for the plan's yesterday, and a 409 shows the yesterday text and fetches the plan again", async () => {
+      get.mockResolvedValue(PLAN);
+      post.mockRejectedValue(new ApiError(409, "already completed"));
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "yesterday");
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(completionsPath("c1"), {
+        status: "done",
+        on: "2026-12-06",
+      });
+      expect(messageText(wrapper)).toBe(ro.today.alreadyRecorded.yesterday);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("disables Done and ⋮ on a row while its Skip is pending, so a tap sends no second POST", async () => {
+      get.mockResolvedValue(PLAN);
+      let answer;
+      post.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const wrapper = await mountToday();
+
+      await pick(rows(wrapper).at(0), "skipped");
+      const row = rows(wrapper).at(0);
+      expect(row.get('[data-testid="done"]').attributes()).toHaveProperty(
+        "disabled",
+      );
+      expect(
+        row.get('[data-testid="plan-actions"]').attributes(),
+      ).toHaveProperty("disabled");
+      await click(row.get('[data-testid="done"]'));
+
+      expect(post).toHaveBeenCalledOnce();
+      answer(completionOf(HOB));
+      await flushPromises();
+    });
+
+    it("shows the actions, the presets and a notice in English", async () => {
+      get.mockResolvedValue(PLAN);
+      post.mockResolvedValue(completionOf(HOB));
+      const wrapper = await mountToday("en");
+
+      await openMenu(rows(wrapper).at(0));
+      expect(menuTexts()).toEqual([
+        "Partly done",
+        "Skip",
+        "Postpone…",
+        "Did it yesterday",
+      ]);
+      await click(
+        new DOMWrapper(
+          openOverlay().querySelector('[data-testid="plan-postponed"]'),
+        ),
+      );
+      for (const key of ["tomorrow", "in3", "nextWeek"]) {
+        expect(inBody(`[data-testid="postpone-${key}"]`).text()).toBe(
+          en.today.postpone[key],
+        );
+      }
+      await click(inBody('[data-testid="postpone-tomorrow"]'));
+
+      await vi.waitFor(() =>
+        expect(snackbarText()).toContain(
+          "Wipe the hob postponed to Tue, Dec 8",
+        ),
+      );
+    });
   });
 });

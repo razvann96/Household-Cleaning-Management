@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { ApiError, get, patch, post } from "@/api/http.js";
+import { ApiError, del, get, patch, post } from "@/api/http.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -113,6 +113,23 @@ export const useChoresStore = defineStore("chores", () => {
     return chore;
   }
 
+  // A 404 means the chore is already gone: it counts as deleted (R4). Any other failure
+  // rejects with the ApiError and changes nothing (R5). Completions stay in the API (D61).
+  async function remove(id) {
+    const roomId = chores.value.find((chore) => chore.id === id)?.room?.id;
+    try {
+      await del(`${choresPath()}/${id}`);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+    chores.value = chores.value.filter((chore) => chore.id !== id);
+    if (roomId) {
+      useRoomsStore().countChores(roomId, -1); // the Rooms card (R3)
+    }
+  }
+
   // After a household switch: the previous household's chores never show (R8).
   function reset() {
     chores.value = [];
@@ -132,6 +149,7 @@ export const useChoresStore = defineStore("chores", () => {
     byRoom,
     create,
     update,
+    remove,
     renameRoom,
     renameAppliance,
     dropRoom,

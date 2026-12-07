@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { get, patch, post } from "@/api/http.js";
+import { ApiError, del, get, patch, post } from "@/api/http.js";
 import { useHouseholdStore } from "../household.js";
 import { useChoresStore } from "../chores.js";
 import { useRoomsStore } from "../rooms.js";
@@ -10,6 +10,7 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   get: vi.fn(),
   post: vi.fn(),
   patch: vi.fn(),
+  del: vi.fn(),
 }));
 
 const chore = (id, roomId) => ({ id, room: { id: roomId, name: roomId } });
@@ -77,6 +78,39 @@ describe("chores store", () => {
 
     expect(store.chores.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
     expect(store.chores[0].minutes).toBe(20);
+  });
+
+  it("remove drops the chore and lowers its room's count, on 204 and on 404", async () => {
+    const store = useChoresStore();
+    const rooms = useRoomsStore();
+    store.chores = [chore("c1", "a"), chore("c2", "a"), chore("c3", "b")];
+    rooms.rooms = [{ id: "a", choreCount: 2 }];
+    del.mockResolvedValue(null);
+
+    await store.remove("c1");
+
+    expect(del).toHaveBeenCalledWith("/households/h1/chores/c1");
+    expect(store.chores.map((c) => c.id)).toEqual(["c2", "c3"]);
+    expect(rooms.roomById("a").choreCount).toBe(1);
+
+    del.mockRejectedValue(new ApiError(404, "chore not found"));
+    await store.remove("c2");
+
+    expect(store.chores.map((c) => c.id)).toEqual(["c3"]);
+    expect(rooms.roomById("a").choreCount).toBe(0);
+  });
+
+  it("remove rejects and changes nothing when the DELETE fails", async () => {
+    const store = useChoresStore();
+    const rooms = useRoomsStore();
+    store.chores = [chore("c1", "a")];
+    rooms.rooms = [{ id: "a", choreCount: 1 }];
+    del.mockRejectedValue(new ApiError(500, "boom"));
+
+    await expect(store.remove("c1")).rejects.toMatchObject({ status: 500 });
+
+    expect(store.chores.map((c) => c.id)).toEqual(["c1"]);
+    expect(rooms.roomById("a").choreCount).toBe(1);
   });
 
   it("goes to error when the household request fails", async () => {

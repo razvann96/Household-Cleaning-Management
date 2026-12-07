@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, request } from "../http.js";
+import { ApiError, del, patch, request } from "../http.js";
 
 // No real Firebase (TEST-5): each test sets the signed-in user, or none.
 const fakeAuth = { currentUser: null };
@@ -87,5 +87,26 @@ describe("request", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("patch sends PATCH with a JSON body and del sends DELETE, resolving null on a 204", async () => {
+    const fetchMock = stubFetch(async (url, init) =>
+      init.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : Response.json({ id: "r1", name: "Living" }),
+    );
+
+    const patched = await patch("/rooms/r1", { name: "Living" });
+    const deleted = await del("/rooms/r1?cascade=true");
+
+    expect(patched).toEqual({ id: "r1", name: "Living" });
+    expect(fetchMock.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      name: "Living",
+    });
+    expect(deleted).toBeNull();
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/rooms/r1?cascade=true");
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+    expect(fetchMock.mock.calls[1][1]).not.toHaveProperty("body");
   });
 });

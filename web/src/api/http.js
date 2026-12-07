@@ -65,3 +65,6 @@ export async function request(method, path, body) {
 export const get = (path) => request("GET", path);
 export const post = (path, body) => request("POST", path, body);
 export const put = (path, body) => request("PUT", path, body);
+export const patch = (path, body) => request("PATCH", path, body);
+// `delete` is a reserved word. A 204 resolves to null.
+export const del = (path) => request("DELETE", path);

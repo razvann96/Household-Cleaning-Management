@@ -13,6 +13,7 @@ import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
+import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
@@ -261,6 +262,24 @@ describe("RoomView", () => {
     const deleteDialogOpen = (wrapper) =>
       wrapper.findComponent(ChoreDeleteDialog).props("modelValue");
 
+    // The "More options" section of the chore dialog.
+    const sectionOpen = () =>
+      document.body.querySelector(".v-expansion-panel--active") !== null;
+    const selected = (name) => field(name).classes().includes("v-btn--active");
+    const selectionText = (name) =>
+      inBody(`[data-testid="chore-${name}"] .v-select__selection-text`).text();
+    const applianceSelect = (wrapper) =>
+      wrapper.findComponent(ChoreMoreOptions).findAllComponents(VSelect).at(1);
+
+    // A picked due day is checked against the household's today: the clock is fixed to 2026-12-07.
+    function fixToday() {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-07T10:00:00Z"));
+    }
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it("opens an empty chore dialog from Add chore in a room without chores", async () => {
       mockApi({ chores: [] });
       const wrapper = await mountView("a");
@@ -287,7 +306,7 @@ describe("RoomView", () => {
       ]);
     });
 
-    it("adds a chore: one POST with the five fields, the row and the room's count without a reload", async () => {
+    it("adds a chore: one POST with the nine fields, the row and the room's count without a reload", async () => {
       mockApi({ rooms: [{ ...ROOM, choreCount: 1 }] });
       post.mockResolvedValue({
         ...CHORE,
@@ -301,6 +320,28 @@ describe("RoomView", () => {
 
       await click(wrapper.get('[data-testid="add-chore"]'));
       await input("title").setValue("Wipe the hob");
+      expect(sectionOpen()).toBe(false);
+      await click(field("more"));
+      expect(sectionOpen()).toBe(true);
+      expect(selected("effort-2")).toBe(true);
+      expect(selected("importance-2")).toBe(true);
+      // Each toggle shows its field name, which also names it (F2).
+      for (const name of ["effort", "importance"]) {
+        const label = field(`${name}-label`);
+        expect(label.text()).toBe(en.rooms.chore.form[name]);
+        expect(
+          field(`${name}-2`).element.parentElement.getAttribute(
+            "aria-labelledby",
+          ),
+        ).toBe(label.attributes("id"));
+      }
+      expect(selectionText("notify")).toBe(en.rooms.chore.form.notify.digest);
+      expect(selectionText("appliance")).toBe(en.rooms.chore.form.noAppliance);
+      expect(
+        applianceSelect(wrapper)
+          .props("items")
+          .map((item) => item.title),
+      ).toEqual([en.rooms.chore.form.noAppliance, "Fridge", "Old oven"]);
       await save();
 
       expect(post).toHaveBeenCalledExactlyOnceWith("/households/h1/chores", {
@@ -309,6 +350,10 @@ describe("RoomView", () => {
         recurrence: { type: "elastic", everyDays: 7 },
         minutes: 15,
         assignee: null,
+        effort: 2,
+        importance: 2,
+        notify: "digest",
+        applianceType: null,
       });
       expect(choreDialogOpen(wrapper)).toBe(false);
       const row = wrapper.findAll("li").at(1);
@@ -418,6 +463,138 @@ describe("RoomView", () => {
       expect(document.body.textContent).not.toContain("developer text");
       expect(useChoresStore().chores).toEqual([CHORE]);
     });
+
+    it("edits the more options: stored values shown, only a changed importance sent, a picked day reschedules", async () => {
+      fixToday();
+      const heavy = {
+        ...CHORE,
+        effort: 3,
+        importance: 1,
+        notify: "push",
+        appliance: { type: "oven", name: "Old oven" },
+        nextDueAt: "2026-12-01T10:00:00.000Z",
+      };
+      mockApi({ chores: [heavy] });
+      patch.mockResolvedValueOnce({ ...heavy, importance: 3 });
+      patch.mockResolvedValueOnce({
+        ...heavy,
+        importance: 3,
+        nextDueAt: "2027-01-09T22:00:00.000Z",
+        due: "upcoming",
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openMenu(wrapper, "edit");
+      await click(field("more"));
+      expect(selected("effort-3")).toBe(true);
+      expect(selected("importance-1")).toBe(true);
+      expect(selectionText("notify")).toBe(en.rooms.chore.form.notify.push);
+      expect(selectionText("appliance")).toBe("Old oven");
+      expect(input("due").element.value).toBe("");
+      expect(field("due").text()).toContain(
+        "Empty keeps the next due day: Dec 1, 2026.",
+      );
+      await click(field("importance-3"));
+      await save();
+
+      expect(patch).toHaveBeenLastCalledWith("/households/h1/chores/c1", {
+        importance: 3,
+      });
+      expect(wrapper.get('[data-testid="due-badge"]').text()).toBe("Overdue");
+
+      await openMenu(wrapper, "edit");
+      expect(sectionOpen()).toBe(false);
+      await click(field("more"));
+      await input("due").setValue("2027-01-10");
+      await save();
+
+      expect(patch).toHaveBeenLastCalledWith("/households/h1/chores/c1", {
+        dueOn: "2027-01-10",
+      });
+      expect(wrapper.get('[data-testid="due-badge"]').text()).toBe("Upcoming");
+    });
+
+    it("adds a chore linked to the oven with a due day, and the oven's delete counts it", async () => {
+      fixToday();
+      mockApi({ chores: [] });
+      post.mockResolvedValue({
+        ...CHORE,
+        id: "c9",
+        title: "Clean the oven",
+        appliance: { type: "oven", name: "Old oven" },
+        due: "upcoming",
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Clean the oven");
+      await click(field("more"));
+      await applianceSelect(wrapper).setValue("oven");
+      await input("due").setValue("2027-01-10");
+      await save();
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores",
+        expect.objectContaining({
+          applianceType: "oven",
+          dueOn: "2027-01-10",
+        }),
+      );
+      expect(choreDialogOpen(wrapper)).toBe(false);
+      await click(wrapper.get('[data-testid="appliance-oven"]'));
+      await click(inBody('[data-testid="delete-appliance"]'));
+      expect(inBody('[data-testid="confirm-appliance-delete"]').text()).toBe(
+        "Delete appliance and 1 chore",
+      );
+    });
+
+    it("shows the due day message in the open section and sends nothing for a past day", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Wipe the hob");
+      await click(field("more"));
+      await input("due").setValue("2020-01-01");
+      await click(field("more")); // collapsed again: the error must open it
+      await save();
+
+      expect(sectionOpen()).toBe(true);
+      expect(field("due").text()).toContain(en.rooms.chore.form.error.dueOn);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it("opens the section with the translated due day message when the PATCH of a fixed chore answers 400 for dueOn", async () => {
+      fixToday();
+      const fixed = {
+        ...CHORE,
+        recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+      };
+      mockApi({ chores: [fixed] });
+      patch.mockRejectedValue(
+        new ApiError(400, "invalid", { dueOn: "developer text" }),
+      );
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openMenu(wrapper, "edit");
+      await click(field("more"));
+      await input("due").setValue("2027-01-10");
+      await click(field("more"));
+      await save();
+
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores/c1",
+        { dueOn: "2027-01-10" },
+      );
+      expect(sectionOpen()).toBe(true);
+      expect(field("due").text()).toContain(en.rooms.chore.form.error.dueOn);
+      expect(document.body.textContent).not.toContain("developer text");
+    });
+
     it("opens a menu labelled with the chore's title, with Edit and Delete", async () => {
       mockApi();
       const wrapper = await mountView("a");

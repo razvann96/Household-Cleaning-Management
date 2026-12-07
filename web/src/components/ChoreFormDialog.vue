@@ -3,13 +3,17 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
 import BaseState from "@/components/BaseState.vue";
+import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
+import ChoreRepeatFields from "@/components/ChoreRepeatFields.vue";
 import {
+  MORE_FIELDS,
   apiFieldErrors,
   checkForm,
   choreChanges,
   newChoreBody,
   toForm,
 } from "@/choreForm.js";
+import { todayIn } from "@/days.js";
 import { useChoresStore } from "@/stores/chores.js";
 
 // A chore means edit; without one the dialog adds a chore to the room.
@@ -27,6 +31,9 @@ const form = ref(toForm(null));
 const errors = ref({}); // field → translation key, shown next to the field
 const errorKey = ref(null); // a translation key, shown under the fields
 const pending = ref(false);
+const more = ref(null); // the "More options" section: "more" when expanded
+const today = ref(""); // the household's day at the opening (D29)
+const appliances = computed(() => props.room.appliances ?? []);
 
 const fixed = computed(() => props.chore?.recurrence?.type === "fixed");
 // A null item is the shared pool; Vuetify shows it as selected for a null model.
@@ -47,9 +54,17 @@ watch(
       form.value = toForm(props.chore);
       errors.value = {};
       errorKey.value = null;
+      more.value = null; // collapsed at every opening (R1)
+      today.value = todayIn(chores.timezone);
     }
   },
 );
+// A local or API error on a field of the section opens it, so its message shows (R6, R9).
+watch(errors, (fields) => {
+  if (Object.keys(fields).some((field) => MORE_FIELDS.includes(field))) {
+    more.value = "more";
+  }
+});
 
 const close = () => emit("update:modelValue", false);
 
@@ -58,7 +73,10 @@ async function submit() {
   if (pending.value) {
     return;
   }
-  errors.value = checkForm(form.value, chores.members);
+  errors.value = checkForm(form.value, chores.members, {
+    applianceTypes: appliances.value.map((appliance) => appliance.type),
+    today: today.value,
+  });
   if (Object.keys(errors.value).length > 0) {
     return; // no request (R2)
   }
@@ -110,42 +128,12 @@ async function submit() {
             autofocus
             data-testid="chore-title"
           />
-          <p v-if="fixed" class="mb-4" data-testid="chore-fixed">
-            {{ t("rooms.chore.form.repeat") }}: {{ t("rooms.chore.fixed") }}
-          </p>
-          <template v-else>
-            <v-btn-toggle
-              v-model="form.repeat"
-              mandatory
-              divided
-              variant="outlined"
-              class="mb-4"
-              :aria-label="t('rooms.chore.form.repeat')"
-            >
-              <v-btn
-                value="elastic"
-                min-height="44"
-                data-testid="chore-repeat-elastic"
-              >
-                {{ t("rooms.chore.form.repeatElastic") }}
-              </v-btn>
-              <v-btn
-                value="once"
-                min-height="44"
-                data-testid="chore-repeat-once"
-              >
-                {{ t("rooms.chore.form.repeatOnce") }}
-              </v-btn>
-            </v-btn-toggle>
-            <v-text-field
-              v-if="form.repeat === 'elastic'"
-              v-model="form.everyDays"
-              type="number"
-              :label="t('rooms.chore.form.everyDays')"
-              :error-messages="messages('everyDays')"
-              data-testid="chore-days"
-            />
-          </template>
+          <ChoreRepeatFields
+            v-model:repeat="form.repeat"
+            v-model:every-days="form.everyDays"
+            :fixed="fixed"
+            :error="errors.everyDays"
+          />
           <v-text-field
             v-model="form.minutes"
             type="number"
@@ -159,6 +147,19 @@ async function submit() {
             :label="t('rooms.chore.form.assignee')"
             :error-messages="messages('assignee')"
             data-testid="chore-assignee"
+          />
+          <ChoreMoreOptions
+            v-model:open="more"
+            v-model:effort="form.effort"
+            v-model:importance="form.importance"
+            v-model:notify="form.notify"
+            v-model:appliance-type="form.applianceType"
+            v-model:due-on="form.dueOn"
+            :appliances="appliances"
+            :today="today"
+            :chore="chore"
+            :timezone="chores.timezone"
+            :errors="errors"
           />
           <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
         </v-card-text>

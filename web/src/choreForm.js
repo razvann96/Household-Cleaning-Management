@@ -1,18 +1,33 @@
 // The chore dialog's pure logic: the form from a chore, the API's checks (VUE-7), the POST body,
 // the PATCH diff and the mapping of the API's field errors. Same limits as api/src/validation/chores.js.
+import { addDays, isDay } from "@/days.js";
+
 const MAX_TITLE_LENGTH = 80;
 const MAX_EVERY_DAYS = 365;
 const MAX_MINUTES = 240;
+export const LEVELS = [1, 2, 3]; // effort and importance
+export const NOTIFY = ["never", "digest", "push"];
+export const MAX_DAYS_AHEAD = 730;
+// The fields of the "More options" section: an error on one of them opens it.
+export const MORE_FIELDS = [
+  "effort",
+  "importance",
+  "notify",
+  "applianceType",
+  "dueOn",
+];
 
 // One translation key per form field.
-export const ERROR = {
-  title: "rooms.chore.form.error.title",
-  everyDays: "rooms.chore.form.error.everyDays",
-  minutes: "rooms.chore.form.error.minutes",
-  assignee: "rooms.chore.form.error.assignee",
-};
+export const ERROR = Object.fromEntries(
+  ["title", "everyDays", "minutes", "assignee", ...MORE_FIELDS].map((field) => [
+    field,
+    `rooms.chore.form.error.${field}`,
+  ]),
+);
 
-// Numbers are kept as text: a type="number" field gives strings, and "" or "0" must reach the check (R2).
+// Numbers typed in a field are kept as text: a type="number" field gives strings, and "" or "0" must
+// reach the check (R2). Effort and importance are toggle values, so numbers. The due day starts empty,
+// also on edit: empty keeps the schedule, so an overdue chore never blocks a save.
 export function toForm(chore) {
   if (!chore) {
     return {
@@ -21,6 +36,11 @@ export function toForm(chore) {
       everyDays: "7",
       minutes: "15",
       assignee: null,
+      effort: 2,
+      importance: 2,
+      notify: "digest",
+      applianceType: null,
+      dueOn: "",
     };
   }
   return {
@@ -29,6 +49,11 @@ export function toForm(chore) {
     everyDays: String(chore.recurrence?.everyDays ?? 7),
     minutes: String(chore.minutes),
     assignee: chore.assignee ?? null,
+    effort: chore.effort ?? 2,
+    importance: chore.importance ?? 2,
+    notify: chore.notify ?? "digest",
+    applianceType: chore.appliance?.type ?? null,
+    dueOn: "",
   };
 }
 
@@ -41,8 +66,14 @@ function inRange(text, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-// { field: translationKey }, empty when the form is valid.
-export function checkForm(form, members) {
+// A picked due day from today to MAX_DAYS_AHEAD; day keys compare as strings (DATA-9).
+function inDueRange(day, today) {
+  return isDay(day) && day >= today && day <= addDays(today, MAX_DAYS_AHEAD);
+}
+
+// { field: translationKey }, empty when the form is valid. The room's appliance types and the
+// household's today come from the dialog; without today the due day is not checked.
+export function checkForm(form, members, { applianceTypes = [], today } = {}) {
   const errors = {};
   const title = form.title.trim();
   if (title.length < 1 || title.length > MAX_TITLE_LENGTH) {
@@ -61,6 +92,25 @@ export function checkForm(form, members) {
   if (form.assignee !== null && !Object.hasOwn(members, form.assignee)) {
     errors.assignee = ERROR.assignee;
   }
+  if (!LEVELS.includes(form.effort)) {
+    errors.effort = ERROR.effort;
+  }
+  if (!LEVELS.includes(form.importance)) {
+    errors.importance = ERROR.importance;
+  }
+  if (!NOTIFY.includes(form.notify)) {
+    errors.notify = ERROR.notify;
+  }
+  if (
+    form.applianceType !== null &&
+    !applianceTypes.includes(form.applianceType)
+  ) {
+    errors.applianceType = ERROR.applianceType;
+  }
+  // "" and null (the field's clear button) mean no choice.
+  if (today && form.dueOn && !inDueRange(form.dueOn, today)) {
+    errors.dueOn = ERROR.dueOn;
+  }
   return errors;
 }
 
@@ -70,7 +120,8 @@ function recurrenceOf(form) {
     : { type: "elastic", everyDays: Number(form.everyDays) };
 }
 
-// Exactly the five fields of R3; the title trimmed, as the API stores it; null is the shared pool.
+// Exactly the nine fields of R7, plus dueOn only when a day is picked; the title trimmed, as the
+// API stores it; null is the shared pool, and no appliance.
 export function newChoreBody(roomId, form) {
   return {
     title: form.title.trim(),
@@ -78,10 +129,15 @@ export function newChoreBody(roomId, form) {
     recurrence: recurrenceOf(form),
     minutes: Number(form.minutes),
     assignee: form.assignee,
+    effort: form.effort,
+    importance: form.importance,
+    notify: form.notify,
+    applianceType: form.applianceType,
+    ...(form.dueOn ? { dueOn: form.dueOn } : {}),
   };
 }
 
-// Only what differs from the stored chore (R5); a fixed rule is never sent (R6).
+// Only what differs from the stored chore (R5, R8); a fixed rule is never sent (R6).
 export function choreChanges(chore, form) {
   const changes = {};
   const title = form.title.trim();
@@ -102,6 +158,17 @@ export function choreChanges(chore, form) {
   if (form.assignee !== (chore.assignee ?? null)) {
     changes.assignee = form.assignee;
   }
+  // Against the stored values with their defaults, so a chore without the fields gives no change.
+  const stored = toForm(chore);
+  for (const field of ["effort", "importance", "notify", "applianceType"]) {
+    if (form[field] !== stored[field]) {
+      changes[field] = form[field]; // applianceType null removes the link (R8)
+    }
+  }
+  // A picked day always reschedules (D71), also a fixed chore and a done one-off.
+  if (form.dueOn) {
+    changes.dueOn = form.dueOn;
+  }
   return changes;
 }
 
@@ -110,7 +177,7 @@ export function choreChanges(chore, form) {
 // Empty when no field of the form is named: the caller then shows the general message.
 export function apiFieldErrors(fields, form) {
   const errors = {};
-  for (const field of ["title", "minutes", "assignee"]) {
+  for (const field of ["title", "minutes", "assignee", ...MORE_FIELDS]) {
     if (fields[field]) {
       errors[field] = ERROR[field];
     }

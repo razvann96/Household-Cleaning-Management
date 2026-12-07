@@ -37,11 +37,37 @@
         "minutes": "Minutes",
         "assignee": "Who does it",
         "pool": "Shared pool",
+        "more": "More options",
+        "effort": "Effort",
+        "effortLight": "Light",
+        "effortMedium": "Medium",
+        "effortHeavy": "Heavy",
+        "importance": "Importance",
+        "importanceLow": "Low",
+        "importanceNormal": "Normal",
+        "importanceHigh": "High",
+        "notify": {
+          "label": "Notifications",
+          "never": "Never",
+          "digest": "Daily digest",
+          "push": "Push"
+        },
+        "appliance": "Appliance",
+        "noAppliance": "None",
+        "dueOn": "Due day",
+        "dueEmptyNew": "Empty: due today.",
+        "dueCurrent": "Empty keeps the next due day: {date}.",
+        "dueNone": "Empty keeps it not scheduled.",
         "error": {
           "title": "The chore must have between 1 and 80 characters.",
           "everyDays": "Give a whole number of days from 1 to 365.",
           "minutes": "Give a whole number of minutes from 1 to 240.",
           "assignee": "Pick a member of the household or the shared pool.",
+          "effort": "Pick light, medium or heavy.",
+          "importance": "Pick low, normal or high.",
+          "notify": "Pick never, daily digest or push.",
+          "applianceType": "Pick an appliance of this room or none.",
+          "dueOn": "Pick a day from today to 2 years ahead.",
           "save": "The chore could not be saved. Try again later."
         }
       }

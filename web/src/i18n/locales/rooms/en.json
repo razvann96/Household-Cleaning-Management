@@ -36,6 +36,12 @@
         "type": "Appliance type",
         "name": "Appliance name",
         "error": "The appliance could not be saved. Try again later."
+      },
+      "delete": {
+        "title": "Delete {name}?",
+        "message": "The appliance has no chores. | Its {n} chore will be deleted too. | Its {n} chores will be deleted too.",
+        "confirm": "Delete appliance | Delete appliance and {n} chore | Delete appliance and {n} chores",
+        "error": "The appliance could not be deleted. Try again later."
       }
     },
     "form": {

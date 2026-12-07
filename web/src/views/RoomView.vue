@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
@@ -22,6 +23,9 @@ const deleteOpen = ref(false);
 const leaving = ref(false);
 const applianceFormOpen = ref(false);
 const selected = ref(null); // the appliance being renamed; null means add
+const deleteApplianceOpen = ref(false);
+// The appliance being deleted; kept after the close, so the leave transition keeps its title.
+const toDelete = ref(null);
 
 const states = computed(() => [rooms.state, chores.state]);
 const room = computed(() => rooms.roomById(route.params.roomId));
@@ -71,6 +75,11 @@ const freeTypes = computed(() =>
 function openForm(appliance = null) {
   selected.value = appliance;
   applianceFormOpen.value = true;
+}
+
+function openDelete(appliance) {
+  toDelete.value = appliance;
+  deleteApplianceOpen.value = true;
 }
 </script>
 
@@ -128,6 +137,13 @@ function openForm(appliance = null) {
             >
               {{ t("rooms.actions.rename") }}
             </v-list-item>
+            <v-list-item
+              min-height="44"
+              data-testid="delete-appliance"
+              @click="openDelete(appliance)"
+            >
+              {{ t("rooms.actions.delete") }}
+            </v-list-item>
           </v-list>
         </v-menu>
         <v-btn
@@ -152,7 +168,8 @@ function openForm(appliance = null) {
       </ul>
       <p v-else>{{ t("rooms.noChores") }}</p>
     </template>
-    <!-- Outside the state branches: a chores reload does not close them (R7).
+    <!-- Outside the state branches: a chores reload, as after a 409 on a room or an
+         appliance delete, does not close them (R7).
          The title and the rows read the stores, so a rename shows at once (R4). -->
     <template v-if="room">
       <RoomFormDialog v-model="renameOpen" :room="room" />
@@ -168,6 +185,13 @@ function openForm(appliance = null) {
         :appliance="selected"
         :label="selected ? applianceLabel(selected) : ''"
         :types="freeTypes"
+      />
+      <!-- Always mounted, as ApplianceFormDialog, so the open watch and after-enter run on the first open too. -->
+      <ApplianceDeleteDialog
+        v-model="deleteApplianceOpen"
+        :room="room"
+        :appliance="toDelete"
+        :label="toDelete ? applianceLabel(toDelete) : ''"
       />
     </template>
   </BasePage>

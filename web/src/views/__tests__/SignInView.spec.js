@@ -79,11 +79,13 @@ describe("SignInView", () => {
     await flushPromises();
 
     expect(put).toHaveBeenCalledWith("/me");
-    // The rooms page is loaded lazily, after more than one microtask round.
-    await vi.waitFor(() =>
-      expect(router.currentRoute.value.fullPath).toBe("/rooms"),
+    // The rooms page is loaded lazily: its first import can take about 2 s on a
+    // cold start, past waitFor's 1 s default; the test timeout leaves room for it.
+    await vi.waitFor(
+      () => expect(router.currentRoute.value.fullPath).toBe("/rooms"),
+      { timeout: 10000 },
     );
-  });
+  }, 15000);
 
   it("shows a translated error and stays when the Google window is closed", async () => {
     signInWithPopup.mockRejectedValue({ code: "auth/popup-closed-by-user" });

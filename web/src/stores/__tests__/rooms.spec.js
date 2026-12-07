@@ -192,5 +192,22 @@ describe("rooms store", () => {
       expect(other.appliance).toEqual(FRIDGE);
       expect(none.appliance).toBeNull();
     });
+
+    it("removeAppliance with cascade drops the appliance and only that room's appliance chores", async () => {
+      del.mockResolvedValue(null);
+      const store = seedAppliances();
+
+      await store.removeAppliance("kitchen", "fridge", { cascade: true });
+
+      expect(del).toHaveBeenCalledWith(
+        "/households/h1/rooms/kitchen/appliances/fridge?cascade=true",
+      );
+      expect(store.roomById("kitchen").appliances).toEqual([]);
+      expect(store.roomById("b")).toEqual(OTHER);
+      expect(useChoresStore().chores.map((chore) => chore.id)).toEqual([
+        "c2",
+        "c3",
+      ]);
+    });
   });
 });

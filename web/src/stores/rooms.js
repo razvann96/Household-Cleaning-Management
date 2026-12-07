@@ -72,6 +72,23 @@ export const useRoomsStore = defineStore("rooms", () => {
     return room;
   }
 
+  // The answer is 204 without a body, so the room is rebuilt here; a map, as remove filters,
+  // so a room gone meanwhile (household switch) cannot throw after a successful delete.
+  async function removeAppliance(roomId, type, { cascade }) {
+    await del(
+      `${appliancesPath(roomId)}/${type}${cascade ? "?cascade=true" : ""}`,
+    );
+    rooms.value = rooms.value.map((room) =>
+      room.id === roomId
+        ? {
+            ...room,
+            appliances: room.appliances.filter((item) => item.type !== type),
+          }
+        : room,
+    );
+    useChoresStore().dropAppliance(roomId, type);
+  }
+
   async function remove(id, { cascade }) {
     await del(`${roomsPath()}/${id}${cascade ? "?cascade=true" : ""}`);
     rooms.value = rooms.value.filter((room) => room.id !== id);
@@ -96,6 +113,7 @@ export const useRoomsStore = defineStore("rooms", () => {
     remove,
     addAppliance,
     renameAppliance,
+    removeAppliance,
     reset,
   };
 });

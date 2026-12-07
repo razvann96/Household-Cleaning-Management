@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
+import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -14,16 +15,24 @@ const { t, te } = useI18n();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
 const renameOpen = ref(false);
+const deleteOpen = ref(false);
+// True from the delete request until the navigation: the room is gone, the page is not "not found" (R8).
+const leaving = ref(false);
 
 const states = computed(() => [rooms.state, chores.state]);
+const room = computed(() => rooms.roomById(route.params.roomId));
 // "idle" counts as loading: the first render runs before onMounted calls load().
-const loading = computed(() =>
-  states.value.some((state) => state === "idle" || state === "loading"),
+const loading = computed(
+  () =>
+    states.value.some((state) => state === "idle" || state === "loading") ||
+    (leaving.value && !room.value),
 );
 const failed = computed(() => states.value.includes("error"));
-const room = computed(() => rooms.roomById(route.params.roomId));
 const notFound = computed(
-  () => states.value.every((state) => state === "loaded") && !room.value,
+  () =>
+    states.value.every((state) => state === "loaded") &&
+    !room.value &&
+    !leaving.value,
 );
 // Never the not-found title before both lists are loaded.
 const title = computed(
@@ -71,6 +80,14 @@ function applianceLabel({ type, name }) {
         >
           {{ t("rooms.actions.rename") }}
         </v-btn>
+        <v-btn
+          variant="text"
+          min-height="44"
+          data-testid="delete-room"
+          @click="deleteOpen = true"
+        >
+          {{ t("rooms.actions.delete") }}
+        </v-btn>
       </div>
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
       <div v-if="room.appliances?.length" class="d-flex flex-wrap ga-2 mb-6">
@@ -95,6 +112,11 @@ function applianceLabel({ type, name }) {
          The title and the rows read the stores, so a rename shows at once (R4). -->
     <template v-if="room">
       <RoomFormDialog v-model="renameOpen" :room="room" />
+      <RoomDeleteDialog
+        v-model="deleteOpen"
+        :room="room"
+        @deleting="leaving = $event"
+      />
     </template>
   </BasePage>
 </template>

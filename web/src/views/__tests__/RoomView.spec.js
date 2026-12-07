@@ -2,13 +2,15 @@ import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { ApiError, get, patch } from "@/api/http.js";
+import { ApiError, del, get, patch } from "@/api/http.js";
+import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useRoomsStore } from "@/stores/rooms.js";
 import RoomView from "../RoomView.vue";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
@@ -153,5 +155,70 @@ describe("RoomView", () => {
     expect(field.text()).toContain(en.rooms.form.error.name);
     expect(document.body.textContent).not.toContain("developer text");
     expect(wrapper.get("h1").text()).toBe("Cooking corner");
+  });
+
+  it("deletes a room with its chore after confirming, then opens Rooms without a not-found flash", async () => {
+    mockApi();
+    del.mockResolvedValue(null);
+    const wrapper = await mountView("a");
+    await flushPromises();
+    const titles = [];
+    const observer = new MutationObserver(() =>
+      titles.push(wrapper.get("h1").text()),
+    );
+    observer.observe(wrapper.element, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+
+    await wrapper.get('[data-testid="delete-room"]').trigger("click");
+    await flushPromises();
+    const confirm = inBody('[data-testid="confirm-delete"]');
+    expect(confirm.text()).toBe("Delete room and 1 chore");
+    await confirm.trigger("click");
+    await flushPromises();
+
+    expect(del).toHaveBeenCalledWith("/households/h1/rooms/a?cascade=true");
+    // The rooms route loads its page lazily.
+    await vi.waitFor(() =>
+      expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms"),
+    );
+    expect(useRoomsStore().roomById("a")).toBeUndefined();
+    observer.disconnect();
+    expect(titles.length).toBeGreaterThan(0);
+    expect(titles).not.toContain(en.rooms.notFound.title);
+  });
+
+  it("keeps the dialog open with the new count when the API reports chores the page did not show", async () => {
+    let choreLoads = 0;
+    get.mockImplementation(async (path) => {
+      if (path === "/households/h1/rooms") {
+        return [ROOM];
+      }
+      if (path === "/households/h1/chores") {
+        choreLoads += 1;
+        return choreLoads === 1 ? [] : [CHORE]; // added elsewhere meanwhile
+      }
+      return { timezone: "Europe/Bucharest" };
+    });
+    del.mockRejectedValue(new ApiError(409, "room has chores"));
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    await wrapper.get('[data-testid="delete-room"]').trigger("click");
+    await flushPromises();
+    await inBody('[data-testid="confirm-delete"]').trigger("click");
+    await flushPromises();
+
+    expect(del).toHaveBeenCalledExactlyOnceWith("/households/h1/rooms/a");
+    expect(wrapper.findComponent(RoomDeleteDialog).props("modelValue")).toBe(
+      true,
+    );
+    expect(inBody('[data-testid="confirm-delete"]').text()).toBe(
+      "Delete room and 1 chore",
+    );
+    expect(useRoomsStore().roomById("a")).toEqual(ROOM);
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms/a");
   });
 });

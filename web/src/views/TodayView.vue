@@ -67,54 +67,59 @@ async function onUndo() {
         {{ t("today.retry") }}
       </v-btn>
     </template>
-    <BaseState v-else-if="empty" type="empty" :message="t('today.empty')" />
     <template v-else>
-      <p class="mb-4" data-testid="plan-summary">
-        {{
-          t("today.summary", {
-            left: plan.plan.left,
-            budget: plan.plan.budget,
-            used: plan.plan.used,
-          })
-        }}
-      </p>
+      <!-- Above the empty state too: a Done or Undo on the last chore can fail (R7, R8). -->
+      <!-- No icon: the app loads no icon font; the text carries the meaning. -->
       <v-alert
         v-if="message"
         :type="message.type"
+        :icon="false"
         variant="tonal"
         class="mb-4"
         data-testid="plan-message"
       >
         {{ t(message.key) }}
       </v-alert>
-      <ul v-if="chores.length" class="pa-0" style="list-style: none">
-        <PlanRow
-          v-for="chore in chores"
-          :key="chore.id"
-          :chore="chore"
-          :pending="plan.isPending(chore.id)"
-          @done="onDone(chore)"
-        />
-      </ul>
-      <p v-else>{{ t("today.noneFits") }}</p>
-      <v-expansion-panels v-if="later.length" class="mt-4">
-        <v-expansion-panel data-testid="later">
-          <v-expansion-panel-title>
-            {{ t("today.later", { n: later.length }) }}
-          </v-expansion-panel-title>
-          <v-expansion-panel-text>
-            <ul class="pa-0" style="list-style: none">
-              <PlanRow
-                v-for="chore in later"
-                :key="chore.id"
-                :chore="chore"
-                :pending="plan.isPending(chore.id)"
-                @done="onDone(chore)"
-              />
-            </ul>
-          </v-expansion-panel-text>
-        </v-expansion-panel>
-      </v-expansion-panels>
+      <BaseState v-if="empty" type="empty" :message="t('today.empty')" />
+      <template v-else>
+        <p class="mb-4" data-testid="plan-summary">
+          {{
+            t("today.summary", {
+              left: plan.plan.left,
+              budget: plan.plan.budget,
+              used: plan.plan.used,
+            })
+          }}
+        </p>
+        <ul v-if="chores.length" class="pa-0" style="list-style: none">
+          <PlanRow
+            v-for="chore in chores"
+            :key="chore.id"
+            :chore="chore"
+            :pending="plan.isPending(chore.id)"
+            @done="onDone(chore)"
+          />
+        </ul>
+        <p v-else>{{ t("today.noneFits") }}</p>
+        <v-expansion-panels v-if="later.length" class="mt-4">
+          <v-expansion-panel data-testid="later">
+            <v-expansion-panel-title>
+              {{ t("today.later", { n: later.length }) }}
+            </v-expansion-panel-title>
+            <v-expansion-panel-text>
+              <ul class="pa-0" style="list-style: none">
+                <PlanRow
+                  v-for="chore in later"
+                  :key="chore.id"
+                  :chore="chore"
+                  :pending="plan.isPending(chore.id)"
+                  @done="onDone(chore)"
+                />
+              </ul>
+            </v-expansion-panel-text>
+          </v-expansion-panel>
+        </v-expansion-panels>
+      </template>
     </template>
     <!-- Outside the state branches: a refresh never unmounts it (R6). -->
     <v-snackbar

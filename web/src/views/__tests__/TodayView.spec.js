@@ -224,6 +224,19 @@ describe("TodayView", () => {
     expect(get).toHaveBeenCalledTimes(4);
   });
 
+  it("shows the Undo error with the empty text after the last chore was checked off", async () => {
+    get.mockResolvedValueOnce(planOf([HOB])).mockResolvedValue(planOf([]));
+    post.mockResolvedValue(completionOf(HOB));
+    del.mockRejectedValue(new ApiError(500, "boom"));
+    const wrapper = await mountToday();
+
+    await click(wrapper.get('[data-testid="done"]'));
+    await click(inBody('[data-testid="undo"]'));
+
+    expect(wrapper.get('[role="status"]').text()).toBe(ro.today.empty);
+    expect(messageText(wrapper)).toBe(ro.today.error.undo);
+  });
+
   it("shows the load error with a retry that loads the plan, and the empty text for a day without chores", async () => {
     get
       .mockRejectedValueOnce(new ApiError(500, "boom"))

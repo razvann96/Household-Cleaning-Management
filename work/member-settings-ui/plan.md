@@ -133,7 +133,7 @@ Take `locale` from `useI18n()` and import `SUPPORTED_LOCALES` and `setLocale`.
 ```js
 // Signed out (button, expiry, another tab): the next sign-in, even as the same user,
 // reloads the profile, and the "loaded" branch below applies its language (C1).
-watch(() => auth.user?.uid, (uid) => { if (!uid) household.forget(); });
+watch(() => auth.user?.uid, (uid) => { if (!uid) household.forget(); }, { flush: "sync" });
 
 // in the existing household.state watch (already immediate):
 if (state === "loaded") {
@@ -144,7 +144,7 @@ if (state === "loaded") {
 }
 ```
 
-Every sign-in now makes the guard's `ensureLoaded` run `load`, so `state` goes `loading` → `loaded` and the language is applied: first sign-in, re-sign-in as the same uid, another uid, page reload and Retry. It never runs after a PATCH, because `updateProfile` leaves `state` on `loaded`, so a failed R9 save keeps the new UI language. The `uid` watch is not `immediate`: at start-up `ensureLoaded` already loads, since `loadedFor` is `null`.
+Every sign-in now makes the guard's `ensureLoaded` run `load`, so `state` goes `loading` → `loaded` and the language is applied: first sign-in, re-sign-in as the same uid, another uid, page reload and Retry. It never runs after a PATCH, because `updateProfile` leaves `state` on `loaded`, so a failed R9 save keeps the new UI language. The `uid` watch is `sync`, so `forget()` has run before any sign-in that follows; it is not `immediate`, because at start-up `loadedFor` is already `null`. Checked: `SignInView` navigates to a protected route after `signIn`, so the guard calls `ensureLoaded`; nothing calls it while signed out.
 
 ### Step 8. Switcher (`LanguageSwitcher.vue`, R9)
 
@@ -184,7 +184,7 @@ Both files get `pages.settings.preferences`: `title`, `intro`, `days.{mon…sun}
 | T10 | `web/src/views/__tests__/SettingsView.spec.js` | store `error`: error text and Retry, no form; Retry calls `GET /me`; the status block follows the preferences | R11 | new (existing tests mock `patch` too) |
 | T11 | `web/src/stores/__tests__/household.spec.js` | `load` keeps the preferences; `updateProfile` PATCHes and replaces them; a rejected PATCH keeps them and `state` stays `loaded`; after `forget()`, `ensureLoaded` with the same uid calls `GET /me` again | R1, R7, R8, R9 | new |
 | T12 | `web/src/__tests__/App.spec.js` | i18n and the saved choice on `ro`, profile `locale: "en"`: after the guard loads it, the navigation is English, `<html lang>` is `en` and the saved choice is `en` | R8 | new |
-| T16 | `web/src/__tests__/App.spec.js` | same uid in one tab: loaded with `locale: "ro"`, signed out, UI set to `ro`, the next `GET /me` answers `locale: "en"`, signed in again as the same uid and navigated: the UI is English and `GET /me` ran twice | R8 (C1) | new |
+| T16 | `web/src/__tests__/App.spec.js` | same uid in one tab: profile `locale: "en"` loaded, signed out, UI switched to `ro` on the sign-in page, signed in again as the same uid and navigated to a protected page: the UI is English and `GET /me` ran twice | R8 (C1) | new |
 | T13 | `web/src/components/__tests__/LanguageSwitcher.spec.js` | signed in with the profile loaded: EN sends `PATCH /me { locale: "en" }`; a rejected PATCH keeps EN and shows the message; signed out: no request | R9 | new |
 | T14 | `web/src/stores/__tests__/auth.spec.js` | `signIn` sends `put("/me", { locale })` with `<html lang>`; update the existing `toHaveBeenCalledWith("/me")` | R10 | existing (changed) |
 | T15 | `web/src/__tests__/App.spec.js` | the language-switch test now mocks `patch` (the profile is loaded, so the switcher PATCHes) | R9 | existing (changed) |

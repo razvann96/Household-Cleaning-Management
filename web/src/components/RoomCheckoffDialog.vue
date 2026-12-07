@@ -1,0 +1,222 @@
+<script setup>
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { ApiError } from "@/api/http.js";
+import BaseState from "@/components/BaseState.vue";
+import {
+  defaultTicks,
+  parseMinutes,
+  roomBody,
+  roomsOf,
+} from "@/roomCheckoff.js";
+import { useChoresStore } from "@/stores/chores.js";
+import { usePlanStore } from "@/stores/plan.js";
+
+const props = defineProps({
+  modelValue: { type: Boolean, required: true },
+});
+const emit = defineEmits(["update:modelValue", "saved"]);
+
+const { t } = useI18n();
+const chores = useChoresStore();
+const plan = usePlanStore();
+
+// As in ChoreRow: the text carries the meaning; the colour only supports it.
+const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
+
+const roomId = ref(null);
+const ticks = ref({}); // chore ID → "done" | "skipped"; an absent key is unticked
+const minutes = ref("");
+const minutesError = ref(null);
+const error = ref(null); // a translation key
+
+// "idle" counts as loading: the dialog opens before load() sets the state.
+const loading = computed(() => ["idle", "loading"].includes(chores.state));
+const rooms = computed(() => roomsOf(chores.chores));
+const roomChores = computed(() => chores.byRoom(roomId.value));
+const nothingTicked = computed(() => Object.keys(ticks.value).length === 0);
+
+// Loaded at each opening, never on mount: the dialog is always mounted on Today (R2).
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) {
+      roomId.value = null;
+      ticks.value = {};
+      minutes.value = "";
+      minutesError.value = null;
+      error.value = null;
+      chores.load();
+    }
+  },
+);
+
+watch(roomId, () => {
+  ticks.value = defaultTicks(roomChores.value);
+  minutesError.value = null;
+  error.value = null;
+});
+
+// A newly ticked chore starts as Done (R5); unticking leaves it out of the request.
+function tick(id, on) {
+  const others = { ...ticks.value };
+  delete others[id];
+  ticks.value = on ? { ...others, [id]: "done" } : others;
+}
+
+function setStatus(id, status) {
+  ticks.value = { ...ticks.value, [id]: status };
+}
+
+const close = () => emit("update:modelValue", false);
+
+// Awaits the store, unlike PostponeDialog: on failure the dialog stays open with its ticks (R10).
+async function save() {
+  const parsed = parseMinutes(minutes.value);
+  minutesError.value = parsed.error ? t("today.room.minutesRange") : null;
+  if (parsed.error) {
+    return; // no request (R6, VUE-7)
+  }
+  error.value = null;
+  const room = rooms.value.find(({ id }) => id === roomId.value);
+  try {
+    const answer = await plan.completeRoom(
+      room.id,
+      roomBody(ticks.value, parsed.value),
+    );
+    if (!answer) {
+      return; // a request is already running (R7)
+    }
+    emit("saved", { room, answer });
+    close();
+  } catch (failure) {
+    // The API's text is for developers (VUE-5): its minutes error shows translated by the field.
+    if (failure instanceof ApiError && failure.fields?.minutes) {
+      minutesError.value = t("today.room.minutesRange");
+    } else {
+      error.value = "today.room.error.save";
+    }
+  }
+}
+</script>
+
+<template>
+  <v-dialog
+    :model-value="modelValue"
+    max-width="480"
+    @update:model-value="emit('update:modelValue', $event)"
+  >
+    <v-card :title="t('today.room.title')">
+      <v-card-text>
+        <BaseState v-if="loading" type="loading" />
+        <template v-else-if="chores.state === 'error'">
+          <BaseState type="error" :message="t('today.room.loadError')" />
+          <v-btn
+            min-height="44"
+            data-testid="room-retry"
+            @click="chores.load()"
+          >
+            {{ t("today.retry") }}
+          </v-btn>
+        </template>
+        <BaseState
+          v-else-if="!rooms.length"
+          type="empty"
+          :message="t('today.room.noRooms')"
+        />
+        <template v-else>
+          <v-select
+            v-model="roomId"
+            :items="rooms"
+            item-title="name"
+            item-value="id"
+            :label="t('today.room.room')"
+            data-testid="room-select"
+          />
+          <ul class="pa-0 mb-4" style="list-style: none">
+            <li
+              v-for="chore in roomChores"
+              :key="chore.id"
+              class="d-flex flex-wrap align-center ga-2 py-1"
+              data-testid="room-chore"
+            >
+              <v-checkbox
+                class="room-check flex-grow-0"
+                :label="chore.title"
+                :model-value="chore.id in ticks"
+                hide-details
+                @update:model-value="(on) => tick(chore.id, on)"
+              />
+              <v-chip
+                v-if="chore.due"
+                size="small"
+                :color="DUE_COLORS[chore.due]"
+              >
+                {{ t(`rooms.due.${chore.due}`) }}
+              </v-chip>
+              <v-btn-toggle
+                v-if="chore.id in ticks"
+                :model-value="ticks[chore.id]"
+                mandatory
+                divided
+                variant="outlined"
+                class="flex-wrap h-auto"
+                role="group"
+                :aria-label="
+                  t('today.room.statusLabel', { title: chore.title })
+                "
+                @update:model-value="(status) => setStatus(chore.id, status)"
+              >
+                <v-btn value="done" min-height="44">
+                  {{ t("today.done") }}
+                </v-btn>
+                <v-btn value="skipped" min-height="44">
+                  {{ t("today.actions.skipped") }}
+                </v-btn>
+              </v-btn-toggle>
+            </li>
+          </ul>
+          <v-text-field
+            v-model="minutes"
+            inputmode="numeric"
+            :label="t('today.room.minutes')"
+            :error-messages="minutesError ?? []"
+            data-testid="room-minutes"
+          />
+          <v-alert
+            v-if="error"
+            type="error"
+            :icon="false"
+            variant="tonal"
+            data-testid="room-error"
+          >
+            {{ t(error) }}
+          </v-alert>
+        </template>
+      </v-card-text>
+      <v-card-actions class="flex-wrap">
+        <v-spacer />
+        <v-btn min-height="44" @click="close">
+          {{ t("today.room.cancel") }}
+        </v-btn>
+        <v-btn
+          color="primary"
+          min-height="44"
+          :disabled="nothingTicked || plan.roomPending"
+          :loading="plan.roomPending"
+          data-testid="room-save"
+          @click="save"
+        >
+          {{ t("today.room.save") }}
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+</template>
+
+<style scoped>
+/* 44px touch target (VUE-6): Vuetify's checkbox is 40px, set inside its cascade layer. */
+.room-check :deep(.v-selection-control) {
+  --v-selection-control-size: 44px;
+}
+</style>

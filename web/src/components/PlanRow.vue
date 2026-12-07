@@ -6,12 +6,15 @@ defineProps({
   pending: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["done"]);
+const emit = defineEmits(["done", "record"]);
 
 const { t } = useI18n();
 
 // As in ChoreRow: the text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning" };
+
+// The other states of a check-off, behind ⋮ so Done stays one tap (D96).
+const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
 </script>
 
 <template>
@@ -39,6 +42,33 @@ const DUE_COLORS = { overdue: "error", today: "warning" };
       >
         {{ t("today.done") }}
       </v-btn>
+      <v-menu>
+        <template #activator="{ props: menu }">
+          <v-btn
+            v-bind="menu"
+            icon
+            variant="text"
+            width="44"
+            height="44"
+            :disabled="pending"
+            :aria-label="t('rooms.chore.actionsLabel', { title: chore.title })"
+            data-testid="plan-actions"
+          >
+            <span aria-hidden="true">⋮</span>
+          </v-btn>
+        </template>
+        <v-list>
+          <v-list-item
+            v-for="action in ACTIONS"
+            :key="action"
+            min-height="44"
+            :data-testid="`plan-${action}`"
+            @click="emit('record', action)"
+          >
+            {{ t(`today.actions.${action}`) }}
+          </v-list-item>
+        </v-list>
+      </v-menu>
     </div>
     <div class="text-body-2 text-medium-emphasis">
       {{ chore.room?.name }} ·

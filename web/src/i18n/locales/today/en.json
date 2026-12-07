@@ -10,6 +10,12 @@
     "completed": "{title} done",
     "undo": "Undo",
     "alreadyDone": "This chore was already done today.",
+    "actions": {
+      "partial": "Partly done",
+      "skipped": "Skip",
+      "postponed": "Postpone…",
+      "yesterday": "Did it yesterday"
+    },
     "error": {
       "load": "Today's plan could not be loaded.",
       "complete": "The chore could not be marked done. Try again.",

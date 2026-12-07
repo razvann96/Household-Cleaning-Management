@@ -10,6 +10,12 @@
     "completed": "{title}: gata",
     "undo": "Anulează",
     "alreadyDone": "Treaba a fost deja făcută azi.",
+    "actions": {
+      "partial": "Făcută parțial",
+      "skipped": "Sari peste",
+      "postponed": "Amână…",
+      "yesterday": "Am făcut-o ieri"
+    },
     "error": {
       "load": "Planul de azi nu a putut fi încărcat.",
       "complete": "Treaba nu a putut fi marcată. Încearcă din nou.",

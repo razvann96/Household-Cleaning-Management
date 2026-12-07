@@ -1,10 +1,20 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { get, post } from "@/api/http.js";
+import { get, patch, post } from "@/api/http.js";
+
+// The member's preferences from a profile answer; absent keys stay absent, so a form gives defaults.
+function pickPreferences({ locale, timeBudget, digestTime }) {
+  return {
+    locale,
+    ...(timeBudget && { timeBudget }),
+    ...(digestTime && { digestTime }),
+  };
+}
 
 // The rooms and chores stores import this one, so it never imports them.
 export const useHouseholdStore = defineStore("household", () => {
   const householdIds = ref([]);
+  const profile = ref(null); // { locale, timeBudget?, digestTime? } of the loaded profile
   const state = ref("idle"); // idle | loading | loaded | error
   let loadedFor = null; // the uid whose profile is loaded; stores outlive sign-out (KI-auth-web-google-3)
   let pending = null; // a switch to another uid mid-load reuses it; unlikely, and the next call reloads
@@ -15,14 +25,17 @@ export const useHouseholdStore = defineStore("household", () => {
   async function load(uid) {
     state.value = "loading";
     try {
-      const profile = await get("/me");
-      householdIds.value = Array.isArray(profile?.householdIds)
-        ? profile.householdIds
+      const answer = await get("/me");
+      householdIds.value = Array.isArray(answer?.householdIds)
+        ? answer.householdIds
         : [];
+      // Before "loaded": the watches on state read the new profile, never the previous one.
+      profile.value = pickPreferences(answer ?? {});
       loadedFor = uid;
       state.value = "loaded";
     } catch {
       householdIds.value = []; // a 404 or 500 is a failure, never "no household" (R4)
+      profile.value = null;
       state.value = "error";
     }
   }
@@ -45,5 +58,28 @@ export const useHouseholdStore = defineStore("household", () => {
     return household;
   }
 
-  return { householdIds, state, currentId, ensureLoaded, create };
+  // Only after the PATCH succeeds; an ApiError propagates and the profile stays as it was. state is
+  // left alone, so the profile gate and the language watch in App.vue never see a save.
+  async function updateProfile(changes) {
+    const answer = await patch("/me", changes);
+    profile.value = pickPreferences(answer ?? {});
+    return profile.value;
+  }
+
+  // At sign-out: the next ensureLoaded reloads even for the same uid, so each sign-in reads the
+  // current profile and applies its language. The data stays until then (no flash).
+  function forget() {
+    loadedFor = null;
+  }
+
+  return {
+    householdIds,
+    profile,
+    state,
+    currentId,
+    ensureLoaded,
+    create,
+    updateProfile,
+    forget,
+  };
 });

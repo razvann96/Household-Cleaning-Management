@@ -127,4 +127,70 @@ describe("rooms store", () => {
     expect(store.rooms).toEqual([KITCHEN]);
     expect(useChoresStore().chores.map((chore) => chore.id)).toEqual(["c1"]);
   });
+
+  describe("appliances", () => {
+    const FRIDGE = { type: "fridge", name: "" };
+    const ROOM = { id: "kitchen", name: "Bucătărie", appliances: [FRIDGE] };
+    const OTHER = { id: "b", name: "Cămară", appliances: [FRIDGE] };
+
+    function seedAppliances() {
+      const store = useRoomsStore();
+      store.rooms = [ROOM, OTHER];
+      useChoresStore().chores = [
+        { id: "c1", room: { id: "kitchen" }, appliance: FRIDGE },
+        { id: "c2", room: { id: "b" }, appliance: FRIDGE },
+        { id: "c3", room: { id: "kitchen" }, appliance: null },
+      ];
+      return store;
+    }
+
+    it("addAppliance posts the appliance, replaces the room and reloads the chores", async () => {
+      const answer = {
+        ...ROOM,
+        appliances: [FRIDGE, { type: "oven", name: "Cuptor" }],
+      };
+      const reloaded = [{ id: "c9", room: { id: "kitchen" } }];
+      post.mockResolvedValue(answer);
+      get.mockImplementation(async (path) =>
+        path === "/households/h1/chores" ? reloaded : { timezone: "UTC" },
+      );
+      const store = seedAppliances();
+
+      const room = await store.addAppliance("kitchen", {
+        type: "oven",
+        name: "Cuptor",
+        locale: "ro",
+      });
+
+      expect(post).toHaveBeenCalledWith(
+        "/households/h1/rooms/kitchen/appliances",
+        { type: "oven", name: "Cuptor", locale: "ro" },
+      );
+      expect(room).toEqual(answer);
+      expect(store.rooms).toEqual([answer, OTHER]);
+      expect(get).toHaveBeenCalledWith("/households/h1/chores");
+      expect(useChoresStore().chores).toEqual(reloaded);
+    });
+
+    it("renameAppliance updates the room and only that room's appliance chores", async () => {
+      const answer = {
+        ...ROOM,
+        appliances: [{ type: "fridge", name: "Frigider mic" }],
+      };
+      patch.mockResolvedValue(answer);
+      const store = seedAppliances();
+
+      await store.renameAppliance("kitchen", "fridge", "Frigider mic");
+
+      expect(patch).toHaveBeenCalledWith(
+        "/households/h1/rooms/kitchen/appliances/fridge",
+        { name: "Frigider mic" },
+      );
+      expect(store.roomById("kitchen")).toEqual(answer);
+      const [own, other, none] = useChoresStore().chores;
+      expect(own.appliance).toEqual({ type: "fridge", name: "Frigider mic" });
+      expect(other.appliance).toEqual(FRIDGE);
+      expect(none.appliance).toBeNull();
+    });
+  });
 });

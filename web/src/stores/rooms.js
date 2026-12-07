@@ -5,6 +5,7 @@ import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
 
 const roomsPath = () => `/households/${useHouseholdStore().currentId}/rooms`;
+const appliancesPath = (roomId) => `${roomsPath()}/${roomId}/appliances`;
 
 export const useRoomsStore = defineStore("rooms", () => {
   const rooms = ref([]);
@@ -43,11 +44,31 @@ export const useRoomsStore = defineStore("rooms", () => {
     return room;
   }
 
+  function replaceRoom(room) {
+    rooms.value = rooms.value.map((old) => (old.id === room.id ? room : old));
+  }
+
   async function rename(id, name) {
     const room = await patch(`${roomsPath()}/${id}`, { name });
     // The answer is the full room, so the appliances stay.
-    rooms.value = rooms.value.map((old) => (old.id === id ? room : old));
+    replaceRoom(room);
     useChoresStore().renameRoom(id, room.name);
+    return room;
+  }
+
+  async function addAppliance(roomId, { type, name, locale }) {
+    const room = await post(appliancesPath(roomId), { type, name, locale });
+    replaceRoom(room); // the answer is the whole room
+    await useChoresStore().load(); // the API added the appliance's catalog chores (D65)
+    return room;
+  }
+
+  async function renameAppliance(roomId, type, name) {
+    const room = await patch(`${appliancesPath(roomId)}/${type}`, { name });
+    replaceRoom(room);
+    // The stored name, as rename() uses room.name; the answer always holds the appliance.
+    const saved = room.appliances.find((item) => item.type === type).name;
+    useChoresStore().renameAppliance(roomId, type, saved);
     return room;
   }
 
@@ -73,6 +94,8 @@ export const useRoomsStore = defineStore("rooms", () => {
     create,
     rename,
     remove,
+    addAppliance,
+    renameAppliance,
     reset,
   };
 });

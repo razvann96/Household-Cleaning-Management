@@ -61,14 +61,15 @@ async function create({ type, name, locale }) {
 
 async function rename(id, name) {
   const room = await patch(`${roomsPath()}/${id}`, { name });
-  rooms.value = rooms.value.map((r) => (r.id === id ? room : r));
+  // The answer is the full room (toRoom), so the appliances stay.
+  rooms.value = rooms.value.map((old) => (old.id === id ? room : old));
   useChoresStore().renameRoom(id, room.name); // the API updated the copies (DATA-8)
   return room;
 }
 
 async function remove(id, { cascade }) {
   await del(`${roomsPath()}/${id}${cascade ? "?cascade=true" : ""}`);
-  rooms.value = rooms.value.filter((r) => r.id !== id);
+  rooms.value = rooms.value.filter((room) => room.id !== id);
   useChoresStore().dropRoom(id);
 }
 ```
@@ -82,14 +83,17 @@ async function remove(id, { cascade }) {
 - `submit()`, as in OnboardingView:
 
 ```javascript
-if (pending.value) return; // Enter in the field submits again
+if (pending.value) {
+  return; // Enter in the field submits again
+}
 const trimmed = name.value.trim();
 if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) {
   nameError.value = "rooms.form.error.name"; // as checkName in the API (VUE-7)
   return;
 }
 pending.value = true;
-nameError.value = errorKey.value = null;
+nameError.value = null;
+errorKey.value = null;
 try {
   const saved = props.room
     ? await rooms.rename(props.room.id, trimmed)
@@ -97,8 +101,11 @@ try {
   emit("update:modelValue", false);
   emit("saved", saved);
 } catch (error) {
-  if (error instanceof ApiError && error.fields.name) nameError.value = "rooms.form.error.name";
-  else errorKey.value = "rooms.form.error.save"; // 409, 404, other 400s, network (R9)
+  if (error instanceof ApiError && error.fields.name) {
+    nameError.value = "rooms.form.error.name";
+  } else {
+    errorKey.value = "rooms.form.error.save"; // 409, 404, other 400s, network (R9)
+  }
 } finally {
   pending.value = false;
 }
@@ -108,24 +115,29 @@ try {
 
 ### Step 5. `RoomDeleteDialog.vue`
 
-- Props: `modelValue` and `room` (required). Emits `update:modelValue` and `deleting`.
+- Props: `modelValue` and `room` (required). Emits `update:modelValue` and `deleting` (true before the request, false when it fails).
 - `count = computed(() => chores.byRoom(props.room.id).length)`. The title is `rooms.delete.title` with `{ name }`; the text is `rooms.delete.message` (plural, n = count); the confirm button is `rooms.delete.confirm` (plural: n = 0 gives "Delete room", N gives "Delete room and N chores") with `color="error"`.
 - Cancel comes first in `v-card-actions` with `ref="cancel"`; the dialog has `@after-enter="cancel.$el.focus()"` (R6, see Context).
 - `confirm()`:
 
 ```javascript
-if (pending.value) return;
+if (pending.value) {
+  return;
+}
 const cascade = count.value > 0;
 pending.value = true;
 errorKey.value = null;
-emit("deleting"); // before the store drops the room: RoomView must not show not-found
+emit("deleting", true); // before the store drops the room: RoomView must not show not-found
 try {
   await rooms.remove(props.room.id, { cascade });
   await router.replace({ name: "rooms" }); // this component may be unmounted by now (R8)
 } catch (error) {
+  emit("deleting", false); // the room stays
   if (error instanceof ApiError && error.status === 409 && !cascade) {
     await chores.load(); // stale count: the dialog stays open with the cascade wording (R7)
-    if (chores.state === "error") errorKey.value = "rooms.delete.error";
+    if (chores.state === "error") {
+      errorKey.value = "rooms.delete.error";
+    }
   } else {
     errorKey.value = "rooms.delete.error"; // 404, network
   }
@@ -138,12 +150,12 @@ try {
 
 - `const leaving = ref(false)`. Change `loading` to also be true when `leaving.value && !room.value`, and add `&& !leaving.value` to `notFound`. After a delete the page shows loading until it navigates, never not-found.
 - At the top of the `v-else` branch: a `div.d-flex.ga-2.mb-4` with the `rooms.actions.rename` and `rooms.actions.delete` text buttons (`min-height="44"`). Each sets `renameOpen` or `deleteOpen` to true.
-- After `</template>` of the last branch, still inside `BasePage`: `<template v-if="room">` with `<RoomFormDialog v-model="renameOpen" :room="room" />` and `<RoomDeleteDialog v-model="deleteOpen" :room="room" @deleting="leaving = true" />`. Outside the branches, a chores reload (`loading`) keeps them mounted (R7). The title and the chore rows read the stores, so a rename shows at once (R4).
+- After `</template>` of the last branch, still inside `BasePage`: `<template v-if="room">` with `<RoomFormDialog v-model="renameOpen" :room="room" />` and `<RoomDeleteDialog v-model="deleteOpen" :room="room" @deleting="leaving = $event" />`. Outside the branches, a chores reload (`loading`) keeps them mounted (R7). The title and the chore rows read the stores, so a rename shows at once (R4).
 
 ### Step 7. RoomsView
 
-- Add `useRouter` and `const formOpen = ref(false)`. When `rooms.state === 'loaded'`, show `v-btn color="primary" min-height="44" class="mb-4"` with `rooms.add` above the empty state and the cards (R2, also with no rooms).
-- `<RoomFormDialog v-model="formOpen" @saved="(room) => router.push(\`/rooms/${room.id}\`)" />`. RoomView's `onMounted` then loads the new room's default chores (R3).
+- Add `useRouter` and `const formOpen = ref(false)`. Before the `BaseState v-if … v-else` chain, as its own element, add `<v-btn v-if="rooms.state === 'loaded'" color="primary" min-height="44" class="mb-4">` with `rooms.add` (R2, also with no rooms).
+- `<RoomFormDialog v-model="formOpen" @saved="(room) => router.push(\`/rooms/${room.id}\`)" />`. R3's "default chores are listed" has no new code: RoomView's `onMounted` reloads the chores on the new page, and the existing RoomView test ("shows the room's name, appliances and a chore row…") covers that listing.
 
 ### Step 8. Translations (VUE-5)
 
@@ -175,7 +187,7 @@ The view specs add `post`, `patch` and `del` to their `vi.mock("@/api/http.js")`
 | T8 | `views/__tests__/RoomsView.spec.js` | `post` rejects 409: `form.error.save` shows; the store still has the old rooms | R9 | new |
 | T9 | `views/__tests__/RoomView.spec.js` | Rename to "Living": `h1` is "Living"; the chores store has `room.name` "Living" | R4 | new |
 | T10 | `views/__tests__/RoomView.spec.js` | `patch` rejects 400 `fields.name`: the translated message shows by the field | R5 | new |
-| T11 | `views/__tests__/RoomView.spec.js` | room with 1 chore: button text "Delete room and 1 chore"; confirm calls `del` with `?cascade=true`; route `/rooms`, room gone from the store | R6, R8 | new |
+| T11 | `views/__tests__/RoomView.spec.js` | room with 1 chore: button text "Delete room and 1 chore"; confirm calls `del` with `?cascade=true`; route `/rooms`, room gone from the store; `h1` is never the not-found title (checks `leaving`) | R6, R8 | new |
 | T12 | `views/__tests__/RoomView.spec.js` | room shown with 0 chores; `del` rejects 409 and the reload returns 1 chore: dialog still open with "Delete room and 1 chore", room still in the store, `del` called once | R7 | new |
 | — | all existing web specs (RoomView, RoomsView, rooms, chores, http, locales) | unchanged behaviour; `locales.spec` checks the new keys match in ro and en | — | existing |
 

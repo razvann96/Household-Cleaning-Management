@@ -43,15 +43,24 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/views/TodayView.vue`: loading, error with Retry, empty, summary, message, planned rows, collapsed later section, Undo snackbar; `web/src/router/index.js`: `today` → lazy `TodayView`, `titleKey` dropped, placeholder comment names History only; `web/src/views/PlaceholderView.vue`: its `TODO(TD-web-layout-shell-1)` comment names History only
 - Decisions: `chores`/`later`/`empty` computed with `?? []` so the template never reads a null plan; the snackbar text reads `done?.chore.title` because the snackbar is mounted before the first Done
 - Tests: `views/__tests__/TodayView.spec.js`, mounted through the real `routes` with a `RouterView` host, so `/` renders what the app renders: T5 (no coming-soon text, summary, 2 rows with title, room, minutes, due text, Done named `Gata: <title>`), T6 (3 later titles absent until the panel opens; no panel without later chores), T7 (one POST with `{ status: "done" }`, row leaves, second GET, snackbar text, Undo DELETE path, third GET), T8 (500: row stays, `error.complete`, no GET; 409: `alreadyDone`, second GET), T9 (Undo 500: `error.undo`, no refresh; Undo 404: no message, refresh), T10 (load error + Retry loads rows; empty plan shows `today.empty`), T11 (English summary, Done label, later header)
-- Review focus: the snackbar outside the state branches and its `:key` remount; `onUndo` closes the snackbar before the DELETE; the later panel stays lazy (T6 confirms, so no fallback was needed)
-- Deviation from the plan: steps 3 and 4 in one commit, because the page tests mount through the route table (the plan's Tests section) and the route cannot point to a page that does not exist yet. `PlaceholderView.vue` (not in the plan's file list) gets a one-line comment change so its TODO no longer names Today; no behaviour change. Size: about 310 changed production code lines in 5 code files (plan estimate ~290), plus 38 JSON lines: at the "about 300" limit
+- Review focus: the snackbar outside the state branches and its `:key` remount; `onUndo` closes the snackbar before the DELETE, so after a failed Undo `error.undo` says "Try again" with no Undo button left (as the plan specifies); the later panel stays lazy (T6 confirms, so no fallback was needed)
+- Deviation from the plan: steps 3 and 4 in one commit, because the page tests mount through the route table (the plan's Tests section) and the route cannot point to a page that does not exist yet. `PlaceholderView.vue` (not in the plan's file list) gets a one-line comment change so its TODO no longer names Today; no behaviour change
+
+## Increment 5: plan step "3. Page", message on an empty plan
+
+- Commit: `ca451f8` fix(web): keep the Today message visible when the plan is empty
+- Changes: `web/src/views/TodayView.vue`: the `v-alert` moves out of the content branch, above both the empty state and the content; `:icon="false"`; `web/src/views/__tests__/TodayView.spec.js`: one test added
+- Decisions: `:icon="false"` on the alert: the app configures no icon font, so Vuetify's type icon would render an empty slot; the text and the colour carry the meaning (the existing `ChoreMoreOptions` panel chevron is left as it is, so the later panel matches it)
+- Tests: new "shows the Undo error with the empty text after the last chore was checked off" (one-chore plan, Done, Undo 500: `today.empty` and `error.undo` both show); fails on the increment 4 view, passes now
+- Review focus: the alert now sits above the summary instead of below it
+- Deviation from the plan: the plan put the message inside the content; with a one-chore plan, a failed Undo (or a 409 whose refresh returns an empty plan) left `message` set but unrendered, so R7/R8 failed silently. Size after this fix: 317 changed production code lines in 5 code files (plan estimate ~290; the store is 117 lines against ~85), plus 38 JSON lines: slightly over the "about 300" budget
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | build: `npm --prefix web run build` | built (the existing chunk-size warning only) |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 143 passed, 0 failed; web 149 passed, 0 failed (21 files) |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 143 passed, 0 failed; web 150 passed, 0 failed (21 files) |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 
 ## Notes for testing

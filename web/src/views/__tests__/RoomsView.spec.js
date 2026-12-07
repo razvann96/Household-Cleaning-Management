@@ -1,19 +1,41 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { DOMWrapper, flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { ApiError, get } from "@/api/http.js";
+import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useRoomsStore } from "@/stores/rooms.js";
 import RoomsView from "../RoomsView.vue";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  del: vi.fn(),
 }));
+
+// The dialog is teleported to <body>, outside the wrapper.
+const inBody = (selector) =>
+  new DOMWrapper(document.body.querySelector(selector));
+
+async function openForm(wrapper, type) {
+  await wrapper.get('[data-testid="add-room"]').trigger("click");
+  await flushPromises();
+  await wrapper.findComponent(VSelect).setValue(type);
+  await flushPromises();
+}
+
+async function save(name) {
+  await inBody('[data-testid="room-name"] input').setValue(name);
+  await inBody('[data-testid="room-save"]').trigger("click");
+  await flushPromises();
+}
 
 const ROOMS = [
   { id: "a", name: "Cooking corner", type: "kitchen", appliances: ["oven"] },
@@ -42,6 +64,7 @@ async function mountView() {
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
   return mount(RoomsView, {
+    attachTo: document.body,
     global: {
       plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
     },
@@ -103,5 +126,63 @@ describe("RoomsView", () => {
 
     expect(wrapper.get('[role="alert"]').text()).toBe(en.rooms.error.load);
     expect(wrapper.text()).not.toContain("internal secret detail");
+  });
+
+  it("offers Add room with no rooms and suggests the picked type's name", async () => {
+    mockApi([]);
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+
+    expect(inBody('[data-testid="room-name"] input').element.value).toBe(
+      "Bathroom",
+    );
+  });
+
+  it("creates the room with the trimmed name and opens its page", async () => {
+    mockApi(ROOMS);
+    post.mockResolvedValue({ id: "n1", name: "Baie", type: "bathroom" });
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+    await save("  Baie  ");
+
+    expect(post).toHaveBeenCalledWith("/households/h1/rooms", {
+      type: "bathroom",
+      name: "Baie",
+      locale: "en",
+    });
+    // The room route loads its page lazily.
+    await vi.waitFor(() =>
+      expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms/n1"),
+    );
+  });
+
+  it("shows the name message for a blank name and sends nothing", async () => {
+    mockApi(ROOMS);
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+    await save("   ");
+
+    expect(document.body.textContent).toContain(en.rooms.form.error.name);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows the save error on a 409 and keeps the rooms unchanged", async () => {
+    mockApi(ROOMS);
+    post.mockRejectedValue(new ApiError(409, "conflict"));
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+    await save("Baie");
+
+    expect(document.body.textContent).toContain(en.rooms.form.error.save);
+    expect(useRoomsStore().rooms).toEqual(ROOMS);
+    expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms");
   });
 });

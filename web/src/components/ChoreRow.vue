@@ -7,14 +7,19 @@ const props = defineProps({
   timezone: { type: String, default: null },
 });
 
+const emit = defineEmits(["edit"]);
+
 const { t, locale } = useI18n();
 
 // The text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
 
-// Only elastic recurrence exists in the data today (chores-crud-ui adds the others).
+// A fixed rule shows a generic text until chores-fixed-rule-form formats the rule (R8).
 const recurrence = computed(() => {
   const { recurrence: rule } = props.chore;
+  if (rule?.type === "once" || rule?.type === "fixed") {
+    return t(`rooms.chore.${rule.type}`);
+  }
   if (rule?.type !== "elastic") {
     return null;
   }
@@ -51,6 +56,16 @@ const lastDone = computed(() => {
       >
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
+      <v-spacer />
+      <v-btn
+        variant="text"
+        min-height="44"
+        :aria-label="t('rooms.chore.editLabel', { title: chore.title })"
+        data-testid="edit-chore"
+        @click="emit('edit')"
+      >
+        {{ t("rooms.chore.edit") }}
+      </v-btn>
     </div>
     <div class="text-body-2 text-medium-emphasis">
       {{ t("rooms.chore.minutes", { n: chore.minutes }) }} ·

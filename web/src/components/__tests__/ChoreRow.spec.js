@@ -28,10 +28,15 @@ describe("ChoreRow", () => {
     expect(wrapper.find('[data-testid="due-badge"]').exists()).toBe(false);
   });
 
-  it("shows no recurrence text for a recurrence that is not elastic", () => {
-    const wrapper = mountRow({ recurrence: { type: "fixed", weekday: 1 } });
+  it("shows the repeat of a one-off and of a fixed-rule chore", () => {
+    const once = mountRow({ recurrence: { type: "once" } });
+    const fixed = mountRow({
+      recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+    });
 
-    expect(wrapper.text()).not.toContain("Every");
+    expect(once.text()).toContain("One-off");
+    expect(fixed.text()).toContain("On fixed days");
+    expect(fixed.text()).not.toContain("Every");
   });
 
   it("shows the recurrence in Romanian with its number", () => {

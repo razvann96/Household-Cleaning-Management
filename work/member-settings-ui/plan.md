@@ -1,23 +1,23 @@
 ---
 task: member-settings-ui
 artifact: plan
-version: 1
+version: 2
 scope_version: 1
-answers_critique_round: 0
+answers_critique_round: 1
 ---
 
 # Plan: Member preferences in Settings
 
 ## Summary
 
-`PATCH /api/me` accepts any non-empty subset of `timeBudget`, `locale` and `digestTime`; `PUT /api/me` takes the UI language for a newly created profile only (R10, one atomic write). The household store, which already loads `GET /me`, keeps the profile's preferences and saves them. Settings gets a weekday budget and digest time form, backed by a pure helper. `App.vue` applies the profile's language each time the profile loads, and the language switcher also saves the language when a profile is loaded.
+`PATCH /api/me` accepts any non-empty subset of `timeBudget`, `locale` and `digestTime`; `PUT /api/me` takes the UI language for a newly created profile only (R10, one atomic write). The household store, which already loads `GET /me`, keeps the profile's preferences and saves them. Settings gets a weekday budget and digest time form, backed by a pure helper. A sign-out makes the store forget whose profile it holds, so every sign-in reloads it. `App.vue` applies the profile's language each time the profile loads. When a profile is loaded, the language switcher also saves the language.
 
 ## Context
 
 - `api/src/validation/users.js`: `parsePatchMeBody` requires `timeBudget`; `checkTimeBudget` stays as it is. `validation/households.js` exports `checkLocale` (`undefined` passes) and `collect` (drops `undefined` values).
 - `api/src/db/users.js`: `toProfile` is an explicit pick (API-9), and `upsertProfile` creates profiles with `locale: "ro"`.
 - `api/src/routes/me.js`: PUT ignores the body (SEC-2: name and email come from the token).
-- `web/src/stores/household.js`: `load` reads `GET /me` but keeps only `householdIds`; `state` drives the guard and the D84 gate in `App.vue`.
+- `web/src/stores/household.js`: `load` reads `GET /me` but keeps only `householdIds`; `state` drives the guard and the D84 gate in `App.vue`. `ensureLoaded` returns at once for the same uid, and stores outlive sign-out (KI-auth-web-google-3), so today a same-user re-sign-in never reloads.
 - `web/src/i18n/index.js`: `setLocale(localeRef, code)` sets vue-i18n, `<html lang>` and the saved choice, which is everything R8 needs, so this file is unchanged. A store cannot reach the locale ref (`useI18n` works only in components), so R8 lives in `App.vue`.
 - `web/src/stores/auth.js`: `signIn` calls `put("/me")`; `put` returns only the body, so 201 and 200 look the same to the client. That is why R10 moves to the server.
 - D84: a failed profile load already replaces every protected page with the shell's error and Retry, so Settings' own error state (R11) is a fallback the shell normally covers first.
@@ -30,9 +30,9 @@ answers_critique_round: 0
 | 2 | `api/src/db/users.js` | modify | `toProfile` picks `digestTime`; `upsertProfile` takes `locale` for a new profile |
 | 3 | `api/src/routes/me.js` | modify | PUT passes the parsed `locale` to `upsertProfile` |
 | 4 | `web/src/memberPreferences.js` | create | pure form helper: `DAYS`, `toForm`, `setAvailable`, `checkForm`, `toBody`, `apiFieldErrors` |
-| 5 | `web/src/stores/household.js` | modify | `profile` (`{ locale, timeBudget?, digestTime? }`) and `updateProfile(changes)` |
+| 5 | `web/src/stores/household.js` | modify | `profile` (`{ locale, timeBudget?, digestTime? }`), `updateProfile(changes)` and `forget()` |
 | 6 | `web/src/views/SettingsView.vue` | modify | preference states and form above the status block; removes `TODO(TD-web-layout-shell-2)` |
-| 7 | `web/src/App.vue` | modify | applies the profile's language when the store turns `loaded` (R8) |
+| 7 | `web/src/App.vue` | modify | calls `forget()` at sign-out; applies the profile's language when the store turns `loaded` (R8) |
 | 8 | `web/src/components/LanguageSwitcher.vue` | modify | PATCHes `locale` when the profile is loaded; snackbar on failure (R9) |
 | 9 | `web/src/stores/auth.js` | modify | `put("/me", { locale })` with the current UI language (R10) |
 | 10–11 | `web/src/i18n/locales/pages/{ro,en}.json` | modify | `pages.settings.preferences.*` texts, same keys in both |
@@ -87,7 +87,7 @@ PUT: `userStore.upsertProfile({ ...req.user, locale: parsePutMeBody(req.body) })
 
 ### Step 5. Household store
 
-Add `profile = ref(null)`. `load` sets `profile.value = pickPreferences(answer)` (`{ locale, timeBudget, digestTime }`, absent keys left out), and an error sets it to `null`.
+Add `profile = ref(null)`. `load` sets `profile.value = pickPreferences(answer)` (`{ locale, timeBudget, digestTime }`, absent keys left out) **before** `state.value = "loaded"`, so R8's watch never reads a stale profile; an error sets it to `null`. Import `patch` from `http.js`.
 
 ```js
 // Only after the PATCH succeeds; an ApiError propagates and the profile stays as it was.
@@ -96,13 +96,19 @@ async function updateProfile(changes) {
   profile.value = pickPreferences(answer);
   return profile.value;
 }
+
+// At sign-out: the next ensureLoaded reloads even for the same uid, so each sign-in
+// reads the current profile and R8 runs again. The data stays until then (no flash).
+function forget() {
+  loadedFor = null;
+}
 ```
 
-`state` is not touched, so the D84 gate and R8's watch never see a PATCH. Return `profile` and `updateProfile`.
+`updateProfile` does not touch `state`, so the D84 gate and R8's watch never see a PATCH. Return `profile`, `updateProfile` and `forget`.
 
 ### Step 6. Settings page
 
-Script: import the household and auth stores and the helper. Keep `form = ref(null)`, `errors`, `generalError`, `pending` and `saved`. A `watch(() => household.profile, (p) => { if (p) form.value = toForm(p) }, { immediate: true })` resets the form from the store, so it shows the answer after a save.
+Script: import the household and auth stores and the helper. Keep `form = ref(null)`, `errors`, `generalError`, `pending` and `saved`. A `watch(() => household.state, (s) => { if (s === "loaded") form.value = toForm(household.profile) }, { immediate: true })` fills the form on each load only, so a switcher `locale` PATCH (which replaces `household.profile`) never resets unsaved budget edits. After its own save, Settings sets `form.value = toForm(answer)`.
 
 - `toggle(day, on)` sets `form.value.days[day] = setAvailable(day, on)`.
 - `save()` returns at once while `pending`. It runs `checkForm`; with errors it sends no request. Otherwise it awaits `household.updateProfile(toBody(form.value))` and sets `saved`. On an error it maps `apiFieldErrors(error.fields)` or sets `generalError` and keeps the entered values (R7).
@@ -120,18 +126,25 @@ Template, in this order: the "New household" section; the preferences `<section>
   - a `role="status"` "Saved" text and a `generalError` `v-alert`.
 - Remove the TODO comment.
 
-### Step 7. Profile language on load (`App.vue`, R8)
+### Step 7. Profile language at every sign-in (`App.vue`, R8)
 
-Take `locale` from `useI18n()` and import `SUPPORTED_LOCALES` and `setLocale`. In the existing `household.state` watch (already `immediate`), add for `"loaded"`:
+Take `locale` from `useI18n()` and import `SUPPORTED_LOCALES` and `setLocale`.
 
 ```js
-const code = household.profile?.locale;
-if (SUPPORTED_LOCALES.includes(code) && code !== locale.value) {
-  setLocale(locale, code); // the profile wins over this browser's saved choice
+// Signed out (button, expiry, another tab): the next sign-in, even as the same user,
+// reloads the profile, and the "loaded" branch below applies its language (C1).
+watch(() => auth.user?.uid, (uid) => { if (!uid) household.forget(); });
+
+// in the existing household.state watch (already immediate):
+if (state === "loaded") {
+  const code = household.profile?.locale;
+  if (SUPPORTED_LOCALES.includes(code) && code !== locale.value) {
+    setLocale(locale, code); // the profile wins over this browser's saved choice
+  }
 }
 ```
 
-This runs on each load (sign-in, reload, another uid, Retry) and never after a PATCH, because `state` stays `loaded`. A failed R9 save therefore keeps the new UI language.
+Every sign-in now makes the guard's `ensureLoaded` run `load`, so `state` goes `loading` → `loaded` and the language is applied: first sign-in, re-sign-in as the same uid, another uid, page reload and Retry. It never runs after a PATCH, because `updateProfile` leaves `state` on `loaded`, so a failed R9 save keeps the new UI language. The `uid` watch is not `immediate`: at start-up `ensureLoaded` already loads, since `loadedFor` is `null`.
 
 ### Step 8. Switcher (`LanguageSwitcher.vue`, R9)
 
@@ -143,16 +156,7 @@ This runs on each load (sign-in, reload, another uid, Retry) and never after a P
 
 ### Step 10. Translations
 
-Both files get `pages.settings.preferences`:
-
-- `title` and `intro`;
-- `days.{mon…sun}`, `available` and `minutesSuffix`;
-- `digestTime` and `digestHint`;
-- `save`, `saved` and `retry`;
-- `loadError`, `saveError` and `languageError`;
-- `errors.{minutes,digestTime,timeBudget}`.
-
-The `locales.spec.js` key-parity test covers them.
+Both files get `pages.settings.preferences`: `title`, `intro`, `days.{mon…sun}`, `available`, `minutesSuffix`, `digestTime`, `digestHint`, `save`, `saved`, `retry`, `loadError`, `saveError`, `languageError` and `errors.{minutes,digestTime,timeBudget}`. The `locales.spec.js` key-parity test covers them.
 
 ## Interfaces and data
 
@@ -162,9 +166,7 @@ The `locales.spec.js` key-parity test covers them.
 - Settings screen: the budget rows (Mon–Sun), the digest time and Save, then the system status.
 - The switcher saves the language when signed in.
 - No new dependencies.
-- Decisions for task-doc-updates:
-  - Language at sign-in: the profile language wins, replacing D17 when signed in.
-  - R10 runs through PUT's `locale`, not a 201-then-PATCH. It is one atomic write, so a failure cannot leave the UI out of step. The rejected option would have needed the response status from `http.js`. This extends D43.
+- Decisions for task-doc-updates: (1) the profile language wins at every sign-in, replacing D17 when signed in; a sign-out makes the household store reload the profile at the next sign-in. (2) R10 runs through PUT's `locale` (one atomic write), not a 201-then-PATCH, which would have needed the response status from `http.js`; this extends D43.
 
 ## Tests
 
@@ -180,8 +182,9 @@ The `locales.spec.js` key-parity test covers them.
 | T8 | `web/src/views/__tests__/SettingsView.spec.js` | loaded profile without budget: 7 rows available with 30; Sunday off and 07:30, then Save sends one `patch("/me", …)` with `sun: 0` and `digestTime: "07:30"` | R4, R5, R6, R7 | new |
 | T9 | `web/src/views/__tests__/SettingsView.spec.js` | 700 on a day: no request and a translated error by the field; a 400 `fields.digestTime` shows the field error and keeps the entered values | R7 | new |
 | T10 | `web/src/views/__tests__/SettingsView.spec.js` | store `error`: error text and Retry, no form; Retry calls `GET /me`; the status block follows the preferences | R11 | new (existing tests mock `patch` too) |
-| T11 | `web/src/stores/__tests__/household.spec.js` | `load` keeps the preferences; `updateProfile` PATCHes and replaces them; a rejected PATCH keeps them and `state` stays `loaded` | R1, R7, R9 | new |
+| T11 | `web/src/stores/__tests__/household.spec.js` | `load` keeps the preferences; `updateProfile` PATCHes and replaces them; a rejected PATCH keeps them and `state` stays `loaded`; after `forget()`, `ensureLoaded` with the same uid calls `GET /me` again | R1, R7, R8, R9 | new |
 | T12 | `web/src/__tests__/App.spec.js` | i18n and the saved choice on `ro`, profile `locale: "en"`: after the guard loads it, the navigation is English, `<html lang>` is `en` and the saved choice is `en` | R8 | new |
+| T16 | `web/src/__tests__/App.spec.js` | same uid in one tab: loaded with `locale: "ro"`, signed out, UI set to `ro`, the next `GET /me` answers `locale: "en"`, signed in again as the same uid and navigated: the UI is English and `GET /me` ran twice | R8 (C1) | new |
 | T13 | `web/src/components/__tests__/LanguageSwitcher.spec.js` | signed in with the profile loaded: EN sends `PATCH /me { locale: "en" }`; a rejected PATCH keeps EN and shows the message; signed out: no request | R9 | new |
 | T14 | `web/src/stores/__tests__/auth.spec.js` | `signIn` sends `put("/me", { locale })` with `<html lang>`; update the existing `toHaveBeenCalledWith("/me")` | R10 | existing (changed) |
 | T15 | `web/src/__tests__/App.spec.js` | the language-switch test now mocks `patch` (the profile is loaded, so the switcher PATCHes) | R9 | existing (changed) |
@@ -191,7 +194,7 @@ Commands: install, test, lint and build from `AGENTS.md`.
 Manual check (TEST-8):
 
 1. With the emulators and both apps running, sign in, open Settings, switch Sunday off, set 07:30 and save, then reload. Sunday shows as unavailable and 07:30 is kept.
-2. Choose EN, sign out, set RO on the sign-in page and sign in again. The UI is English.
+2. Choose EN, sign out, set RO on the sign-in page and sign in again as the same user, in the same tab. The UI is English.
 3. At 360 px the rows fit with 44 px targets (VUE-6).
 
 ## Placeholders and tech debt
@@ -204,30 +207,21 @@ Closes TD-web-layout-shell-2.
 
 ## Size
 
-- Production code: about 245 changed lines in 9 code files:
-
-  | File | Lines |
-  | --- | --- |
-  | `validation/users.js` | ~30 |
-  | `db/users.js` | ~6 |
-  | `me.js` | ~4 |
-  | `memberPreferences.js` | ~65 |
-  | `household.js` | ~15 |
-  | `SettingsView.vue` | ~95 (file ~150) |
-  | `App.vue` | ~8 |
-  | `LanguageSwitcher.vue` | ~18 |
-  | `auth.js` | ~3 |
-
-  The 2 translation files add ~25 lines each. No new runtime dependencies.
+- Production code: about 270 changed lines in 9 code files: `validation/users.js` ~30, `db/users.js` ~6, `me.js` ~4, `memberPreferences.js` ~65, `household.js` ~20, `SettingsView.vue` ~110, `App.vue` ~12, `LanguageSwitcher.vue` ~18, `auth.js` ~3. The 2 translation files add ~25 lines each. No new runtime dependencies.
 - Increment budget: fits on lines. The 11 files (9 code + 2 JSON) are "about 10", and the user kept the task whole on 2026-12-07. If the code goes past 300 lines, the scope's split applies (R8–R10 to `profile-language`).
 
 ## Risks
 
 - **Two quick switcher clicks:** the PATCH answers may come back out of order, and the last answer sets the store's `locale` while the UI keeps the last click. Accepted: the next load applies the server's value. Note it in `dev-log.md`.
+- **Sign-out during a profile load:** `load` sets `loadedFor` after `forget()` ran, so the next same-uid sign-in skips the reload. Accepted (rare); KI-auth-web-google-3 stays open for the other stores.
 - **D84 gate:** the shell shows the profile error before Settings can, so T10 mounts Settings with the store in `error` directly.
 - **`<html lang>` as the source of the UI language in `auth.js`:** if anything other than `createAppI18n` or `setLocale` ever sets it, R10 sends the wrong value. The comment names the two writers.
 - **Native `type="time"` with seconds:** some browsers may give `HH:MM:SS` if `step` is set. Do not set `step`; `checkForm` rejects any other shape before the request.
 
 ## Changes since the previous version
 
-None (version 1).
+- C1: a sign-out now calls `household.forget()` (Steps 5 and 7), so every sign-in, including the same uid in the same tab, reloads the profile and applies its language. A PATCH still never triggers R8. Tests: T11 extended, new T16; manual check 2 states the same-uid case.
+- Suggestion (Step 5): `profile` is set before `state = "loaded"`.
+- Suggestion (Step 6): the Settings form is filled on load and after its own save only, so a switcher PATCH keeps unsaved edits.
+- Suggestion (`Intl` weekday names): not taken; the day names stay in the translation files like every other UI text.
+- Size updated to ~270 lines.

@@ -114,7 +114,6 @@ describe("TodayView", () => {
 
     expect(get).toHaveBeenCalledExactlyOnceWith(PLAN_PATH);
     expect(wrapper.get("h1").text()).toBe(roPages.pages.today.title);
-    expect(wrapper.text()).not.toContain(roPages.pages.comingSoon);
     expect(wrapper.get('[data-testid="plan-summary"]').text()).toBe(
       "Mai ai 20 din 30 min · 10 min făcute",
     );

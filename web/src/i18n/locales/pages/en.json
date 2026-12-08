@@ -1,6 +1,5 @@
 {
   "pages": {
-    "comingSoon": "This page will be available soon.",
     "today": { "title": "Today" },
     "rooms": { "title": "Rooms" },
     "history": { "title": "History" },

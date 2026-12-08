@@ -2,9 +2,6 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 
-// The History page's placeholder until it has its own view (TD-web-layout-shell-1).
-const placeholder = () => import("../views/PlaceholderView.vue");
-
 // Exported so tests use the real route table.
 export const routes = [
   {
@@ -28,8 +25,8 @@ export const routes = [
   {
     path: "/history",
     name: "history",
-    component: placeholder,
-    meta: { titleKey: "pages.history.title", requiresAuth: true },
+    component: () => import("../views/HistoryView.vue"),
+    meta: { requiresAuth: true },
   },
   {
     path: "/settings",

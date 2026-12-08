@@ -1,6 +1,7 @@
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createApp } from "../src/app.js";
 import { addDays } from "../src/dates.js";
 import { closeDb, getDb } from "../src/db/firestore.js";
@@ -279,4 +280,24 @@ test("GET on the POST's Location returns the completion; an unknown completion r
   assert.equal(found.status, 200);
   assert.deepEqual(found.body, created.body.completion);
   assert.equal(missing.status, 404);
+});
+
+test("firestore.indexes.json has an index with doneAt descending for each filter, and firebase.json references it (R7)", async () => {
+  const read = async (name) =>
+    JSON.parse(await readFile(new URL(`../../${name}`, import.meta.url)));
+  const { indexes } = await read("firestore.indexes.json");
+  const firebase = await read("firebase.json");
+
+  assert.equal(firebase.firestore.indexes, "firestore.indexes.json");
+  for (const field of ["room.id", "chore.id", "by.uid"]) {
+    const found = indexes.find(
+      ({ collectionGroup, queryScope, fields }) =>
+        collectionGroup === "completions" &&
+        queryScope === "COLLECTION" &&
+        fields[0].fieldPath === field &&
+        fields[1]?.fieldPath === "doneAt" &&
+        fields[1].order === "DESCENDING",
+    );
+    assert.ok(found, field);
+  }
 });

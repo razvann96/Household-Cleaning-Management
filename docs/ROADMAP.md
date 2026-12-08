@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned or done.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–46 belong to stage 10: the bonus points first, then the rest of the brief's MVP.
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–46 belong to stage 10: the bonus points first, then the rest of the brief's MVP, except `deploy`, which comes after `e2e-smoke` (moved on 2026-12-08, the user's choice).
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -39,17 +39,17 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 31 | today-room-checkoff | Stage 8 · Whole-room check-off on Today: tick a room's chores, done or skipped, with an optional total time (D79; split from `today-ui`). A "Check off a room" button opens `RoomCheckoffDialog`: every chore of the picked room, the due ones ticked as Done, a Done/Skip toggle per ticked row; one room POST through the plan store's `completeRoom`; a snackbar with the counts and an Undo that deletes every recorded completion (`undoAll`, D106–D108) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/31 |
 | 32 | member-settings-ui | Stage 8 · Member preferences on Settings: time budget per weekday with an Available switch (a day off is 0 minutes, D111), digest time (native time field, stored only until `daily-digest`, D112), one Save; `PATCH /api/me` takes any subset of `timeBudget`, `locale`, `digestTime`. The language is saved in the profile by the switcher and applied at every sign-in (D109); a new profile takes the UI language through `PUT /api/me` (D110). Closes TD-web-layout-shell-2 | done | https://github.com/razvann96/Household-Cleaning-Management/pull/32 |
 | 33 | validation-messages | Stage 9 · Client-side validation in every form with translated messages; the API's 400 field errors shown next to the fields; messages for 401, 403, 404, 409 and 500. The checks and field errors were already in every form (kept, D114); this task adds the reason after every failed load or save: the pure `apiErrors.js` maps the status to one of seven translated reasons (network, invalid, session, forbidden, not found, conflict, server), `BaseState` takes a `reason` (D113) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/33 |
-| 34 | deploy | Stage 10 · Bonus +10: web app on Firebase Hosting, API on Cloud Run or another host, Firestore rules and indexes deployed, production configuration documented; `firestore.indexes.json` and the readiness check against the real project (firestore-connection) | planned | |
-| 35 | history-infinite-scroll | Stage 10 · Bonus +5: completion history per chore, room and person, with cursor pagination in the API and infinite scroll in the web app | planned | |
-| 36 | chores-multi-sort | Stage 10 · Bonus +5: chore list sorted by several criteria chosen in the UI (due date, importance, room, duration) | planned | |
-| 37 | realtime-today | Stage 10 · Bonus +5: real-time Today page with read-only Firestore listeners for household members, security rules updated; writes stay in the API | planned | |
-| 38 | household-invites | Stage 10 · Invitations by link, QR code or e-mail with expiry and revocation, joining in a transaction, owner and member roles, leaving, removing a member, transferring ownership, switching between households | planned | |
-| 39 | vacation-mode | Stage 10 · Vacation mode: pause the household and resume without a pile of overdue chores | planned | |
-| 40 | calendar-view | Stage 10 · In-app calendar (day, week, month) with the planned chores | planned | |
-| 41 | pwa-install | Stage 10 · Installable PWA (manifest, a service worker that never caches the API), install step in onboarding, with the iPhone instructions | planned | |
-| 42 | completion-photo | Stage 10 · Bonus +5: optional photo when a chore is done, stored in Firebase Storage through the API | planned | |
-| 43 | account-data-export | Stage 10 · GDPR: export my data, delete my account, clear rules for the shared household data when a member leaves | planned | |
-| 44 | e2e-smoke | Stage 10 · End-to-end smoke test (sign in, household, chores, check-off) on the emulators; final usage instructions | planned | |
+| 34 | history-infinite-scroll | Stage 10 · Bonus +5: completion history per chore, room and person, with cursor pagination in the API and infinite scroll in the web app: `GET .../completions` (newest first, `limit` 1–50, an opaque `after` cursor, one optional `roomId`, `choreId` or `uid` filter, 400 before any read for a bad query), `GET` of one completion (closes TD-completions-api-F1), composite indexes in `firestore.indexes.json`; the History page with day headers and Vuetify `VInfiniteScroll` (D115–D117). The page filters and the chore link split off to `history-filters-ui` | done | https://github.com/razvann96/Household-Cleaning-Management/pull/34 |
+| 35 | chores-multi-sort | Stage 10 · Bonus +5: chore list sorted by several criteria chosen in the UI (due date, importance, room, duration) | planned | |
+| 36 | realtime-today | Stage 10 · Bonus +5: real-time Today page with read-only Firestore listeners for household members, security rules updated; writes stay in the API | planned | |
+| 37 | household-invites | Stage 10 · Invitations by link, QR code or e-mail with expiry and revocation, joining in a transaction, owner and member roles, leaving, removing a member, transferring ownership, switching between households | planned | |
+| 38 | vacation-mode | Stage 10 · Vacation mode: pause the household and resume without a pile of overdue chores | planned | |
+| 39 | calendar-view | Stage 10 · In-app calendar (day, week, month) with the planned chores | planned | |
+| 40 | pwa-install | Stage 10 · Installable PWA (manifest, a service worker that never caches the API), install step in onboarding, with the iPhone instructions | planned | |
+| 41 | completion-photo | Stage 10 · Bonus +5: optional photo when a chore is done, stored in Firebase Storage through the API | planned | |
+| 42 | account-data-export | Stage 10 · GDPR: export my data, delete my account, clear rules for the shared household data when a member leaves | planned | |
+| 43 | e2e-smoke | Stage 10 · End-to-end smoke test (sign in, household, chores, check-off) on the emulators; final usage instructions | planned | |
+| 44 | deploy | Stage 10 · Bonus +10: web app on Firebase Hosting, API on Cloud Run or another host, Firestore rules and indexes deployed, production configuration documented; `firestore.indexes.json` and the readiness check against the real project (firestore-connection) | planned | |
 | 45 | daily-digest | Stage 10 · One daily digest at the chosen time (web push or e-mail), quiet hours and a daily notification cap | planned | |
 | 46 | ui-ux-polish | Stage 10 · UI and UX only, no new data: more icons (rooms, appliances, chore actions), clearer visual states and small interaction comforts, such as swipe or long-press gestures for the room and appliance actions (appliances-crud-ui); inspiration from the competitors in `docs/PRODUCT_BRIEF.md` ("Concurența": Tody, Sweepy, Home Routines, OurHome), also at https://claude.ai/artifact/3N2FPJ88YiWPExoDT5Bvs5 | planned | |
 
@@ -59,6 +59,7 @@ Items found while working on other tasks, not yet scheduled.
 
 | Slug | Description | Found in |
 | --- | --- | --- |
+| history-filters-ui | Room and person selects on the History page, stored in the URL query (`roomId`, `uid`, `choreId`), a History item in the chore row's ⋮ menu opening `/history?choreId=<id>` and a clearable chore chip; the API already filters (R10, R11 of `history-infinite-scroll`, TD-history-infinite-scroll-1) | `history-infinite-scroll` |
 | web-theme | A custom Vuetify theme and dark mode, if wanted after the first pages exist | `web-layout-shell` |
 | onboarding-exclusions | `POST /api/households` accepts unticked rooms, appliances and chores (needed before `onboarding-tick-list`) | `households-write-api`, `onboarding-ui` |
 | onboarding-tick-list | Untick rooms, appliances and chores on the onboarding page (`v-treeview`), sent with the create; the rest of roadmap item 22 | `onboarding-ui` |

@@ -105,8 +105,8 @@ Pattern for each dialog and page: the ref holding a key (`errorKey`; `error` in 
 - `RoomDeleteDialog`, `ApplianceDeleteDialog`: the `else` branch uses `failureMessage`; the 409 branch keeps the reload, and only when the reload fails sets `{ key, reason: reasonOfStatus(chores.errorStatus) }` (R9).
 - `RoomCheckoffDialog.save`: `error.value = failureMessage("today.room.error.save", failure)` (the ref keeps its name, so the dialog grows only by the load reason); the alert shows `{{ t(error.key) }} {{ t(error.reason) }}`. `failure instanceof ApiError && failure.fields?.minutes` becomes `failure?.fields?.minutes`, so the `ApiError` import is replaced by the `apiErrors.js` one.
 - `TodayView`: the `ApiError` import is replaced by `apiErrors.js`; `onRecord`'s `catch` keeps the 409 info branch (`error?.status === 409`) and uses `failureMessage("today.error.complete", error)` otherwise; `onUndo` gets `catch (error)` and `failureMessage("today.error.undo", error)` (a failed `undoAll` rejects with a plain `Error`, so `server`). The alert shows `{{ t(message.key) }} {{ message.reason && t(message.reason) }}` (info messages have no reason).
-- `SettingsView`: `generalError` (boolean) becomes `saveReason` (`null` or `reasonOf(error)`); the alert shows the save sentence and `t(saveReason)`.
-- `LanguageSwitcher`: a `reason` ref set to `reasonOf(error)` in the `catch` before `saveFailed` turns true; the snackbar shows the language sentence and the reason.
+- `SettingsView`: `generalError` (boolean) becomes `saveReason` (`null` or `reasonOf(error)`); the alert (`v-if="saveReason"`) shows the save sentence and `t(saveReason)`.
+- `LanguageSwitcher`: a `reason` ref (`null`) set to `reasonOf(error)` in the `catch` before `saveFailed` turns true; the snackbar shows the language sentence and `reason && t(reason)`, so `t` never gets `null`.
 - `SignInView`:
 
 ```javascript
@@ -147,7 +147,7 @@ Update the tests below, run the commands, then `wc -l` the three size-ruled file
 | T10 | `views/__tests__/TodayView.spec.js` (409 test) | still exactly `alreadyRecorded.today`, no conflict sentence | R9 | existing, unchanged |
 | T11 | `views/__tests__/RoomsView.spec.js:128` | load 500 with `"internal secret detail"`: alert is `rooms.error.load` + `errors.server`, secret absent | R3, R10 | existing, expectation changed |
 
-Existing exact-text expectations change because the shown text now has the reason (TEST-7: R3–R7 change them): `RoomsView.spec.js:134` (T11), `TodayView.spec.js:194, 215, 239, 248` and the room `room-error` `toBe` (~line 667), `App.spec.js:256` (household set to `error` without a status → `errors.server`), `SignInView.spec.js:110` (now `auth.error.profile` + `errors.server`). `toContain` expectations stay as they are. `household.spec.js:96`: add `expect(store.errorStatus).toBe(500)`.
+Existing exact-text expectations change because the shown text now has the reason (TEST-7: R3–R7 change them), each to the place sentence, a space and the reason sentence: `RoomsView.spec.js:134` (T11), `TodayView.spec.js:194, 215, 239, 248, 666` (`room-error`), `App.spec.js:255` (household set to `error` without a status → `errors.server`), `SignInView.spec.js:109` (now `auth.error.profile` + `errors.server`), and `OnboardingView.spec.js:132`, whose `toContain` runs on an array of alert texts, so it matches whole elements (→ `onboarding.error.create` + `errors.conflict`). The other `toContain` expectations run on a string (`textContent`, `text()`) and stay, among them the delete-dialog ones (`RoomView.spec.js` 441, 688, 828). `household.spec.js:38` (the failed load): add `expect(store.errorStatus)` for the status it rejects with.
 
 Commands: `npm --prefix web run test:unit -- --run` and `npm --prefix web run lint` (only the web part changes; the API suite need not run again); `npm --prefix web run build`; `wc -l web/src/views/TodayView.vue web/src/components/RoomCheckoffDialog.vue web/src/views/SettingsView.vue` (at most about 217, 237, 254).
 
@@ -169,6 +169,7 @@ Commands: `npm --prefix web run test:unit -- --run` and `npm --prefix web run li
 - `t()` on a missing key shows the key: T2 and `locales.spec.js` cover the reason keys; Step 2's key list covers the shortened ones.
 - The 401 sentence says "sign in again" while the app keeps the user on the page: accepted by the scope; `session-expired-redirect` follows.
 - A 409 has several causes per route: the sentence stays generic, as the scope says.
+- `plan.undoAll` rejects with a plain `Error` when any delete fails, so a failed room Undo always shows the server sentence, even offline: accepted (its rejection and `plan.spec.js:194` stay); a single Undo gets the real reason.
 - The three size-ruled files grow slightly: checked with `wc -l` in Step 6; the splits stay with their TD entries.
 
 ## Changes since the previous version

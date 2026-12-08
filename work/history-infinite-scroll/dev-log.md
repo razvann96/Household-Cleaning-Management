@@ -8,6 +8,8 @@ status: done
 
 # Development log: history-infinite-scroll
 
+One entry per increment, in commit order: a plan step, or a fix in a fix round. The code review reads the increments one by one, so each entry says what the reviewer needs to know about its commit.
+
 ## Increment 1: plan step "1. Query parser and cursor"
 
 - Commit: `ead169e` feat(history): parse the history query and its cursor
@@ -78,11 +80,7 @@ status: done
 - Decisions: none
 - Tests: existing router, i18n key-parity and view tests pass
 - Review focus: no other user of `meta.titleKey` or `pages.comingSoon` (searched)
-- Deviation from the plan: none
-
-## Size
-
-Production code: about 335 changed lines without blanks and comments (393 with them) in 8 code files, plus JSON (indexes, `firebase.json`, 4 locale files). Inside the critique's own estimate (320–340), above the plan's ~300; nothing was cut. No new dependency.
+- Deviation from the plan: none in this step. Task size: production code is 393 changed lines (335 without blanks and comments) in 8 code files, plus JSON; no new dependency. That is over the plan's ~300 but inside the critique's estimate (320–340). The plan's fallback cuts (page-1 Retry, row minutes) save about 10 lines and would leave R12 and R8 partly unmet, so the user chose on 2026-12-08 to accept the size as is. Impact: none on scope; a larger diff to review
 
 ## Commands
 

@@ -42,7 +42,8 @@ export const usePlanStore = defineStore("plan", () => {
     }
   }
 
-  // After a write: keeps the page mounted and never rejects, so callers need not await it.
+  // After a write, here or elsewhere (the live listeners, R6): keeps the page mounted and never
+  // rejects, so callers need not await it.
   // A failure keeps the locally trimmed plan; the next visit loads again.
   async function refresh() {
     try {
@@ -153,6 +154,7 @@ export const usePlanStore = defineStore("plan", () => {
     errorStatus,
     roomPending,
     load,
+    refresh,
     complete,
     completeRoom,
     undo,

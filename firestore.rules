@@ -1,11 +1,22 @@
 rules_version = '2';
 
-// Browsers never talk to Firestore directly: every read and write goes through the Express API,
-// which uses the Admin SDK (the Admin SDK bypasses these rules).
+// Browsers never write to Firestore: every write goes through the Express API, which uses the Admin
+// SDK (the Admin SDK bypasses these rules). Members may only read a household's chores and
+// completions, for the live Today page (SEC-11, SEC-12). Every other path is denied by default.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    // The caller's uid is in the household's memberIds; a missing household fails the get(): denied.
+    function isMember(householdId) {
+      return request.auth != null && request.auth.uid in
+        get(/databases/$(database)/documents/households/$(householdId)).data.memberIds;
+    }
+
+    match /households/{householdId}/chores/{choreId} {
+      allow read: if isMember(householdId);
+    }
+
+    match /households/{householdId}/completions/{completionId} {
+      allow read: if isMember(householdId);
     }
   }
 }

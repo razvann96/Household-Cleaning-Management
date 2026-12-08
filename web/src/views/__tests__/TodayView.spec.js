@@ -17,8 +17,10 @@ import roPages from "@/i18n/locales/pages/ro.json";
 import roRooms from "@/i18n/locales/rooms/ro.json";
 import en from "@/i18n/locales/today/en.json";
 import ro from "@/i18n/locales/today/ro.json";
+import { watchHousehold } from "@/householdListener.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
@@ -27,6 +29,9 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   post: vi.fn(),
   del: vi.fn(),
 }));
+// No real Firestore (TEST-5): the tests call the listener callbacks themselves.
+vi.mock("@/householdListener.js");
+const stop = vi.fn();
 
 // The snackbar is teleported to <body>, outside the wrapper.
 const inBody = (selector) =>
@@ -74,6 +79,7 @@ async function mountToday(locale = "ro") {
   await router.isReady();
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
+  useAuthStore(pinia).user = { uid: "u1", displayName: "Ana" };
   const wrapper = mount(
     { render: () => h(RouterView) },
     {
@@ -101,11 +107,85 @@ const messageText = (wrapper) =>
 describe("TodayView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    watchHousehold.mockReturnValue(stop); // resetAllMocks cleared it
   });
   afterEach(() => {
     document.body.innerHTML = "";
   });
   enableAutoUnmount(afterEach);
+
+  describe("live updates", () => {
+    const listener = () => watchHousehold.mock.calls[0][0];
+    const chipText = (wrapper) =>
+      wrapper.find('[data-testid="live-chip"]').exists()
+        ? wrapper.get('[data-testid="live-chip"]').text()
+        : null;
+
+    it("listens to the household from the earliest start of the plan's day, refetches the plan on a change without the loading state, and stops on unmount", async () => {
+      get.mockResolvedValueOnce(PLAN);
+      const wrapper = await mountToday();
+
+      expect(watchHousehold).toHaveBeenCalledOnce();
+      expect(listener()).toMatchObject({
+        householdId: "h1",
+        since: new Date("2026-12-06T10:00:00Z"),
+      });
+
+      let answer;
+      get.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      listener().onChange();
+      await flushPromises();
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(wrapper.find(".v-progress-circular").exists()).toBe(false);
+      expect(rows(wrapper)).toHaveLength(2);
+
+      answer(planOf([PLANTS])); // the same day: the listeners stay
+      await flushPromises();
+      expect(rows(wrapper)).toHaveLength(1);
+      expect(wrapper.text()).not.toContain("Wipe the hob");
+      expect(watchHousehold).toHaveBeenCalledOnce();
+      expect(stop).not.toHaveBeenCalled();
+
+      wrapper.unmount();
+      expect(stop).toHaveBeenCalledOnce();
+    });
+
+    it("shows Live once both listeners work, and Updates paused after an error while the plan and Done keep working", async () => {
+      get.mockResolvedValueOnce(PLAN).mockResolvedValue(planOf([PLANTS]));
+      post.mockResolvedValue(completionOf(HOB));
+      const wrapper = await mountToday();
+      expect(chipText(wrapper)).toBeNull();
+
+      listener().onReady();
+      await flushPromises();
+      expect(chipText(wrapper)).toBe(ro.today.live.on);
+
+      listener().onError(new Error("permission-denied"));
+      await flushPromises();
+      expect(chipText(wrapper)).toBe(ro.today.live.paused);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(rows(wrapper)).toHaveLength(2);
+
+      await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+      expect(post).toHaveBeenCalledOnce();
+      expect(rows(wrapper)).toHaveLength(1);
+      expect(chipText(wrapper)).toBe(ro.today.live.paused);
+
+      get.mockResolvedValue(PLAN);
+      const english = await mountToday("en");
+      watchHousehold.mock.lastCall[0].onReady();
+      await flushPromises();
+      expect(chipText(english)).toBe(en.today.live.on);
+      watchHousehold.mock.lastCall[0].onError(new Error("unavailable"));
+      await flushPromises();
+      expect(chipText(english)).toBe(en.today.live.paused);
+    });
+  });
 
   it("shows the plan at /: the minutes summary and one row per chore with its details and a named Done button", async () => {
     get.mockResolvedValue(PLAN);

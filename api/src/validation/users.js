@@ -1,9 +1,13 @@
+import { addDays } from "../dates.js";
+import { isDay } from "./chores.js";
 import { checkLocale, collect } from "./households.js";
 
 // The stored keys of a time budget, in getUTCDay order, so a weekday number indexes it.
 export const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MAX_MINUTES = 600;
 const DIGEST_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_AWAY_DAYS = 90; // the longest period, both ends included
+const MAX_AWAY_AHEAD = 365; // days from today to the latest start
 
 // All seven days, whole minutes in range; a rebuilt object in fixed key order, never the input (SEC-9).
 function checkTimeBudget(input) {
@@ -32,18 +36,44 @@ function checkDigestTime(value) {
     : { error: "Give a time as HH:MM, from 00:00 to 23:59" };
 }
 
+// An away period { from, to } of real days, or null to clear it; `today` is the UTC day key, as the
+// profile has no time zone. A rebuilt object, never the input (SEC-9).
+function checkAway(input, today) {
+  if (input === null) {
+    return { value: null };
+  }
+  const error = `Give from and to as YYYY-MM-DD, at most ${MAX_AWAY_DAYS} days, not ended before yesterday and starting within ${MAX_AWAY_AHEAD} days`;
+  if (typeof input !== "object" || Array.isArray(input)) {
+    return { error };
+  }
+  const { from, to } = input;
+  // isDay before addDays, so an impossible day never reaches the arithmetic.
+  const valid =
+    Object.keys(input).length === 2 &&
+    Object.hasOwn(input, "from") &&
+    Object.hasOwn(input, "to") &&
+    isDay(from) &&
+    isDay(to) &&
+    to >= from &&
+    to <= addDays(from, MAX_AWAY_DAYS - 1) &&
+    to >= addDays(today, -1) &&
+    from <= addDays(today, MAX_AWAY_AHEAD);
+  return valid ? { value: { from, to } } : { error };
+}
+
 // The patchable profile fields, any non-empty subset; unknown fields are dropped (API-5).
-// null is an error on its field: no value is ever unset.
-export function parsePatchMeBody(body) {
-  const { timeBudget, locale, digestTime } = body ?? {};
+// null is an error on every field except away, where it clears the period.
+export function parsePatchMeBody(body, { today }) {
+  const { timeBudget, locale, digestTime, away } = body ?? {};
   const parsed = collect({
     timeBudget: timeBudget === undefined ? {} : checkTimeBudget(timeBudget),
     locale: checkLocale(locale), // undefined passes and is dropped by collect
     digestTime: digestTime === undefined ? {} : checkDigestTime(digestTime),
+    away: away === undefined ? {} : checkAway(away, today),
   });
   // Nothing valid left (an empty body or only unknown fields): nothing to write (API-5).
   if (parsed.value && Object.keys(parsed.value).length === 0) {
-    return { fields: { body: "Give timeBudget, locale or digestTime" } };
+    return { fields: { body: "Give timeBudget, locale, digestTime or away" } };
   }
   return parsed;
 }

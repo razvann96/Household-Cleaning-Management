@@ -1,8 +1,9 @@
 import { Router } from "express";
+import { dayKey } from "../dates.js";
 import { parsePatchMeBody, parsePutMeBody } from "../validation/users.js";
 
 // The caller's own profile; authenticate runs before this router and sets req.user.
-export function createMeRouter({ userStore }) {
+export function createMeRouter({ userStore, now }) {
   const router = Router();
 
   // A read only: the profile is created by PUT (API-2).
@@ -29,7 +30,10 @@ export function createMeRouter({ userStore }) {
 
   // Validation before any read (API-5), so an invalid body answers 400 even without a profile.
   router.patch("/", async (req, res) => {
-    const parsed = parsePatchMeBody(req.body);
+    // The UTC day: a profile has no time zone of its own.
+    const parsed = parsePatchMeBody(req.body, {
+      today: dayKey(now(), "UTC"),
+    });
     if (parsed.fields) {
       return res
         .status(400)

@@ -51,7 +51,7 @@ export function createApp({
       catalogStore: createCatalogStore(firebaseProjectId),
     }),
   );
-  app.use("/api/me", requireAuth, createMeRouter({ userStore }));
+  app.use("/api/me", requireAuth, createMeRouter({ userStore, now }));
   // authenticate first, so a request without a valid token gets 401 before any household read.
   app.use(
     "/api/households",

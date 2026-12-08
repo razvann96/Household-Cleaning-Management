@@ -251,6 +251,31 @@ test("PATCH /api/me stores a valid digestTime and GET returns it; other shapes a
   }
 });
 
+test("PATCH /api/me stores an away period with another field, and away: null alone removes it", async () => {
+  const token = await idTokenFor(TRAVELER.uid);
+  await call("PUT", token);
+  const away = { from: "2026-12-20", to: "2026-12-27" };
+
+  const patched = await call("PATCH", token, { away, digestTime: "08:00" });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(patched.body.away, away);
+  const found = await call("GET", token);
+  assert.deepEqual(found.body.away, away);
+  assert.equal(found.body.digestTime, "08:00");
+
+  const cleared = await call("PATCH", token, { away: null });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.away, undefined);
+  const reread = await call("GET", token);
+  assert.equal(reread.body.away, undefined);
+  assert.equal(reread.body.digestTime, "08:00");
+  assert.equal(reread.body.displayName, TRAVELER.displayName);
+  assert.equal(
+    Object.hasOwn((await profileDoc(TRAVELER.uid).get()).data(), "away"),
+    false,
+  );
+});
+
 test("PATCH /api/me rejects an invalid away period with 400 and changes nothing; the limits pass", async () => {
   const token = await idTokenFor(TRAVELER.uid);
   await call("PUT", token);

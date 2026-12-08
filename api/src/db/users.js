@@ -3,11 +3,13 @@ import { getDb } from "./firestore.js";
 
 const DEFAULT_LOCALE = "ro";
 
-// Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget is optional
-// and digestTime are optional and left out when unset.
+const pickAway = ({ from, to }) => ({ from, to });
+
+// Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget, digestTime
+// and away are optional and left out when unset.
 function toProfile(
   id,
-  { displayName, email, locale, householdIds, timeBudget, digestTime },
+  { displayName, email, locale, householdIds, timeBudget, digestTime, away },
 ) {
   return {
     id,
@@ -17,6 +19,7 @@ function toProfile(
     householdIds,
     ...(timeBudget && { timeBudget }),
     ...(digestTime && { digestTime }),
+    ...(away && { away: pickAway(away) }),
   };
 }
 
@@ -69,8 +72,9 @@ export function createUserStore(projectId) {
         return { created: true, profile: toProfile(uid, data) };
       });
     },
-    // Only the given fields, in one transaction (DATA-5, DATA-6); a map value replaces the stored map.
-    // The updated profile, or null with nothing written when the user has none.
+    // Only the given fields, in one transaction (DATA-5, DATA-6); a map value replaces the stored map,
+    // and away: null deletes the field. The updated profile, or null with nothing written when the
+    // user has none.
     async updateProfile(uid, changes) {
       const ref = user(uid);
       return getDb(projectId).runTransaction(async (tx) => {
@@ -78,9 +82,28 @@ export function createUserStore(projectId) {
         if (!snapshot.exists) {
           return null;
         }
-        tx.update(ref, changes);
+        const writes =
+          changes.away === null
+            ? { ...changes, away: FieldValue.delete() }
+            : changes;
+        tx.update(ref, writes);
+        // away: null is dropped by the pick in toProfile.
         return toProfile(uid, { ...snapshot.data(), ...changes });
       });
+    },
+    // { [uid]: { from, to } } for the given users that have an away period; only the periods, never
+    // the names or e-mails of other members (API-9). Missing profiles are skipped.
+    async getAwayPeriods(uids) {
+      // getAll needs at least one reference.
+      if (uids.length === 0) {
+        return {};
+      }
+      const snapshots = await getDb(projectId).getAll(...uids.map(user));
+      return Object.fromEntries(
+        snapshots
+          .filter((snapshot) => snapshot.exists && snapshot.data().away)
+          .map((snapshot) => [snapshot.id, pickAway(snapshot.data().away)]),
+      );
     },
     // A full overwrite, so the demo seed is idempotent.
     async saveProfile(uid, { displayName, email, householdIds }) {

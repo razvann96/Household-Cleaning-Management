@@ -25,7 +25,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/components/ChoreRow.vue`: prop `overview`; `v-menu v-if="!overview"`; computed `importance` from `LEVEL_KEYS`; importance and a `RouterLink` to the room (`data-testid="chore-room"`) in the details line, each only when present; `web/src/i18n/locales/pages/{ro,en}.json`: `pages.chores.*` as in step 6
 - Decisions: `RouterLink` is imported from `vue-router` (critique suggestion 2), so `ChoreRow.spec.js`, which mounts without a router, logs no "Failed to resolve component" warning; the page texts went in with this step because the row is the first code that uses one (`pages.chores.importance`)
 - Tests: none new (the plan covers `overview` through T5); `ChoreRow.spec.js` runs unchanged and passes
-- Review focus: the default `overview: false` keeps the Room page's row identical (menu, no importance, no link)
+- Review focus: the default `overview: false` keeps the Room page's row identical (menu, no importance, no link); the room link is inline text in the details line, as planned, so its touch target is under VUE-6's 44 px
 - Deviation from the plan: step 6 (translations) is split over increments 2 and 5 (`pages.*` here, `nav.chores` with the navigation), so each commit carries the texts it uses; no change to the texts themselves
 
 ## Increment 3: plan step "3. `ChoreSortBuilder.vue`"
@@ -35,7 +35,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: the caption id comes from `useId()` (Vue 3.5) so two builders on one page would not clash; the "+" before "Add criterion" is an `aria-hidden` glyph, so the accessible name is only the translated text; Add is disabled when every key is in use; the remove button has a comment on why it is disabled for the last criterion
 - Tests: none new (the plan covers the builder through T6 and T7)
 - Review focus: no mutation of the model (JS-8); 44 px targets (`min-height`/`width`/`height` 44, `min-height="44"` on the menu items)
-- Deviation from the plan: none. The file is 108 lines, above the plan's ~95, because Prettier wraps the long `aria-label` bindings
+- Deviation from the plan: the file is 108 lines, above the plan's ~95, because Prettier wraps the long `aria-label` bindings. Impact: the task ends at 322 changed production lines, against the budget's "about 300" (see Commands); the user is asked to accept it or to have about 20 lines trimmed
 
 ## Increment 4: plan step "4. `ChoresView.vue`"
 

@@ -514,14 +514,34 @@ export function createHouseholdsRouter({
       ),
       userStore.getProfile(uid),
     ]);
+    const dated = chores.map((chore) => withDue(chore, at, timezone));
+    // The other members whose due chores could reach the caller; a second read only when there are any.
+    const others = [
+      ...new Set(
+        dated
+          .filter(
+            ({ due, assignee }) =>
+              (due === "overdue" || due === "today") &&
+              (assignee ?? null) !== null &&
+              assignee !== uid,
+          )
+          .map(({ assignee }) => assignee),
+      ),
+    ];
+    const othersAway =
+      others.length > 0 ? await userStore.getAwayPeriods(others) : {};
     res.json(
       buildPlan({
-        chores: chores.map((chore) => withDue(chore, at, timezone)),
+        chores: dated,
         completions,
         uid,
         timeBudget: profile?.timeBudget,
         today: day,
         timezone,
+        absences: {
+          ...othersAway,
+          ...(profile?.away && { [uid]: profile.away }),
+        },
       }),
     );
   });

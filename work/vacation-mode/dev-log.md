@@ -25,7 +25,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `api/src/db/users.js`: `pickAway`, `toProfile` returns `away` when set, `updateProfile` writes `FieldValue.delete()` for `away: null`, new `getAwayPeriods(uids)`; `api/test/me.test.js`: T1
 - Decisions: `toProfile` also goes through `pickAway`, so a stored `away` with extra fields never leaves the module (API-9)
 - Tests: T1: `away` with `digestTime` in one body → 200 and GET returns both; `away: null` alone → 200, GET has no `away`, `digestTime` and name kept, and the stored document has no `away` field
-- Review focus: the delete sentinel stays inside the store; `getAwayPeriods` with an empty list does no read (tested through T8 in increment 4)
+- Review focus: the delete sentinel stays inside the store; the empty-list guard of `getAwayPeriods` is not exercised by any test (the route calls it only with other assignees); T8 covers the skip of a missing profile
 - Deviation from the plan: none
 
 ## Increment 3: plan step "4. Pure plan logic"
@@ -53,7 +53,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | test: `npm --prefix api test` | 179 passed, 0 failed |
 | lint: `npm --prefix api run lint` | no problems |
 
-The web app does not change, so its build, tests and lint were not run. One earlier test run hung in the emulator after printing every test of this task; the rerun without changes passed (177/177), as did the final run.
+The web app does not change, so its build, tests and lint were not run. One earlier test run hung without printing its summary (every test of this task had already passed); the cause was not identified. The rerun without changes passed (177/177), as did the final run.
 
 ## Notes for testing
 

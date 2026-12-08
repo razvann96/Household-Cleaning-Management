@@ -24,6 +24,7 @@ import {
   parseCompletionBody,
   parseRoomCompletionBody,
 } from "../validation/completions.js";
+import { encodeCursor, parseHistoryQuery } from "../validation/history.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -617,6 +618,41 @@ export function createHouseholdsRouter({ householdStore, userStore, now }) {
         chore: withDue(result.chore, now(), timezone),
       });
   });
+
+  // The household's completions, newest first, a page at a time (R1-R3). The query is validated
+  // before any completion is read; requireMember has read only the household (SEC-9).
+  router.get("/:householdId/completions", async (req, res) => {
+    const parsed = parseHistoryQuery(req.query);
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid query", fields: parsed.fields });
+    }
+    const { completions, hasMore } = await householdStore.listCompletions(
+      req.params.householdId,
+      parsed.value,
+    );
+    res.json({
+      completions,
+      next: hasMore ? encodeCursor(completions.at(-1)) : null,
+    });
+  });
+
+  // The address in the POST's Location; the param handlers checked both IDs before this read.
+  router.get(
+    "/:householdId/chores/:choreId/completions/:completionId",
+    async (req, res) => {
+      const { householdId, completionId } = req.params;
+      const completion = await householdStore.getCompletion(
+        householdId,
+        completionId,
+      );
+      if (!completion) {
+        return res.status(404).json({ error: "Completion not found" });
+      }
+      res.json(completion);
+    },
+  );
 
   // Any member undoes any completion, of any age (scope decision): the store restores the chore's
   // schedule only when nothing has moved it since. No body is read.

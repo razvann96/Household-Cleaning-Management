@@ -1,0 +1,18 @@
+{
+  "history": {
+    "empty": "Nothing recorded yet.",
+    "end": "That is the whole history.",
+    "retry": "Try again",
+    "minutes": "{n} min",
+    "status": {
+      "done": "done",
+      "partial": "partly done",
+      "skipped": "skipped",
+      "postponed": "postponed"
+    },
+    "error": {
+      "load": "The history could not be loaded.",
+      "more": "The next completions could not be loaded."
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "history": {
+    "empty": "Nicio treabă notată încă.",
+    "end": "Acesta este tot istoricul.",
+    "retry": "Încearcă din nou",
+    "minutes": "{n} min",
+    "status": {
+      "done": "gata",
+      "partial": "făcută parțial",
+      "skipped": "sărită",
+      "postponed": "amânată"
+    },
+    "error": {
+      "load": "Istoricul nu a putut fi încărcat.",
+      "more": "Următoarele treburi nu au putut fi încărcate."
+    }
+  }
+}

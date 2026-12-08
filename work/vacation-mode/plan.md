@@ -78,7 +78,9 @@ Add `getAwayPeriods(uids)` → `{ [uid]: { from, to } }` for the profiles that h
 
 ```js
 async getAwayPeriods(uids) {
-  if (uids.length === 0) return {};
+  if (uids.length === 0) {
+    return {};
+  }
   const snapshots = await getDb(projectId).getAll(...uids.map(user));
   return Object.fromEntries(
     snapshots
@@ -92,7 +94,7 @@ async getAwayPeriods(uids) {
 
 ### Step 4. Pure plan logic
 
-`buildPlan({ ..., absences = {} })` (absences of the caller and others; uid → `{ from, to }`):
+Import `addDays` from `./dates.js` too (next to `DAY_MS`, `dayKey`). `validation/users.js` now imports `validation/chores.js`; neither it nor `recurrence.js` imports `users.js` or `plan.js`, so no cycle (checked). `buildPlan({ ..., absences = {} })` (absences of the caller and others; uid → `{ from, to }`):
 
 1. `const isAwayOn = (period, day) => period !== undefined && period.from <= day && day <= period.to;` (day keys compare as strings, DATA-9).
 2. Caller away today (`isAwayOn(absences[uid], today)`): return `{ day, budget, used, left, chores: [], later: [], away: absences[uid] }` — the four numbers as now, `away` only on an away day (R4).
@@ -103,7 +105,9 @@ async getAwayPeriods(uids) {
 ```js
 // The caller's chores that fell due in [from, to], released over k days after the return (R6).
 function heldBack({ chores, uid, period, today, timezone }) {
-  if (period === undefined || today <= period.to) return new Set();
+  if (period === undefined || today <= period.to) {
+    return new Set();
+  }
   const k = Math.min(SPREAD_DAYS, daysLate(period.from, period.to) + 1);
   const missed = chores
     .filter((chore) => chore.assignee === uid && chore.nextDueAt !== null)
@@ -139,8 +143,8 @@ Data: optional `users/{uid}.away: { from, to }` (day keys); cleared with `FieldV
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `api/test/me.test.js` | PATCH `away` → 200, GET returns it with the other fields kept; `away: null` → GET has no `away` | R1 | new |
-| T2 | `api/test/me.test.js` | `to` < `from`, 91 days, `to` two days before the fixed UTC today, extra key → 400 `fields.away`, profile unchanged; a 90-day period and `to` = yesterday pass | R2 | new |
+| T1 | `api/test/me.test.js` | PATCH `away` with `digestTime` in one body → 200, GET returns both; `away: null` alone → GET has no `away`, the rest kept | R1 | new |
+| T2 | `api/test/me.test.js` | `to` < `from`, 91 days, `to` two days before the fixed UTC today, `from` 366 days ahead, extra key → 400 `fields.away`, profile unchanged; a 90-day period and `to` = yesterday pass | R2 | new |
 | T3 | `api/test/plan.test.js` | caller away today → empty `chores` and `later`, `away`, `budget` kept | R4 | new |
 | T4 | `api/test/plan.test.js` | another member away today → their due chore is the caller's candidate; the day after `to` it is not | R5 | new |
 | T5 | `api/test/plan.test.js` | 4 chores due in a 2-day period: on `to + 1` only the first 2 (due order, ID ties) are in the plan, on `to + 2` all 4 (same input, no completion between) | R6 | new |
@@ -165,6 +169,7 @@ Commands: `npm --prefix api test`, `npm --prefix api run lint` (the web app does
 ## Risks
 
 - The spread is recomputed at each request: with 4 chores and `k` = 2, completing the first two on `to + 1` leaves n = 2, so one more enters that day. Accepted (the scope's formula counts the chores due in the period at plan time); T5 records no completion between calls.
+- Clearing or replacing `away` in the `k` days after the return cancels the spread (it is computed from the stored period); follows from the scope, worth a hint in `vacation-mode-ui`.
 - A member with a period on another household's day sees "away" by that household's local day (R3); `PATCH` checks dates against UTC only: intended by the scope.
 - The chore lists still show "overdue" for spread chores (out of scope); documented by task-doc-updates.
 - Extra latency: one `getAll` of at most 9 profiles, only when other members have assigned chores.

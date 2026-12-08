@@ -1,9 +1,9 @@
 ---
 task: household-invites
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Household invite links (API)
@@ -19,7 +19,7 @@ A new top-level `invites` collection holds one document per link: the household 
 - `api/src/db/households.js` (796 lines): `toHousehold` keeps `memberIds` inside the module; `MAX_OWNED` and the 409 conflict pattern; `FieldPath` already imported.
 - `api/src/app.js`: `morgan("dev")` logs `:url`, which would contain the token of `/api/invites/:token`; store and `now` seams for tests.
 - `api/src/dates.js`: `DAY_MS`.
-- Indexes: the emulator does not enforce them (D116). Every query here is one equality on a top-level collection, served by the automatic single-field index; ranges and order run in memory.
+- Indexes: the emulator does not enforce them (`docs/ARCHITECTURE.md`, `firestore.indexes.json` row). Every query here is one equality on a top-level collection, served by the automatic single-field index; ranges and order run in memory.
 - `firestore.rules`: no `match` for `invites`, so browsers are denied by default (D122); no change.
 - TD-auth-api-F1 names `household-invites` as its remover; the scope moved it to `members-manage-api` (task-doc-updates changes the row).
 
@@ -54,9 +54,12 @@ export function createToken() {
 }
 
 // The token is a secret in the path; the request log must not contain it (SEC-10).
+// Case-insensitive, like Express routing: /API/Invites/<token> reaches the router too.
 export const redactInviteUrl = (url) =>
-  url.replace(/^\/api\/invites\/[^/?#]+/, "/api/invites/:token");
+  url.replace(/^(\/api\/invites\/)[^/?#]+/i, "$1:token");
 ```
+
+Keeping the matched prefix (`$1`) logs the URL as requested, with only the token replaced.
 
 ### Step 2. Household helpers (`api/src/db/households.js`)
 
@@ -71,10 +74,10 @@ Collection `invites`, auto-IDs (an ID is never the hash, R4). Private `toInvite(
 
 | Method | Behaviour | Returns |
 | --- | --- | --- |
-| `createInvite({ householdId, createdBy, tokenHash, now })` | transaction: `tx.get(where("householdId","==",h).select("expiresAt"))`, count `expiresAt > now`; ≥ 10 → conflict; else `tx.create(ref, { householdId, tokenHash, createdBy, createdAt: now, expiresAt: now + INVITE_DAYS × DAY_MS })` | `{ conflict: "limit" }` or `{ invite }` |
-| `listInvites(householdId, now)` | the same equality query; keep `expiresAt > now`; sort `createdAt` desc in memory | records |
+| `createInvite({ householdId, createdBy, tokenHash, now })` | transaction: `tx.get(where("householdId","==",h).select("expiresAt"))`, count `expiresAt.toMillis() > now.getTime()`; ≥ 10 → conflict; else `tx.create(ref, { householdId, tokenHash, createdBy, createdAt: now, expiresAt: now + INVITE_DAYS × DAY_MS })` | `{ conflict: "limit" }` or `{ invite }` |
+| `listInvites(householdId, now)` | the same equality query; keep `expiresAt.toMillis() > now.getTime()`; sort `createdAt` desc in memory | records |
 | `deleteInvite(householdId, inviteId)` | transaction: get the doc; missing or another `householdId` → `null`; else delete | `null` or `{ deleted: true }` |
-| `previewInvite({ tokenHash, uid, now })` | read-only transaction (`{ readOnly: true }`): invite by hash, then household | `null`, `{ expired: true }` or `{ preview: { householdName, invitedBy, expiresAt, alreadyMember } }` |
+| `previewInvite({ tokenHash, uid, now })` | two plain reads, invite by hash, then the household (the preview needs no consistency) | `null`, `{ expired: true }` or `{ preview: { householdName, invitedBy, expiresAt, alreadyMember } }` |
 | `acceptInvite({ tokenHash, uid, name, now })` | below | `null`, `{ expired: true }`, `{ conflict: "profile" \| "limit" }` or `{ householdId }` |
 
 The accept transaction: every read before any write (DATA-5), and the membership check before the profile and cap checks, so a member of a full household still gets 200 (R10):
@@ -101,6 +104,7 @@ The invite is not deleted: a link stays usable until it expires or is revoked (R
 
 ### Step 4. Owner routes (`api/src/routes/households.js`)
 
+- Export `CONFLICTS` (used by the invites router for the 409 `profile` message, one source for the string).
 - Add `inviteStore` to `createHouseholdsRouter`'s options. Add `router.param("inviteId")`, which answers 404 `Invite not found` when `ID_PATTERN` fails (it runs after `requireMember`, SEC-9).
 - `POST /:householdId/invites`, `requireRole("owner")`, no body: `createToken()`, then `createInvite` with `createdBy: { uid, name: res.locals.household.members[uid].name }` and `now()`. A conflict answers 409 `A household has at most 10 active invites`. Success answers 201 with `Location: /api/households/:h/invites/:id` (the DELETE address; there is no GET for one invite) and `{ id, token, expiresAt }`.
 - `GET /:householdId/invites`, `requireRole("owner")`: 200 with `listInvites(h, now())`.
@@ -110,7 +114,7 @@ The invite is not deleted: a link stays usable until it expires or is revoked (R
 
 - `router.param("token")`: `TOKEN_PATTERN` fails → 404 `Invite not found` before any store call (R8).
 - `GET /:token`: `previewInvite({ tokenHash: hashToken(token), uid, now: now() })`. `null` → 404; `expired` → 410 `This invite has expired`; else 200 with `preview`.
-- `POST /:token/accept`: `acceptInvite({ ..., name: req.user.name ?? req.user.email })` (D54). `null` → 404, `expired` → 410, `conflict` → 409 with `INVITE_CONFLICTS` (`profile`: the households router's message; `limit`: `A household has at most 10 members`), else 200 `{ householdId }`.
+- `POST /:token/accept`: `acceptInvite({ ..., name: req.user.name ?? req.user.email })` (D54). `null` → 404, `expired` → 410, `conflict` → 409 with `INVITE_CONFLICTS` (`profile`: `CONFLICTS.profile` imported from `routes/households.js`; `limit`: `A household has at most 10 members`), else 200 `{ householdId }`.
 - The factory takes `{ inviteStore, now }`.
 
 ### Step 6. App (`api/src/app.js`)
@@ -154,7 +158,7 @@ All tests are in `api/test/invites-api.test.js`, with their own uids, households
 | T10 | a household with 10 members: an 11th user accepts → 409 and nothing changes | R11 | new |
 | T11 | a user without a profile → 409 and nothing changes; an invite whose household was deleted → 404 | R9 (constraints) | new |
 | T12 | no bearer token on each of the five routes → 401 | R13 | new |
-| T13 | `redactInviteUrl("/api/invites/abc?x=1")` → `/api/invites/:token?x=1`; other URLs are unchanged | SEC-10 | new |
+| T13 | `redactInviteUrl("/api/invites/abc?x=1")` → `/api/invites/:token?x=1`; `"/API/Invites/abc/accept"` → `/API/Invites/:token/accept`; other URLs (`/api/households/x`) are unchanged | SEC-10 | new |
 
 Existing tests: the whole API suite runs again. `households-write.test.js` and `app.test.js` build the app without `inviteStore`, so they use the default. No existing test changes (TEST-7).
 
@@ -176,10 +180,15 @@ Expired invite documents are left in place (out of scope) and are filtered in me
 ## Risks
 
 - **Joining changes `memberIds`, which every household route and the Firestore rules (D122) read.** Mitigation: one transaction, `arrayUnion`, and T8 checks the stored shape.
-- **Query shapes are not checked by the emulator (D116).** Mitigation: only single equalities on a top-level collection. This is checked in review against the Firestore index docs.
+- **Query shapes are not checked by the emulator.** Mitigation: only single equalities on a top-level collection. This is checked in review against the Firestore index docs.
 - **The custom morgan format changes the dev log's look (no colours).** Mitigation: the same fields; T13 covers the redaction.
-- **A read-only transaction (`{ readOnly: true }`) behaves differently on the emulator.** Fallback: two plain reads in `previewInvite`, since the preview needs no consistency.
 
 ## Changes since the previous version
 
-None (version 1).
+| Change | Reason |
+| --- | --- |
+| `redactInviteUrl` matches case-insensitively and keeps the matched prefix; T13 adds `/API/Invites/abc/accept` | C1 |
+| `previewInvite` uses two plain reads; the read-only transaction risk is removed | suggestion |
+| `CONFLICTS` exported from `routes/households.js` and reused for the 409 `profile` message | suggestion |
+| Expiry comparisons use `toMillis()` / `getTime()` | suggestion |
+| The wrong D116 citation is replaced by the `firestore.indexes.json` row | suggestion |

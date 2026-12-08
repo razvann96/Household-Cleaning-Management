@@ -1,53 +1,50 @@
 ---
 task: member-settings-ui
 artifact: review
-round: 1
+round: 2
 plan_version: 2
-reviewed_commit: 76864e1
+reviewed_commit: 7a5afc2
 verdict: approved
 ---
 
-# Code review: member-settings-ui, round 1
+# Code review: member-settings-ui, round 2
 
 ## Reviewed
 
-- `git diff main...76864e1`: 25 files, +1463 / -44 lines (20 code, test and config files; 5 task files)
-- build: built (the existing chunk-size warning only); test: API 147 passed, 0 failed; web 188 passed, 0 failed (25 files); lint: no problems
+- `git diff main...7a5afc2`: 27 files, +1627 / -44 lines; new since round 1: `539691f` (2 lines in `SettingsView.vue`) and task files
+- build: built (the existing chunk-size warning only); test: web 188 passed, 0 failed (25 files); API not rerun, unchanged since round 1 (147 passed); lint: no problems
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `7441bf7` | 1. API validation | conforms; field errors win over `fields.body`; `null` is a field error; type check before the pattern (SEC-9) |
-| 2 | `0c02333` | 2. Storage, 3. Route | conforms; `...req.user` then `locale`, only `locale` read from the body (SEC-2); the refresh branch never writes `locale`; see F2 |
-| 3 | `e074a35` | 4. Pure helper | conforms; `checkForm` returns the errors object (recorded deviation, one caller); empty text refused before `Number("")` |
-| 4 | `0f984da` | 5. Household store | conforms; `profile` set before `state = "loaded"`; `updateProfile` never touches `state` |
-| 5 | `1eb9d7a` | 6. Settings page, 10. Translations | conforms; form filled on `loaded` only; `novalidate` and the two extra aria keys are justified; see F1, F3 |
-| 6 | `9a4f554` | 7. Profile language at every sign-in | conforms; `flush: "sync"`, not immediate; T12 and T16 drive the real guard |
-| 7 | `10ac866` | 8. Switcher | conforms; PATCH in the click handler only; `vitest.config.js` timeout is a justified test-only deviation |
-| 8 | `15fcbe2` | 9. Sign-in | conforms; compensating sign-out unchanged |
-
-Every plan step has an increment. Tests T1–T16 are present and check the requirements (R1–R11).
+| 1–8 | `7441bf7` … `15fcbe2` | 1–10 | reviewed in round 1; unchanged |
+| 9 | `539691f` | test report X1 | conforms for the minutes fields: `comfortable` sets `--v-input-control-height` to 48px (`VInput.css:19-20`); see F4 for the switches |
 
 ## Findings
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | minor | `web/src/views/SettingsView.vue` | The page is 235 lines (template ~140, scoped CSS ~24), past the ~200-line limit. The overall budget overrun is recorded and was kept by the user on 2026-12-08 | VUE-1 | Accepted as debt: extract the preferences section into a `MemberPreferencesForm.vue` component in a later task |
-| F2 | nit | `api/src/db/users.js:6-7` | The comment reads "timeBudget is optional and digestTime are optional" | — | Fix the wording when the file is next touched: "timeBudget and digestTime are optional" |
-| F3 | nit | `web/src/views/SettingsView.vue` (`toggle`) | A day's minutes error stays on the disabled field after the day is switched off, until the next Save | — | Optional: clear `errors[day]` in `toggle` when the day is switched off |
+| F1 | minor | `web/src/views/SettingsView.vue` | Page past the ~200-line limit (round 1) | VUE-1 | Accepted as debt in round 1: extract `MemberPreferencesForm.vue` in a later task |
+| F2 | nit | `api/src/db/users.js:6-7` | Comment wording (round 1) | — | Fix when the file is next touched |
+| F3 | nit | `web/src/views/SettingsView.vue` (`toggle`) | A day's minutes error stays on the disabled field after switch-off (round 1) | — | Optional |
+| F4 | minor | `web/src/views/SettingsView.vue:146` | `comfortable` makes the `.v-switch` box 48px (`.v-switch .v-selection-control { min-height: var(--v-input-control-height) }`), but the box itself is not the tap target. The tappable parts are the native input, a 33px circle at any density (`VSwitch.css:224`, thumb 20px × 1.67), the track (14px) and the "Available" label. The target reaches 44px only if the label stretches to the 48px row (`.v-label { height: 100% }` under a parent with only `min-height`), which only a browser can confirm | VUE-6 | task-testing: at 360px, measure the switch's tappable area (`.v-label` height, or `elementFromPoint` 4px inside the top and bottom of the row), not the `.v-switch` box. If it is under 44px, fail X1 again; the fix is then a `min-height: 44px` on the switch's label or input in the scoped CSS |
 
-No blocker or major finding. Security: identity only from the token (SEC-2), allow-list checks on `locale` and `digestTime` (SEC-9), no client write to Firestore (SEC-12). No debug output, dead code or unused files.
+No blocker or major finding. The fix adds no logic, debug output or dead code.
 
 ## Previous findings
 
-None (round 1).
+| ID | Status |
+| --- | --- |
+| F1 | open, accepted as debt (round 1) |
+| F2 | open nit, file not touched |
+| F3 | open nit, optional |
 
 ## Tech debt
 
-- Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (none introduced; `TODO(TD-web-layout-shell-2)` removed)
-- Accepted as debt in this review: F1
+- Every placeholder has a `TODO(<id>)` and a row in `tech-debt.md`: yes (none introduced)
+- Accepted as debt in this review: none new (F1 from round 1 stays)
 
 ## Decision
 
-Approved: continue with task-testing. task-doc-updates records F1 in `docs/TECH_DEBT.md`.
+Approved: continue with task-testing, which checks F4 when it re-measures X1. task-doc-updates records F1 in `docs/TECH_DEBT.md`.

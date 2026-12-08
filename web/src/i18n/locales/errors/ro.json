@@ -1,0 +1,11 @@
+{
+  "errors": {
+    "network": "Serverul nu a putut fi contactat. Verifică conexiunea și încearcă din nou.",
+    "invalid": "Unele date nu sunt valide. Verifică-le și încearcă din nou.",
+    "session": "Sesiunea ta a expirat. Autentifică-te din nou.",
+    "forbidden": "Nu ai permisiunea să faci asta.",
+    "notFound": "Nu mai există. Reîncarcă pagina.",
+    "conflict": "S-a schimbat între timp sau nu este permis acum. Reîncarcă pagina și încearcă din nou.",
+    "server": "Serverul a avut o problemă. Încearcă din nou mai târziu."
+  }
+}

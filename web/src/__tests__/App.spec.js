@@ -8,6 +8,7 @@ import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
+import roErrors from "@/i18n/locales/errors/ro.json";
 import roNav from "@/i18n/locales/nav/ro.json";
 import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
@@ -252,8 +253,9 @@ describe("App shell", () => {
     useHouseholdStore().state = "error";
     await flushPromises();
 
+    // No status was set: the reason is the server one.
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      roOnboarding.onboarding.profileError,
+      `${roOnboarding.onboarding.profileError} ${roErrors.errors.server}`,
     );
     expect(wrapper.find("h1").exists()).toBe(false);
     expect(navLinks(wrapper, "sidebar")).toHaveLength(4);

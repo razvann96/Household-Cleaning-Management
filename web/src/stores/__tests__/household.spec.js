@@ -42,6 +42,7 @@ describe("household store", () => {
     await store.ensureLoaded("u1");
 
     expect(store.state).toBe("error");
+    expect(store.errorStatus).toBe(500);
     expect(store.currentId).toBeNull();
 
     get.mockResolvedValue({ householdIds: ["h1"] });
@@ -49,6 +50,7 @@ describe("household store", () => {
 
     expect(get).toHaveBeenCalledTimes(2);
     expect(store.state).toBe("loaded");
+    expect(store.errorStatus).toBeNull();
     expect(store.currentId).toBe("h1");
   });
 

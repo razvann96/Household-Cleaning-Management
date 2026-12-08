@@ -7,12 +7,12 @@
     "create": "Creează locuința",
     "back": "Înapoi la Camere",
     "newHousehold": "Locuință nouă",
-    "profileError": "Profilul tău nu a putut fi încărcat. Verifică conexiunea și încearcă din nou.",
+    "profileError": "Profilul tău nu a putut fi încărcat.",
     "retry": "Încearcă din nou",
     "error": {
-      "templates": "Modelele de locuință nu au putut fi încărcate. Încearcă din nou mai târziu.",
+      "templates": "Modelele de locuință nu au putut fi încărcate.",
       "name": "Numele trebuie să aibă între 1 și 60 de caractere.",
-      "create": "Locuința nu a putut fi creată. Încearcă din nou mai târziu."
+      "create": "Locuința nu a putut fi creată."
     }
   }
 }

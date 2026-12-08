@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView, useRoute, useRouter } from "vue-router";
+import { reasonOfStatus } from "@/apiErrors.js";
 import AppNavigation from "@/components/AppNavigation.vue";
 import BaseState from "@/components/BaseState.vue";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
@@ -83,7 +84,11 @@ async function retry() {
     <v-main>
       <div class="pa-4">
         <template v-if="showProfileError">
-          <BaseState type="error" :message="t('onboarding.profileError')" />
+          <BaseState
+            type="error"
+            :message="t('onboarding.profileError')"
+            :reason="reasonOfStatus(household.errorStatus)"
+          />
           <v-btn
             color="primary"
             min-height="44"

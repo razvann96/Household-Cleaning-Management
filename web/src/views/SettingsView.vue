@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { get } from "@/api/http.js";
+import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import {
@@ -21,7 +22,7 @@ const household = useHouseholdStore();
 
 const form = ref(null);
 const errors = ref({}); // translation keys by day, "digestTime" or "timeBudget"
-const generalError = ref(false);
+const saveReason = ref(null); // the reason key of a failed save without field errors
 const pending = ref(false);
 const saved = ref(false);
 
@@ -50,7 +51,7 @@ async function save() {
     return;
   }
   saved.value = false;
-  generalError.value = false;
+  saveReason.value = null;
   errors.value = checkForm(form.value);
   if (Object.keys(errors.value).length > 0) {
     return;
@@ -65,7 +66,7 @@ async function save() {
     if (fieldErrors) {
       errors.value = fieldErrors;
     } else {
-      generalError.value = true;
+      saveReason.value = reasonOf(error);
     }
   } finally {
     pending.value = false;
@@ -117,6 +118,7 @@ onMounted(async () => {
         <BaseState
           type="error"
           :message="t('pages.settings.preferences.loadError')"
+          :reason="reasonOfStatus(household.errorStatus)"
         />
         <v-btn
           color="primary"
@@ -195,13 +197,13 @@ onMounted(async () => {
           {{ t("pages.settings.preferences.saved") }}
         </p>
         <v-alert
-          v-if="generalError"
+          v-if="saveReason"
           type="error"
           variant="tonal"
           class="mt-4"
           data-testid="save-error"
         >
-          {{ t("pages.settings.preferences.saveError") }}
+          {{ t("pages.settings.preferences.saveError") }} {{ t(saveReason) }}
         </v-alert>
       </form>
     </section>

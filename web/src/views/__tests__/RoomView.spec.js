@@ -17,6 +17,7 @@ import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
+import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
@@ -170,7 +171,21 @@ describe("RoomView", () => {
     const field = inBody('[data-testid="room-name"]');
     expect(field.text()).toContain(en.rooms.form.error.name);
     expect(document.body.textContent).not.toContain("developer text");
+    expect(document.body.textContent).not.toContain(enErrors.errors.invalid);
     expect(wrapper.get("h1").text()).toBe("Cooking corner");
+  });
+
+  it("says why a rename failed: a 404 shows the not-found reason in the dialog", async () => {
+    mockApi();
+    patch.mockRejectedValue(new ApiError(404, "Room not found"));
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    await rename(wrapper, "Living");
+
+    expect(document.body.textContent).toContain(
+      `${en.rooms.form.error.save} ${enErrors.errors.notFound}`,
+    );
   });
 
   it("deletes a room with its chore after confirming, then opens Rooms without a not-found flash", async () => {
@@ -443,6 +458,22 @@ describe("RoomView", () => {
       expect(choreDialogOpen(wrapper)).toBe(true);
       expect(useChoresStore().chores).toEqual([CHORE]);
       expect(useRoomsStore().roomById("a").choreCount).toBe(1);
+    });
+
+    it("says why a chore could not be saved: a 500 shows the server reason in the dialog", async () => {
+      mockApi();
+      post.mockRejectedValue(new ApiError(500, "internal secret detail"));
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Wipe the hob");
+      await save();
+
+      expect(document.body.textContent).toContain(
+        `${en.rooms.chore.form.error.save} ${enErrors.errors.server}`,
+      );
+      expect(document.body.textContent).not.toContain("internal secret detail");
     });
 
     it("shows the translated minutes message when the PATCH answers 400 for minutes", async () => {

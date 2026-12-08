@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/onboarding/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
@@ -129,7 +130,9 @@ describe("OnboardingView", () => {
 
     // The text field's message area is an alert too, so match the texts.
     const alerts = wrapper.findAll('[role="alert"]').map((a) => a.text());
-    expect(alerts).toContain(en.onboarding.error.create);
+    expect(alerts).toContain(
+      `${en.onboarding.error.create} ${enErrors.errors.conflict}`,
+    );
     expect(router.currentRoute.value.name).toBe("onboarding");
     expect(useHouseholdStore(pinia).currentId).toBe("h1");
   });

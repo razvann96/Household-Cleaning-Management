@@ -47,15 +47,15 @@
       "save": "Salvează",
       "cancel": "Renunță",
       "error": {
-        "save": "Camera nu a putut fi înregistrată. Încearcă din nou."
+        "save": "Camera nu a putut fi înregistrată."
       },
       "notice": "{room}: făcute: {done}, sărite: {skipped}",
       "noticeAlready": "{room}: făcute: {done}, sărite: {skipped}, deja înregistrate azi: {already}"
     },
     "error": {
       "load": "Planul de azi nu a putut fi încărcat.",
-      "complete": "Treaba nu a putut fi marcată. Încearcă din nou.",
-      "undo": "Bifarea nu a putut fi anulată. Încearcă din nou."
+      "complete": "Treaba nu a putut fi marcată.",
+      "undo": "Bifarea nu a putut fi anulată."
     }
   }
 }

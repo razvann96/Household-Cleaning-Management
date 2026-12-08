@@ -10,6 +10,7 @@ import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
@@ -131,8 +132,21 @@ describe("RoomsView", () => {
     const wrapper = await mountView();
     await flushPromises();
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(en.rooms.error.load);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${en.rooms.error.load} ${enErrors.errors.server}`,
+    );
     expect(wrapper.text()).not.toContain("internal secret detail");
+  });
+
+  it("says why the rooms could not be loaded: a 403 shows the forbidden reason", async () => {
+    get.mockRejectedValue(new ApiError(403, "Forbidden"));
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${en.rooms.error.load} ${enErrors.errors.forbidden}`,
+    );
   });
 
   it("offers Add room with no rooms and suggests the picked type's name", async () => {
@@ -177,6 +191,23 @@ describe("RoomsView", () => {
 
     expect(document.body.textContent).toContain(en.rooms.form.error.name);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows the save error with the invalid reason for a 400 that names no shown field", async () => {
+    mockApi(ROOMS);
+    post.mockRejectedValue(
+      new ApiError(400, "Invalid room", { type: "developer text" }),
+    );
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+    await save("Baie");
+
+    expect(document.body.textContent).toContain(
+      `${en.rooms.form.error.save} ${enErrors.errors.invalid}`,
+    );
+    expect(document.body.textContent).not.toContain("developer text");
   });
 
   it("shows the save error on a 409 and keeps the rooms unchanged", async () => {

@@ -2,6 +2,8 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import { ApiError } from "@/api/http.js";
+import { failureMessage } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
@@ -19,7 +21,7 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 const pending = ref(false);
-const errorKey = ref(null);
+const message = ref(null); // { key, reason? } of a failed sign-in
 
 // A translated key only: Firebase and API messages are for developers (VUE-5).
 function signInErrorKey(error) {
@@ -31,12 +33,16 @@ function signInErrorKey(error) {
 // Navigates only after signIn() resolves: the profile exists by then (R3).
 async function signIn() {
   pending.value = true;
-  errorKey.value = null;
+  message.value = null;
   try {
     await auth.signIn();
     await router.replace(safeRedirect(route.query.redirect));
   } catch (error) {
-    errorKey.value = signInErrorKey(error);
+    // The profile request fails with an ApiError; the popup with a Firebase code, shown as before.
+    message.value =
+      error instanceof ApiError
+        ? failureMessage("auth.error.profile", error)
+        : { key: signInErrorKey(error) };
   } finally {
     pending.value = false;
   }
@@ -55,7 +61,12 @@ async function signIn() {
     >
       {{ t("auth.google") }}
     </v-btn>
-    <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+    <BaseState
+      v-if="message"
+      type="error"
+      :message="t(message.key)"
+      :reason="message.reason"
+    />
     <div class="mt-6"><LanguageSwitcher /></div>
   </BasePage>
 </template>

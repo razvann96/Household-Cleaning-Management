@@ -12,6 +12,7 @@ import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { ApiError, del, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import { formatDay } from "@/planActions.js";
+import roErrors from "@/i18n/locales/errors/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import roRooms from "@/i18n/locales/rooms/ro.json";
 import en from "@/i18n/locales/today/en.json";
@@ -191,7 +192,9 @@ describe("TodayView", () => {
     await click(rows(wrapper).at(0).get('[data-testid="done"]'));
 
     expect(rows(wrapper)).toHaveLength(2);
-    expect(messageText(wrapper)).toBe(ro.today.error.complete);
+    expect(messageText(wrapper)).toBe(
+      `${ro.today.error.complete} ${roErrors.errors.server}`,
+    );
     expect(get).toHaveBeenCalledOnce();
 
     post.mockRejectedValueOnce(new ApiError(409, "already completed"));
@@ -199,6 +202,18 @@ describe("TodayView", () => {
 
     expect(messageText(wrapper)).toBe(ro.today.alreadyRecorded.today);
     expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("says why a Done failed: no response shows the network reason", async () => {
+    get.mockResolvedValue(PLAN);
+    post.mockRejectedValue(new ApiError(0, "Network request failed"));
+    const wrapper = await mountToday();
+
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+
+    expect(messageText(wrapper)).toBe(
+      `${ro.today.error.complete} ${roErrors.errors.network}`,
+    );
   });
 
   it("shows an error when Undo fails, and treats a 404 as undone", async () => {
@@ -212,7 +227,9 @@ describe("TodayView", () => {
     await click(rows(wrapper).at(0).get('[data-testid="done"]'));
     await click(inBody('[data-testid="undo"]'));
 
-    expect(messageText(wrapper)).toBe(ro.today.error.undo);
+    expect(messageText(wrapper)).toBe(
+      `${ro.today.error.undo} ${roErrors.errors.server}`,
+    );
     expect(get).toHaveBeenCalledTimes(2); // the load and the Done's refresh
 
     del.mockRejectedValueOnce(new ApiError(404, "Completion not found"));
@@ -236,7 +253,9 @@ describe("TodayView", () => {
     await click(inBody('[data-testid="undo"]'));
 
     expect(wrapper.get('[role="status"]').text()).toBe(ro.today.empty);
-    expect(messageText(wrapper)).toBe(ro.today.error.undo);
+    expect(messageText(wrapper)).toBe(
+      `${ro.today.error.undo} ${roErrors.errors.server}`,
+    );
   });
 
   it("shows the load error with a retry that loads the plan, and the empty text for a day without chores", async () => {
@@ -245,7 +264,9 @@ describe("TodayView", () => {
       .mockResolvedValue(PLAN);
     const wrapper = await mountToday();
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(ro.today.error.load);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${ro.today.error.load} ${roErrors.errors.server}`,
+    );
     await click(wrapper.get('[data-testid="plan-retry"]'));
 
     expect(get).toHaveBeenCalledTimes(2);
@@ -664,7 +685,7 @@ describe("TodayView", () => {
       expect(roomRows()).toHaveLength(5);
       expect(checkbox(rowOf("Wipe the hob")).element.checked).toBe(true);
       expect(inBody('[data-testid="room-error"]').text()).toBe(
-        ro.today.room.error.save,
+        `${ro.today.room.error.save} ${roErrors.errors.server}`,
       );
       expect(planGets()).toBe(1);
 

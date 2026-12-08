@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
@@ -50,6 +51,7 @@ const typeLabel = (type) =>
       v-else-if="rooms.state === 'error'"
       type="error"
       :message="t('rooms.error.load')"
+      :reason="reasonOfStatus(rooms.errorStatus)"
     />
     <BaseState
       v-else-if="rooms.rooms.length === 0"

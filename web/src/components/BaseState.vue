@@ -9,11 +9,15 @@ const props = defineProps({
     validator: (value) => ["loading", "empty", "error"].includes(value),
   },
   message: { type: String, default: "" },
+  reason: { type: String, default: "" }, // a translation key, said after the message
 });
 
 const { t } = useI18n();
 
-const text = computed(() => props.message || t(`states.${props.type}`));
+const text = computed(() => {
+  const message = props.message || t(`states.${props.type}`);
+  return props.reason ? `${message} ${t(props.reason)}` : message;
+});
 // An error interrupts the user; loading and empty are polite status updates.
 const role = computed(() => (props.type === "error" ? "alert" : "status"));
 </script>

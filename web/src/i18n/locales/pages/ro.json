@@ -28,7 +28,7 @@
         "saved": "Salvat.",
         "retry": "Încearcă din nou",
         "loadError": "Preferințele tale nu au putut fi încărcate.",
-        "saveError": "Preferințele tale nu au putut fi salvate. Încearcă din nou.",
+        "saveError": "Preferințele tale nu au putut fi salvate.",
         "languageError": "Limba nu a putut fi salvată în profilul tău.",
         "errors": {
           "minutes": "Introdu minute întregi, de la 0 la 600.",

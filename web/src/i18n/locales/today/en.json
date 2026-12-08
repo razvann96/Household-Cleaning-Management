@@ -47,15 +47,15 @@
       "save": "Save",
       "cancel": "Cancel",
       "error": {
-        "save": "The room could not be recorded. Try again."
+        "save": "The room could not be recorded."
       },
       "notice": "{room}: {done} done, {skipped} skipped",
       "noticeAlready": "{room}: {done} done, {skipped} skipped, {already} already recorded today"
     },
     "error": {
       "load": "Today's plan could not be loaded.",
-      "complete": "The chore could not be recorded. Try again.",
-      "undo": "The check-off could not be undone. Try again."
+      "complete": "The chore could not be recorded.",
+      "undo": "The check-off could not be undone."
     }
   }
 }

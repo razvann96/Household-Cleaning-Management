@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { get, patch, post } from "@/api/http.js";
+import { ApiError, get, patch, post } from "@/api/http.js";
 
 // The member's preferences from a profile answer; absent keys stay absent, so a form gives defaults.
 function pickPreferences({ locale, timeBudget, digestTime }) {
@@ -16,6 +16,7 @@ export const useHouseholdStore = defineStore("household", () => {
   const householdIds = ref([]);
   const profile = ref(null); // { locale, timeBudget?, digestTime? } of the loaded profile
   const state = ref("idle"); // idle | loading | loaded | error
+  const errorStatus = ref(null); // the ApiError status of a failed load; null for any other failure
   let loadedFor = null; // the uid whose profile is loaded; stores outlive sign-out (KI-auth-web-google-3)
   let pending = null; // a switch to another uid mid-load reuses it; unlikely, and the next call reloads
 
@@ -32,10 +33,12 @@ export const useHouseholdStore = defineStore("household", () => {
       // Before "loaded": the watches on state read the new profile, never the previous one.
       profile.value = pickPreferences(answer ?? {});
       loadedFor = uid;
+      errorStatus.value = null;
       state.value = "loaded";
-    } catch {
+    } catch (error) {
       householdIds.value = []; // a 404 or 500 is a failure, never "no household" (R4)
       profile.value = null;
+      errorStatus.value = error instanceof ApiError ? error.status : null;
       state.value = "error";
     }
   }
@@ -76,6 +79,7 @@ export const useHouseholdStore = defineStore("household", () => {
     householdIds,
     profile,
     state,
+    errorStatus,
     currentId,
     ensureLoaded,
     create,

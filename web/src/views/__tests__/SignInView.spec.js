@@ -7,6 +7,7 @@ import { onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import { ApiError, get, put } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/auth/en.json";
+import enErrors from "@/i18n/locales/errors/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { authGuard, routes } from "@/router";
 
@@ -98,7 +99,7 @@ describe("SignInView", () => {
     expect(router.currentRoute.value.path).toBe("/sign-in");
   });
 
-  it("shows a generic error, not the API message, and stays when the profile request fails", async () => {
+  it("shows the profile error with its reason, not the API message, and stays when the profile request fails", async () => {
     signInWithPopup.mockImplementation(async () => authListener(ANA));
     put.mockRejectedValue(new ApiError(500, "Firestore exploded"));
     const { wrapper, router } = await mountAt("/sign-in?redirect=/rooms");
@@ -106,7 +107,9 @@ describe("SignInView", () => {
     await clickSignIn(wrapper);
     await flushPromises();
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(en.auth.error.failed);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${en.auth.error.profile} ${enErrors.errors.server}`,
+    );
     expect(wrapper.text()).not.toContain("Firestore exploded");
     expect(router.currentRoute.value.path).toBe("/sign-in");
   });

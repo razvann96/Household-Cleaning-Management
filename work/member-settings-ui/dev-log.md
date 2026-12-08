@@ -2,7 +2,7 @@
 task: member-settings-ui
 artifact: dev-log
 plan_version: 2
-round: 1
+round: 2
 status: done
 ---
 
@@ -82,6 +82,15 @@ One entry per increment, in commit order. The steps were committed in an earlier
 - Review focus: the compensating sign-out is unchanged
 - Deviation from the plan: none
 
+## Increment 9: test report round 1, finding X1
+
+- Commit: `539691f` fix(web): give the budget switches and minutes fields 44px touch targets
+- Changes: `web/src/views/SettingsView.vue`: the Available switches and the minutes fields use `density="comfortable"` instead of `"compact"`
+- Decisions: `comfortable`, not the default density: Vuetify sets `--v-input-control-height` to 48px (default 56px, compact 40px), and both the switch's selection control and the field take that height, so 48px meets VUE-6 with the tightest rows
+- Tests: none added; jsdom applies no CSS, so the height can only be measured in a browser (test report manual check 3). Web tests 188 passed
+- Review focus: the 360px rows still fit (the switch row and the stacked field grow by 8px each)
+- Deviation from the plan: none
+
 ## Budget deviation
 
 - What: production code is about 444 changed lines (about 372 without comments and blank lines) in 9 code files plus 2 translation files, over the 300-line budget and the plan's ~270 estimate.
@@ -92,9 +101,9 @@ One entry per increment, in commit order. The steps were committed in an earlier
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 147 passed, 0 failed; web 188 passed, 0 failed (25 files) |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | built; the existing chunk-size warning only |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | round 1: API 147 passed, 0 failed; web 188 passed, 0 failed (25 files). Round 2 (web only changed): web 188 passed, 0 failed |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (rounds 1 and 2) |
+| build: `npm --prefix web run build` | built; the existing chunk-size warning only (rounds 1 and 2) |
 
 ## Notes for testing
 

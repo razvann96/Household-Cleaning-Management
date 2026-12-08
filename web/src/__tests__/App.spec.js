@@ -90,38 +90,45 @@ describe("App shell", () => {
     expect(wrapper.find("main").exists()).toBe(true);
   });
 
-  it("shows a sidebar with the four links on a wide screen, and no bottom navigation", async () => {
+  it("shows a sidebar with the five links on a wide screen, and no bottom navigation", async () => {
     const wrapper = await mountApp("/", 1280);
 
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
     expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(false);
   });
 
-  it("shows a bottom navigation with the four links on a phone, and no sidebar", async () => {
+  it("shows a bottom navigation with the five links on a phone, and no sidebar", async () => {
     const wrapper = await mountApp("/", 360);
 
-    expect(navLinks(wrapper, "bottom-nav")).toHaveLength(4);
+    expect(navLinks(wrapper, "bottom-nav")).toHaveLength(5);
     expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false);
   });
 
-  it("marks only the current page's link, and gives every link an icon and a label", async () => {
-    const wrapper = await mountApp("/rooms");
-    const links = navLinks(wrapper, "sidebar");
+  it.each([
+    ["/rooms", roNav.nav.rooms],
+    ["/chores", roNav.nav.chores],
+  ])(
+    "on %s marks only that page's link, and gives every link an icon and a label",
+    async (path, label) => {
+      const wrapper = await mountApp(path);
+      const links = navLinks(wrapper, "sidebar");
 
-    const current = links.filter(
-      (l) => l.attributes("aria-current") === "page",
-    );
-    expect(current).toHaveLength(1);
-    expect(current[0].text()).toBe(roNav.nav.rooms);
-    for (const link of links) {
-      expect(link.find("svg").exists()).toBe(true);
-      expect(link.text()).not.toBe("");
-    }
-  });
+      const current = links.filter(
+        (l) => l.attributes("aria-current") === "page",
+      );
+      expect(current).toHaveLength(1);
+      expect(current[0].text()).toBe(label);
+      for (const link of links) {
+        expect(link.find("svg").exists()).toBe(true);
+        expect(link.text()).not.toBe("");
+      }
+    },
+  );
 
   it.each([
     ["/", roPages.pages.today.title],
     ["/rooms", roPages.pages.rooms.title],
+    ["/chores", roPages.pages.chores.title],
     ["/history", roPages.pages.history.title],
     ["/settings", roPages.pages.settings.title],
   ])("shows the page title of %s as the heading", async (path, title) => {
@@ -137,7 +144,7 @@ describe("App shell", () => {
     expect(wrapper.get("h1").text()).toBe(roPages.pages.notFound.title);
     expect(wrapper.text()).toContain(roPages.pages.notFound.message);
     expect(wrapper.find('main a[href="/"]').exists()).toBe(true);
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
   });
 
   it("switches the navigation, the page title and the html lang between Romanian and English", async () => {
@@ -147,6 +154,7 @@ describe("App shell", () => {
     expect(labels()).toEqual([
       roNav.nav.today,
       roNav.nav.rooms,
+      roNav.nav.chores,
       roNav.nav.history,
       roNav.nav.settings,
     ]);
@@ -156,6 +164,7 @@ describe("App shell", () => {
     expect(labels()).toEqual([
       enNav.nav.today,
       enNav.nav.rooms,
+      enNav.nav.chores,
       enNav.nav.history,
       enNav.nav.settings,
     ]);
@@ -180,6 +189,7 @@ describe("App shell", () => {
     expect(navLinks(wrapper, "sidebar").map((l) => l.text())).toEqual([
       enNav.nav.today,
       enNav.nav.rooms,
+      enNav.nav.chores,
       enNav.nav.history,
       enNav.nav.settings,
     ]);
@@ -258,7 +268,7 @@ describe("App shell", () => {
       `${roOnboarding.onboarding.profileError} ${roErrors.errors.server}`,
     );
     expect(wrapper.find("h1").exists()).toBe(false);
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(4);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
 
     await wrapper.get('[data-testid="profile-retry"]').trigger("click");
     await flushPromises();

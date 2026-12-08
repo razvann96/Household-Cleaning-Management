@@ -46,6 +46,12 @@ const items = [
     label: "nav.rooms",
     icon: svgIcon("M3 11l9-8l9 8M5 10v10h14V10M10 20v-6h4v6"),
   },
+  // list
+  {
+    to: "/chores",
+    label: "nav.chores",
+    icon: svgIcon("M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"),
+  },
   // clock
   {
     to: "/history",
@@ -141,6 +147,11 @@ const items = [
 /* The app bar must still fit on a 360px screen with the name, the button and the switcher. */
 .user-name {
   max-width: 6rem;
+}
+
+/* Vuetify gives each bottom-navigation button min-width: 80px; five of them must fit in 360px (VUE-6). */
+.v-bottom-navigation .v-bottom-navigation__content > .nav-link {
+  min-width: 0;
 }
 
 /* The current page is bold, so it is not shown by colour alone (R4). */

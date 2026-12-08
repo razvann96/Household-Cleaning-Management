@@ -49,7 +49,6 @@ before(async () => {
     });
     await setDoc(doc(db, `${household}/stats/2026-12`), { done: 1 });
     await setDoc(doc(db, `users/${MEMBER}`), { householdIds: [householdId] });
-    await setDoc(doc(db, "catalogRoomTypes/kitchen"), { name: "Kitchen" });
   });
 });
 
@@ -102,7 +101,7 @@ test("firestore.rules deny a member every write and every other path", async () 
     household,
     `${household}/stats/2026-12`,
     `users/${MEMBER}`,
-    "catalogRoomTypes/kitchen",
+    `catalogRoomTypes/${householdId}`, // not seeded: other test files share the catalog
   ]) {
     await assertFails(getDoc(doc(db, path)));
   }

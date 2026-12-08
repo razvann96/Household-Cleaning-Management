@@ -1,8 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { ApiError } from "@/api/http.js";
-import { reasonOfStatus } from "@/apiErrors.js";
+import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import PlanRow from "@/components/PlanRow.vue";
@@ -15,7 +14,7 @@ import { usePlanStore } from "@/stores/plan.js";
 const { t, locale } = useI18n();
 const plan = usePlanStore();
 
-const message = ref(null); // { type: "error" | "info", key }
+const message = ref(null); // { type: "error" | "info", key, reason? }
 // What Undo takes back and the notice names: { completion, action, until } or a room's { room, answer }.
 const done = ref(null);
 const snackbar = ref(false);
@@ -75,11 +74,11 @@ async function onRecord(chore, action, until) {
       showNotice({ completion, action, until });
     }
   } catch (error) {
-    const already = error instanceof ApiError && error.status === 409;
+    const already = error?.status === 409;
     const day = action === "yesterday" ? "yesterday" : "today";
     message.value = already
       ? { type: "info", key: `today.alreadyRecorded.${day}` }
-      : { type: "error", key: "today.error.complete" };
+      : failureMessage("today.error.complete", error);
   }
 }
 
@@ -100,8 +99,8 @@ async function onUndo() {
   try {
     const { room, answer, completion } = done.value;
     await (room ? plan.undoAll(answer.completions) : plan.undo(completion));
-  } catch {
-    message.value = { type: "error", key: "today.error.undo" };
+  } catch (error) {
+    message.value = failureMessage("today.error.undo", error);
   } finally {
     undoing.value = false;
   }
@@ -141,7 +140,7 @@ async function onUndo() {
         class="mb-4"
         data-testid="plan-message"
       >
-        {{ t(message.key) }}
+        {{ t(message.key) }} {{ message.reason && t(message.reason) }}
       </v-alert>
       <BaseState v-if="empty" type="empty" :message="t('today.empty')" />
       <template v-else>

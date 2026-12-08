@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ApiError, get } from "@/api/http.js";
-import { reasonOf } from "@/apiErrors.js";
+import { failureMessage, reasonOf } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import { useChoresStore } from "@/stores/chores.js";
@@ -25,7 +25,7 @@ const loadReason = ref(""); // the reason key of a failed templates load
 const selected = ref(null);
 const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
-const errorKey = ref(null); // a translation key, shown under the form
+const message = ref(null); // { type, key, reason } of a failed create, shown under the form
 const pending = ref(false);
 
 const nameErrors = computed(() =>
@@ -53,7 +53,7 @@ function choose(id) {
   selected.value = id;
   name.value = templateName(id);
   nameError.value = null;
-  errorKey.value = null;
+  message.value = null;
 }
 
 async function submit() {
@@ -68,7 +68,7 @@ async function submit() {
   }
   pending.value = true;
   nameError.value = null;
-  errorKey.value = null;
+  message.value = null;
   try {
     await household.create({
       name: trimmed,
@@ -84,7 +84,8 @@ async function submit() {
     if (error instanceof ApiError && error.fields.name) {
       nameError.value = "onboarding.error.name";
     } else {
-      errorKey.value = "onboarding.error.create"; // 409, other 400s, network (R9)
+      // 409, other 400s, network (R9)
+      message.value = failureMessage("onboarding.error.create", error);
     }
   } finally {
     pending.value = false;
@@ -155,7 +156,12 @@ async function submit() {
         >
           {{ t("onboarding.create") }}
         </v-btn>
-        <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+        <BaseState
+          v-if="message"
+          type="error"
+          :message="t(message.key)"
+          :reason="message.reason"
+        />
       </v-form>
     </template>
   </BasePage>

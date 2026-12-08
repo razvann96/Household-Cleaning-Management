@@ -193,6 +193,23 @@ describe("RoomsView", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it("shows the save error with the invalid reason for a 400 that names no shown field", async () => {
+    mockApi(ROOMS);
+    post.mockRejectedValue(
+      new ApiError(400, "Invalid room", { type: "developer text" }),
+    );
+    const wrapper = await mountView();
+    await flushPromises();
+
+    await openForm(wrapper, "bathroom");
+    await save("Baie");
+
+    expect(document.body.textContent).toContain(
+      `${en.rooms.form.error.save} ${enErrors.errors.invalid}`,
+    );
+    expect(document.body.textContent).not.toContain("developer text");
+  });
+
   it("shows the save error on a 409 and keeps the rooms unchanged", async () => {
     mockApi(ROOMS);
     post.mockRejectedValue(new ApiError(409, "conflict"));

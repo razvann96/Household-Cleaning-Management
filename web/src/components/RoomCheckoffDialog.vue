@@ -1,8 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ApiError } from "@/api/http.js";
-import { reasonOfStatus } from "@/apiErrors.js";
+import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import {
   defaultTicks,
@@ -36,7 +35,7 @@ const roomId = ref(null);
 const ticks = ref({}); // chore ID → "done" | "skipped"; an absent key is unticked
 const minutes = ref("");
 const minutesError = ref(null);
-const error = ref(null); // a translation key
+const error = ref(null); // { type, key, reason } of a failed save
 
 // "idle" counts as loading: the dialog opens before load() sets the state.
 const loading = computed(() => ["idle", "loading"].includes(chores.state));
@@ -99,10 +98,10 @@ async function save() {
     close();
   } catch (failure) {
     // The API's text is for developers (VUE-5): its minutes error shows translated by the field.
-    if (failure instanceof ApiError && failure.fields?.minutes) {
+    if (failure?.fields?.minutes) {
       minutesError.value = t("today.room.minutesRange");
     } else {
-      error.value = "today.room.error.save";
+      error.value = failureMessage("today.room.error.save", failure);
     }
   }
 }
@@ -205,7 +204,7 @@ async function save() {
             variant="tonal"
             data-testid="room-error"
           >
-            {{ t(error) }}
+            {{ t(error.key) }} {{ t(error.reason) }}
           </v-alert>
         </template>
       </v-card-text>

@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { reasonOf } from "@/apiErrors.js";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
@@ -9,6 +10,7 @@ const { locale, t } = useI18n();
 const auth = useAuthStore();
 const household = useHouseholdStore();
 const saveFailed = ref(false);
+const reason = ref(null); // the reason key of the failed save
 
 // In the script, not the template: the template unwraps refs, and setLocale needs the ref itself.
 // The save lives here, never in a watch, so the profile's language applied at sign-in sends nothing.
@@ -23,7 +25,8 @@ async function choose(code) {
   }
   try {
     await household.updateProfile({ locale: code });
-  } catch {
+  } catch (error) {
+    reason.value = reasonOf(error); // before the snackbar opens, so it never shows without one
     saveFailed.value = true; // the UI keeps the new language; the next load applies the stored one
   }
 }
@@ -47,6 +50,7 @@ async function choose(code) {
     </button>
     <v-snackbar v-model="saveFailed" :timeout="5000">
       {{ t("pages.settings.preferences.languageError") }}
+      {{ reason && t(reason) }}
     </v-snackbar>
   </div>
 </template>

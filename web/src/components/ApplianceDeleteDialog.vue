@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -18,7 +19,7 @@ const { t } = useI18n();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
 
-const errorKey = ref(null); // a translation key, shown under the text
+const message = ref(null); // { type, key, reason } of a failed request, shown under the text
 const pending = ref(false);
 const cancelButton = ref(null);
 
@@ -35,7 +36,7 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      errorKey.value = null;
+      message.value = null;
     }
   },
 );
@@ -51,7 +52,7 @@ async function confirm() {
   }
   const cascade = count.value > 0; // the count shown is the count sent (R4)
   pending.value = true;
-  errorKey.value = null;
+  message.value = null;
   try {
     await rooms.removeAppliance(props.room.id, props.appliance.type, {
       cascade,
@@ -62,10 +63,15 @@ async function confirm() {
       // The count was stale: show the new one and let the user confirm again (R5).
       await chores.load();
       if (chores.state === "error") {
-        errorKey.value = "rooms.appliances.delete.error";
+        message.value = {
+          type: "error",
+          key: "rooms.appliances.delete.error",
+          reason: reasonOfStatus(chores.errorStatus),
+        };
       }
     } else {
-      errorKey.value = "rooms.appliances.delete.error"; // 404, network (R6)
+      // 404, network (R6)
+      message.value = failureMessage("rooms.appliances.delete.error", error);
     }
   } finally {
     pending.value = false;
@@ -85,7 +91,12 @@ async function confirm() {
         <p data-testid="appliance-delete-message">
           {{ t("rooms.appliances.delete.message", count) }}
         </p>
-        <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+        <BaseState
+          v-if="message"
+          type="error"
+          :message="t(message.key)"
+          :reason="message.reason"
+        />
       </v-card-text>
       <v-card-actions class="flex-wrap">
         <v-spacer />

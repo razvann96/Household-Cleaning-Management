@@ -3,6 +3,7 @@ import { createPinia } from "pinia";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, get, patch } from "@/api/http.js";
+import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/pages/en.json";
 import { createAppI18n } from "@/i18n";
 import { createAppVuetify } from "@/plugins/vuetify";
@@ -182,6 +183,20 @@ describe("SettingsView", () => {
     );
     expect(wrapper.get('[data-testid="digest-time"] input').element.value).toBe(
       "06:15",
+    );
+  });
+
+  it("says why the preferences could not be saved: a 401 shows the session reason", async () => {
+    get.mockImplementation(healthOk);
+    patch.mockRejectedValue(new ApiError(401, "Unauthorized"));
+    const { wrapper } = mountWithLocale("en");
+    await flushPromises();
+
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="save-error"]').text()).toBe(
+      `${text.saveError} ${enErrors.errors.session}`,
     );
   });
 

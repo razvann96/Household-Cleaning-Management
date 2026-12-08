@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { failureMessage } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import { useChoresStore } from "@/stores/chores.js";
 
@@ -13,7 +14,7 @@ const emit = defineEmits(["update:modelValue"]);
 const { t } = useI18n();
 const chores = useChoresStore();
 
-const errorKey = ref(null); // a translation key, shown under the text
+const message = ref(null); // { type, key, reason } of a failed request, shown under the text
 const pending = ref(false);
 const cancelButton = ref(null);
 
@@ -21,7 +22,7 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      errorKey.value = null;
+      message.value = null;
     }
   },
 );
@@ -37,12 +38,12 @@ async function confirm() {
     return;
   }
   pending.value = true;
-  errorKey.value = null;
+  message.value = null;
   try {
     await chores.remove(props.chore.id);
     close();
-  } catch {
-    errorKey.value = "rooms.chore.delete.error";
+  } catch (error) {
+    message.value = failureMessage("rooms.chore.delete.error", error);
   } finally {
     pending.value = false;
   }
@@ -63,7 +64,12 @@ async function confirm() {
         <p data-testid="chore-delete-message">
           {{ t("rooms.chore.delete.message") }}
         </p>
-        <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+        <BaseState
+          v-if="message"
+          type="error"
+          :message="t(message.key)"
+          :reason="message.reason"
+        />
       </v-card-text>
       <v-card-actions class="flex-wrap">
         <v-spacer />

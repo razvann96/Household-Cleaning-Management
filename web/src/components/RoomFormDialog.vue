@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { failureMessage } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -22,7 +23,7 @@ const rooms = useRoomsStore();
 const type = ref(null);
 const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
-const errorKey = ref(null); // a translation key, shown under the fields
+const message = ref(null); // { type, key, reason } of a failed request, shown under the fields
 const pending = ref(false);
 
 const typeTitle = (key) => t(`catalog.roomTypes.${key}`);
@@ -44,7 +45,7 @@ watch(
       type.value = null;
       name.value = props.room?.name ?? "";
       nameError.value = null;
-      errorKey.value = null;
+      message.value = null;
     }
   },
 );
@@ -72,7 +73,7 @@ async function submit() {
   }
   pending.value = true;
   nameError.value = null;
-  errorKey.value = null;
+  message.value = null;
   try {
     const saved = props.room
       ? await rooms.rename(props.room.id, trimmed)
@@ -88,7 +89,8 @@ async function submit() {
     if (error instanceof ApiError && error.fields.name) {
       nameError.value = "rooms.form.error.name";
     } else {
-      errorKey.value = "rooms.form.error.save"; // 409, 404, other 400s, network (R9)
+      // 409, 404, other 400s, network (R9)
+      message.value = failureMessage("rooms.form.error.save", error);
     }
   } finally {
     pending.value = false;
@@ -123,7 +125,12 @@ async function submit() {
             :autofocus="!!room"
             data-testid="room-name"
           />
-          <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+          <BaseState
+            v-if="message"
+            type="error"
+            :message="t(message.key)"
+            :reason="message.reason"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />

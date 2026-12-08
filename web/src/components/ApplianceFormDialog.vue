@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { failureMessage } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -25,7 +26,7 @@ const rooms = useRoomsStore();
 const type = ref(null);
 const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
-const errorKey = ref(null); // a translation key, shown under the fields
+const message = ref(null); // { type, key, reason } of a failed request, shown under the fields
 const pending = ref(false);
 // A snapshot: after an add the picked type leaves props.types while the chores reload,
 // and the select would show the raw key until the dialog closes (R7).
@@ -48,7 +49,7 @@ watch(
       type.value = null;
       name.value = props.appliance ? props.label : "";
       nameError.value = null;
-      errorKey.value = null;
+      message.value = null;
     }
   },
 );
@@ -76,7 +77,7 @@ async function submit() {
   }
   pending.value = true;
   nameError.value = null;
-  errorKey.value = null;
+  message.value = null;
   try {
     if (props.appliance) {
       await rooms.renameAppliance(props.room.id, props.appliance.type, trimmed);
@@ -93,7 +94,8 @@ async function submit() {
     if (error instanceof ApiError && error.fields.name) {
       nameError.value = "rooms.form.error.name";
     } else {
-      errorKey.value = "rooms.appliances.form.error"; // 409 exists or cap, 404, other 400s, network (R7)
+      // 409 exists or cap, 404, other 400s, network (R7)
+      message.value = failureMessage("rooms.appliances.form.error", error);
     }
   } finally {
     pending.value = false;
@@ -134,7 +136,12 @@ async function submit() {
             :autofocus="!!appliance"
             data-testid="appliance-name"
           />
-          <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+          <BaseState
+            v-if="message"
+            type="error"
+            :message="t(message.key)"
+            :reason="message.reason"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { failureMessage } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
 import ChoreRepeatFields from "@/components/ChoreRepeatFields.vue";
@@ -29,7 +30,7 @@ const chores = useChoresStore();
 
 const form = ref(toForm(null));
 const errors = ref({}); // field → translation key, shown next to the field
-const errorKey = ref(null); // a translation key, shown under the fields
+const message = ref(null); // { type, key, reason } of a failed request, shown under the fields
 const pending = ref(false);
 const more = ref(null); // the "More options" section: "more" when expanded
 const today = ref(""); // the household's day at the opening (D29)
@@ -53,7 +54,7 @@ watch(
     if (open) {
       form.value = toForm(props.chore);
       errors.value = {};
-      errorKey.value = null;
+      message.value = null;
       more.value = null; // collapsed at every opening (R1)
       today.value = todayIn(chores.timezone);
     }
@@ -87,7 +88,7 @@ async function submit() {
     return close(); // an edit without change (R5); a new chore's body is never empty
   }
   pending.value = true;
-  errorKey.value = null;
+  message.value = null;
   try {
     await (props.chore
       ? chores.update(props.chore.id, body)
@@ -100,7 +101,7 @@ async function submit() {
       form.value,
     );
     if (Object.keys(errors.value).length === 0) {
-      errorKey.value = "rooms.chore.form.error.save";
+      message.value = failureMessage("rooms.chore.form.error.save", error);
     }
   } finally {
     pending.value = false;
@@ -161,7 +162,12 @@ async function submit() {
             :timezone="chores.timezone"
             :errors="errors"
           />
-          <BaseState v-if="errorKey" type="error" :message="t(errorKey)" />
+          <BaseState
+            v-if="message"
+            type="error"
+            :message="t(message.key)"
+            :reason="message.reason"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />

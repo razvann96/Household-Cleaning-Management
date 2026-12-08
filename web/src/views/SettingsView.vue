@@ -143,7 +143,7 @@ onMounted(async () => {
               t('pages.settings.preferences.availableOn', { day: dayName(day) })
             "
             color="primary"
-            density="compact"
+            density="comfortable"
             hide-details
             :data-testid="`available-${day}`"
             @update:model-value="toggle(day, $event)"
@@ -161,7 +161,7 @@ onMounted(async () => {
             "
             :disabled="!form.days[day].available"
             :error-messages="errorText(errors[day])"
-            density="compact"
+            density="comfortable"
             :data-testid="`minutes-${day}`"
           />
         </div>

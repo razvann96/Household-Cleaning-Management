@@ -1,10 +1,12 @@
-import { DAY_MS, dayKey } from "./dates.js";
+import { DAY_MS, addDays, dayKey } from "./dates.js";
 import { WEEKDAYS } from "./validation/users.js";
 import { parseRule } from "./validation/rrule.js";
 
 // The daily plan, pure (JS-8): the caller's due chores ranked and packed into today's time budget.
+// An away period changes only what the plan shows, never a stored date.
 const DEFAULT_BUDGET = 30; // minutes, for a member who has set no budget
 const FALLBACK_PERIOD = 7; // days, for a one-off chore or a rule that no longer parses
+const SPREAD_DAYS = 7; // the most days over which the chores missed while away come back
 const BASE = { DAILY: 1, WEEKLY: 7, MONTHLY: 30, YEARLY: 365 };
 
 // The chore's period in days, which scales its lateness: 3 days late weighs more on a weekly chore.
@@ -70,8 +72,39 @@ export function packChores(ranked, left) {
   return { chores, later };
 }
 
+// Day keys compare as strings (DATA-9); no period, no away day.
+const isAwayOn = (period, day) =>
+  period !== undefined && period.from <= day && day <= period.to;
+
+// The IDs of the caller's chores that fell due in [from, to] and are not released yet: after the
+// return, chore i of n (due-day order, ties by ID) comes back on day to + 1 + floor(i × k / n).
+// After to + k every chore is back, so an old period changes nothing.
+function heldBack({ chores, uid, period, today, timezone }) {
+  if (period === undefined || today <= period.to) {
+    return new Set();
+  }
+  const k = Math.min(SPREAD_DAYS, daysLate(period.from, period.to) + 1);
+  const missed = chores
+    .filter((chore) => chore.assignee === uid && chore.nextDueAt !== null)
+    .map((chore) => ({
+      id: chore.id,
+      due: dayKey(new Date(chore.nextDueAt), timezone),
+    }))
+    .filter(({ due }) => period.from <= due && due <= period.to)
+    .sort((a, b) =>
+      a.due < b.due ? -1 : a.due > b.due ? 1 : a.id < b.id ? -1 : 1,
+    );
+  const n = missed.length;
+  return new Set(
+    missed
+      .filter((_, i) => addDays(period.to, 1 + Math.floor((i * k) / n)) > today)
+      .map(({ id }) => id),
+  );
+}
+
 // `chores` carry `due` (the chores-list shape); `completions` are today's, of every member;
-// `today` is the household's day key.
+// `today` is the household's day key; `absences` maps a uid (the caller or another assignee) to
+// its away period { from, to }.
 export function buildPlan({
   chores,
   completions,
@@ -79,6 +112,7 @@ export function buildPlan({
   timeBudget,
   today,
   timezone,
+  absences = {},
 }) {
   const weekday = WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()];
   const budget = timeBudget?.[weekday] ?? DEFAULT_BUDGET;
@@ -87,10 +121,27 @@ export function buildPlan({
     .filter((completion) => completion.by.uid === uid)
     .reduce((sum, completion) => sum + (completion.minutes ?? 0), 0);
   const left = Math.max(0, budget - used);
+  const period = absences[uid];
+  if (isAwayOn(period, today)) {
+    return {
+      day: today,
+      budget,
+      used,
+      left,
+      chores: [],
+      later: [],
+      away: period,
+    };
+  }
+  const held = heldBack({ chores, uid, period, today, timezone });
+  // The chores of a member away today reach the others as shared chores.
   const candidates = chores.filter(
     (chore) =>
       (chore.due === "overdue" || chore.due === "today") &&
-      ((chore.assignee ?? null) === null || chore.assignee === uid),
+      !held.has(chore.id) &&
+      ((chore.assignee ?? null) === null ||
+        chore.assignee === uid ||
+        isAwayOn(absences[chore.assignee], today)),
   );
   const packed = packChores(rankChores(candidates, today, timezone), left);
   return { day: today, budget, used, left, ...packed };

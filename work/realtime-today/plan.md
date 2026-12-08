@@ -1,9 +1,9 @@
 ---
 task: realtime-today
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Real-time Today page
@@ -21,7 +21,7 @@ answers_critique_round: 0   # the critique round this version answers; 0 for the
 - Plan answer: `day` (`YYYY-MM-DD`, household zone), but no time zone; `startOfDay` exists only in `api/src/dates.js`.
 - Completion: `doneAt` Timestamp (the real instant today, local noon for an earlier day). Household: `memberIds`.
 - `AppNavigation.signOut()` pushes `sign-in`, which unmounts Today; a sign-out in another tab only clears `auth.user` (KI-auth-web-google-4).
-- `TodayView.vue` is already about 250 lines (VUE-1), so the logic goes into a composable and the view gets only a call and the chip.
+- `TodayView.vue` is already 216 lines (VUE-1 ~200), so the logic goes into a composable and the view gets only a call and the chip.
 - `@firebase/rules-unit-testing` is now at 6.0.0 (peer `firebase ^13`), not the 4.x that the scope names. Same tool, current major.
 
 ## Files
@@ -103,7 +103,7 @@ function listen(target) {
 
 `useLivePlan()` reads the plan, household and auth stores and returns `{ status }`, which is `"off" | "live" | "paused"`.
 
-- A `watch` on a key, `[plan.state === "loaded", household.currentId, plan.plan?.day, auth.user?.uid]` (immediate). The key changes on the first load, a household switch, a new day after a refetch and a sign-out. On each change: stop the current watch, set `status = "off"`, and start again only if the plan is loaded and both IDs are present.
+- A `watch` on an array of getter sources, `[() => plan.state === "loaded", () => household.currentId, () => plan.plan?.day, () => auth.user?.uid]` (immediate). Vue compares each source with `Object.is`, so a refetch that assigns a new `plan.plan` with the same `day` does not fire it; a single getter returning a new array would fire on every refresh. The key changes on the first load, a household switch, a new day after a refetch and a sign-out. On each change: stop the current watch, set `status = "off"`, and start again only if the plan is loaded and both IDs are present.
 - `since` is `new Date(Date.parse(day) - 14 * HOUR)`: UTC midnight of the day key minus the largest zone offset (+14 h). It is never later than local midnight in any zone, so no completion of the plan's day is missed. The few earlier ones only add documents to the first snapshot, and a change to one only causes a harmless refetch (D82 stays server-side).
 - `onChange` calls `plan.refresh()`, which does not touch the loading state (R6). `onReady` sets `live`. `onError` sets `paused` and calls `stop()`, so the other listener stops too. It subscribes again on the next key change, for example after the Retry button or the next visit's `load()`.
 - `onUnmounted(stop)` (R7).
@@ -158,7 +158,7 @@ Add a new file, `api/test/firestore-rules-members.test.js`, built on `@firebase/
 | T5 | `web/src/__tests__/firebase.spec.js` | `firestoreEmulator`: `{ host, port }` in development, `null` in a production build and for a blank value | R4 | new |
 | T6 | `web/src/__tests__/householdListener.spec.js` (mocks `firebase/firestore`, `@/firebase.js`) | two listeners on the right paths with `where("doneAt", ">=", since)`; first snapshots: no `onChange`, `onReady` once both arrive; three later snapshots within 1 s give one `onChange` (fake timers) | R5, R6 | new |
 | T7 | same | `stop()` calls both unsubscribe functions and a pending timer never fires; an error callback calls `onError` | R7, R8 | new |
-| T8 | `web/src/views/__tests__/TodayView.spec.js` | after the load, `watchHousehold` is called once with `h1` and `since` = `2026-12-06T10:00:00Z`; its `onChange` gets `GET` again and the new plan shows with no loading state; unmount calls `stop` | R5, R6, R7 | new |
+| T8 | `web/src/views/__tests__/TodayView.spec.js` | after the load, `watchHousehold` is called once with `h1` and `since` = `2026-12-06T10:00:00Z`; its `onChange` gets `GET` again and the new plan (same `day`) shows with no loading state, and `watchHousehold` is still called only once; unmount calls `stop` | R5, R6, R7 | new |
 | T9 | same | `onReady` → chip `Actualizat live`; `onError` → `Actualizări oprite`, rows and Done still there, no error state; English text in `en` | R8, R9 | new |
 | T10 | `web/src/i18n/__tests__/locales.spec.js` | same keys in ro and en | R9 | existing |
 
@@ -188,4 +188,8 @@ Commands: install (`npm --prefix api install -D @firebase/rules-unit-testing@^6.
 
 ## Changes since the previous version
 
-—
+| Change | Answers |
+| --- | --- |
+| Step 4 watches an array of getter sources (element-wise `Object.is`), so a refresh with the same `day` keeps the listeners | C1 |
+| T8 asserts `watchHousehold` is called once after `onChange` and the refetched plan | C1 |
+| Context: `TodayView.vue` is 216 lines | suggestion |

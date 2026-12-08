@@ -6,6 +6,36 @@
     "history": { "title": "Istoric" },
     "settings": {
       "title": "Setări",
+      "preferences": {
+        "title": "Timpul meu și mementourile",
+        "intro": "Câte minute poți da treburilor în fiecare zi. Oprește o zi în care nu ești acasă.",
+        "days": {
+          "mon": "Luni",
+          "tue": "Marți",
+          "wed": "Miercuri",
+          "thu": "Joi",
+          "fri": "Vineri",
+          "sat": "Sâmbătă",
+          "sun": "Duminică"
+        },
+        "available": "Disponibil",
+        "availableOn": "{day}: disponibil",
+        "minutesLabel": "{day}: minute",
+        "minutesSuffix": "min",
+        "digestTime": "Ora rezumatului zilnic",
+        "digestHint": "Când primești rezumatul treburilor zilei.",
+        "save": "Salvează",
+        "saved": "Salvat.",
+        "retry": "Încearcă din nou",
+        "loadError": "Preferințele tale nu au putut fi încărcate.",
+        "saveError": "Preferințele tale nu au putut fi salvate. Încearcă din nou.",
+        "languageError": "Limba nu a putut fi salvată în profilul tău.",
+        "errors": {
+          "minutes": "Introdu minute întregi, de la 0 la 600.",
+          "digestTime": "Introdu o oră în forma HH:MM.",
+          "timeBudget": "Bugetul de timp nu este valid. Verifică fiecare zi."
+        }
+      },
       "status": {
         "title": "Starea sistemului",
         "checking": "Se verifică API-ul…",

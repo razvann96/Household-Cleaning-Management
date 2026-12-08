@@ -41,7 +41,9 @@ export const useAuthStore = defineStore("auth", () => {
   async function signIn() {
     await signInWithPopup(getAppAuth(), new GoogleAuthProvider());
     try {
-      await put("/me"); // creates or refreshes the profile (auth-api)
+      // Creates or refreshes the profile (auth-api); the server keeps locale only for a new profile (R10).
+      // <html lang> is the UI language: only createAppI18n and setLocale write it.
+      await put("/me", { locale: document.documentElement.lang });
     } catch (error) {
       // No half-signed-in user without a profile (R3), even when the sign-out fails too.
       try {

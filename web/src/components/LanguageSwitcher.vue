@@ -1,12 +1,31 @@
 <script setup>
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
+import { useAuthStore } from "@/stores/auth.js";
+import { useHouseholdStore } from "@/stores/household.js";
 
 const { locale, t } = useI18n();
+const auth = useAuthStore();
+const household = useHouseholdStore();
+const saveFailed = ref(false);
 
 // In the script, not the template: the template unwraps refs, and setLocale needs the ref itself.
-function choose(code) {
+// The save lives here, never in a watch, so the profile's language applied at sign-in sends nothing.
+// Signed out (the sign-in page), the choice stays in this browser only (D17).
+async function choose(code) {
+  if (code === locale.value) {
+    return;
+  }
   setLocale(locale, code);
+  if (!auth.user || household.state !== "loaded") {
+    return;
+  }
+  try {
+    await household.updateProfile({ locale: code });
+  } catch {
+    saveFailed.value = true; // the UI keeps the new language; the next load applies the stored one
+  }
 }
 </script>
 
@@ -26,6 +45,9 @@ function choose(code) {
     >
       {{ code.toUpperCase() }}
     </button>
+    <v-snackbar v-model="saveFailed" :timeout="5000">
+      {{ t("pages.settings.preferences.languageError") }}
+    </v-snackbar>
   </div>
 </template>
 

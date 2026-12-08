@@ -1,11 +1,12 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, get, post } from "@/api/http.js";
+import { ApiError, get, patch, post } from "@/api/http.js";
 import { useHouseholdStore } from "../household.js";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  patch: vi.fn(),
   post: vi.fn(),
 }));
 
@@ -49,6 +50,65 @@ describe("household store", () => {
     expect(get).toHaveBeenCalledTimes(2);
     expect(store.state).toBe("loaded");
     expect(store.currentId).toBe("h1");
+  });
+
+  it("keeps the preferences of the loaded profile; updateProfile replaces them only when the PATCH succeeds", async () => {
+    const budget = {
+      sun: 0,
+      mon: 30,
+      tue: 30,
+      wed: 30,
+      thu: 30,
+      fri: 30,
+      sat: 60,
+    };
+    get.mockResolvedValue({
+      id: "u1",
+      householdIds: ["h1"],
+      locale: "ro",
+      timeBudget: budget,
+      email: "ana@example.com",
+    });
+    const store = useHouseholdStore();
+    await store.ensureLoaded("u1");
+
+    expect(store.profile).toEqual({ locale: "ro", timeBudget: budget });
+
+    patch.mockResolvedValue({
+      id: "u1",
+      householdIds: ["h1"],
+      locale: "ro",
+      timeBudget: budget,
+      digestTime: "07:30",
+    });
+    await store.updateProfile({ digestTime: "07:30" });
+
+    expect(patch).toHaveBeenCalledWith("/me", { digestTime: "07:30" });
+    expect(store.profile).toEqual({
+      locale: "ro",
+      timeBudget: budget,
+      digestTime: "07:30",
+    });
+
+    patch.mockRejectedValue(new ApiError(500, "boom"));
+
+    await expect(store.updateProfile({ locale: "en" })).rejects.toMatchObject({
+      status: 500,
+    });
+    expect(store.profile.locale).toBe("ro");
+    expect(store.state).toBe("loaded");
+  });
+
+  it("loads the profile again for the same user after forget", async () => {
+    get.mockResolvedValue({ id: "u1", householdIds: [], locale: "en" });
+    const store = useHouseholdStore();
+    await store.ensureLoaded("u1");
+
+    store.forget();
+    await store.ensureLoaded("u1");
+
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(store.state).toBe("loaded");
   });
 
   it("creates a household and makes it current; a rejected create keeps the current one", async () => {

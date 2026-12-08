@@ -4,10 +4,11 @@ import { useI18n } from "vue-i18n";
 import { RouterView, useRoute, useRouter } from "vue-router";
 import AppNavigation from "@/components/AppNavigation.vue";
 import BaseState from "@/components/BaseState.vue";
+import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const auth = useAuthStore();
 const household = useHouseholdStore();
 const route = useRoute();
@@ -17,11 +18,31 @@ const router = useRouter();
 // the store "loading", so the flag, not the state, keeps the gate up until a navigation ends
 // with the profile loaded: no page renders before the guard has decided.
 const profileFailed = ref(false);
+
+// The profile's language wins at every sign-in (R8). A sign-out (the button, an expired session,
+// another tab) makes the next sign-in reload the profile, even as the same user, and each load
+// that ends "loaded" applies its language. A save never changes state, so it never lands here.
+// sync: forget() has run before any sign-in that follows; not immediate, as nothing is loaded yet.
+watch(
+  () => auth.user?.uid,
+  (uid) => {
+    if (!uid) {
+      household.forget();
+    }
+  },
+  { flush: "sync" },
+);
 watch(
   () => household.state,
   (state) => {
     if (state === "error") {
       profileFailed.value = true;
+    }
+    if (state === "loaded") {
+      const code = household.profile?.locale;
+      if (SUPPORTED_LOCALES.includes(code) && code !== locale.value) {
+        setLocale(locale, code); // over this browser's saved choice
+      }
     }
   },
   { immediate: true },

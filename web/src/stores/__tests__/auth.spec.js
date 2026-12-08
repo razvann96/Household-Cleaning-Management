@@ -68,13 +68,14 @@ describe("auth store", () => {
     expect(auth.user).toBeNull();
   });
 
-  it("signIn opens the Google popup, then creates or refreshes the profile", async () => {
+  it("signIn opens the Google popup, then creates or refreshes the profile with the UI language", async () => {
+    document.documentElement.lang = "en";
     const auth = useAuthStore();
 
     await auth.signIn();
 
     expect(signInWithPopup).toHaveBeenCalledWith(fakeAuth, expect.anything());
-    expect(put).toHaveBeenCalledWith("/me");
+    expect(put).toHaveBeenCalledWith("/me", { locale: "en" });
     expect(signInWithPopup.mock.invocationCallOrder[0]).toBeLessThan(
       put.mock.invocationCallOrder[0],
     );

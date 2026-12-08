@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { parsePatchMeBody } from "../validation/users.js";
+import { parsePatchMeBody, parsePutMeBody } from "../validation/users.js";
 
 // The caller's own profile; authenticate runs before this router and sets req.user.
 export function createMeRouter({ userStore }) {
@@ -14,9 +14,13 @@ export function createMeRouter({ userStore }) {
     res.json(profile);
   });
 
-  // The body is ignored: name and email come only from the verified token (SEC-2).
+  // Name and email come only from the verified token (SEC-2): only locale is read from the body,
+  // and only when the profile is created.
   router.put("/", async (req, res) => {
-    const { created, profile } = await userStore.upsertProfile(req.user);
+    const { created, profile } = await userStore.upsertProfile({
+      ...req.user,
+      locale: parsePutMeBody(req.body),
+    });
     if (created) {
       return res.status(201).location("/api/me").json(profile);
     }

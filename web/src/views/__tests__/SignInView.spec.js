@@ -78,7 +78,7 @@ describe("SignInView", () => {
     await clickSignIn(wrapper);
     await flushPromises();
 
-    expect(put).toHaveBeenCalledWith("/me");
+    expect(put).toHaveBeenCalledWith("/me", { locale: "en" });
     // The rooms page is loaded lazily: its first import can take about 2 s on a
     // cold start, past waitFor's 1 s default; the test timeout leaves room for it.
     await vi.waitFor(

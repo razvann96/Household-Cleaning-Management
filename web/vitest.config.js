@@ -12,6 +12,9 @@ export default mergeConfig(
       setupFiles: ["./vitest.setup.js"],
       // Vuetify ships ESM with CSS imports; Vitest must process it, not load it as is.
       server: { deps: { inline: ["vuetify"] } },
+      // A test that navigates to a lazy page imports and transforms it, with its Vuetify components,
+      // on the first run; on a busy machine that alone can pass the default 5 s.
+      testTimeout: 15000,
     },
   }),
 );

@@ -1,10 +1,14 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+// Imported, not global: ChoreRow.spec.js mounts the row without a router.
+import { RouterLink } from "vue-router";
 
 const props = defineProps({
   chore: { type: Object, required: true },
   timezone: { type: String, default: null },
+  // The All chores page: no edit menu (editing stays on the Room page), importance and room shown.
+  overview: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["edit", "delete"]);
@@ -13,6 +17,16 @@ const { t, locale } = useI18n();
 
 // The text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
+const LEVEL_KEYS = { 1: "Low", 2: "Normal", 3: "High" };
+
+const importance = computed(() => {
+  const level = LEVEL_KEYS[props.chore.importance];
+  return level
+    ? t("pages.chores.importance", {
+        level: t(`rooms.chore.form.importance${level}`),
+      })
+    : null;
+});
 
 // A fixed rule shows a generic text until chores-fixed-rule-form formats the rule (R8).
 const recurrence = computed(() => {
@@ -57,7 +71,7 @@ const lastDone = computed(() => {
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
       <v-spacer />
-      <v-menu>
+      <v-menu v-if="!overview">
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"
@@ -94,6 +108,17 @@ const lastDone = computed(() => {
       {{ t("rooms.chore.effort", { n: chore.effort }) }}
       <template v-if="recurrence"> · {{ recurrence }}</template>
       · {{ lastDone }}
+      <template v-if="overview">
+        <template v-if="importance"> · {{ importance }}</template>
+        <template v-if="chore.room?.id">
+          ·
+          <RouterLink
+            :to="{ name: 'room', params: { roomId: chore.room.id } }"
+            data-testid="chore-room"
+            >{{ chore.room.name }}</RouterLink
+          >
+        </template>
+      </template>
     </div>
   </li>
 </template>

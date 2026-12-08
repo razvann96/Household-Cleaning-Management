@@ -2,6 +2,27 @@
   "pages": {
     "today": { "title": "Azi" },
     "rooms": { "title": "Camere" },
+    "chores": {
+      "title": "Toate treburile",
+      "empty": "Nicio treabă în această gospodărie.",
+      "error": "Treburile nu au putut fi încărcate.",
+      "retry": "Încearcă din nou",
+      "importance": "Importanță: {level}",
+      "sort": {
+        "label": "Ordonează după",
+        "add": "Adaugă criteriu",
+        "remove": "Elimină {key}",
+        "toggle": "{key}, {direction}. Schimbă direcția.",
+        "asc": "crescător",
+        "desc": "descrescător",
+        "keys": {
+          "due": "Data scadentă",
+          "importance": "Importanță",
+          "room": "Cameră",
+          "minutes": "Durată"
+        }
+      }
+    },
     "history": { "title": "Istoric" },
     "settings": {
       "title": "Setări",

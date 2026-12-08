@@ -2,6 +2,27 @@
   "pages": {
     "today": { "title": "Today" },
     "rooms": { "title": "Rooms" },
+    "chores": {
+      "title": "All chores",
+      "empty": "No chores in this household yet.",
+      "error": "The chores could not be loaded.",
+      "retry": "Try again",
+      "importance": "Importance: {level}",
+      "sort": {
+        "label": "Sort by",
+        "add": "Add criterion",
+        "remove": "Remove {key}",
+        "toggle": "{key}, {direction}. Change the direction.",
+        "asc": "ascending",
+        "desc": "descending",
+        "keys": {
+          "due": "Due date",
+          "importance": "Importance",
+          "room": "Room",
+          "minutes": "Duration"
+        }
+      }
+    },
     "history": { "title": "History" },
     "settings": {
       "title": "Settings",

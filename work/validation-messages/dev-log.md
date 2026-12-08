@@ -60,7 +60,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: trailing comments on the general branches ("409, 404, other 400s, network") moved to their own line above, to keep lines short after the longer call; the delete-dialog reload object has `type: "error"` (critique suggestion); `REASONS` kept exported as the plan says
 - Tests: T4 `RoomView.spec.js`: rename 404 → `rooms.form.error.save` + `errors.notFound`; T5 same file: chore create 500 → `rooms.chore.form.error.save` + `errors.server`, API text absent; T6 `TodayView.spec.js`: Done rejects `ApiError(0)` → `today.error.complete` + `errors.network`; T7 `SettingsView.spec.js`: save 401 → `save-error` is `saveError` + `errors.session`; T8 `RoomsView.spec.js`: create 400 with `fields.type` → `rooms.form.error.save` + `errors.invalid`; T9 `RoomView.spec.js` rename 400 with `fields.name`: `errors.invalid` absent; T10 (`TodayView` 409 → exactly `alreadyRecorded.today`) unchanged and passing. Exact-text expectations changed as listed in the plan: `TodayView.spec.js` Done, Undo (×2) and `room-error`; `SignInView.spec.js` (now `auth.error.profile` + `errors.server`, test renamed to say so); `OnboardingView.spec.js` (`onboarding.error.create` + `errors.conflict`)
 - Review focus: the R9 branches (409 on plain deletes, 409 on completion, 404 in the stores) are untouched; `failure?.fields?.minutes` now also matches a non-`ApiError` with `fields`, which no code throws; `undoAll` rejects with a plain `Error`, so a failed room Undo always shows `errors.server` (plan risk)
-- Deviation from the plan: Step 6 has no commit of its own: its test updates belong to the steps whose behavior changed them (GIT-3: the suite passes after every commit)
+- Deviation from the plan: size: the plan estimated about 120 changed lines; the 18 production files (`git diff --numstat main...HEAD`, without tests and locales) have 200 added and 67 removed lines, still within the 300-line budget. Step 6 has no commit of its own: its test updates belong to the steps whose behavior changed them (GIT-3: the suite passes after every commit)
 
 ## Commands
 
@@ -75,7 +75,7 @@ The API suite was not run: no file in `api/` changed (plan).
 
 ## Notes for testing
 
-- Production code: 18 files (1 new), about 200 added and 60 removed lines; 12 locale files (2 new).
+- Production code: 18 files (1 new), 200 added and 67 removed lines; 12 locale files (2 new).
 - Start the API and web app (`AGENTS.md` start) with the emulators. To see each reason: stop the API (network → "could not be reached"), send an invalid value past the client checks (invalid), let the ID token expire or remove it (session), open another household's room ID (forbidden/not found), add an appliance type the room already has from a stale page (conflict), make the API answer 500 (server).
 - Check both languages with the switcher; each message is the place's sentence followed by the reason.
 - A 401 only shows the session sentence; sign-out and redirect come with `session-expired-redirect`.

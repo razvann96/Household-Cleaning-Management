@@ -75,18 +75,18 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 ## Increment 8: plan step "8. Rules tests" (with the dev dependencies)
 
-- Commit: `ac03a6b` test(rules): check member reads and denied paths with the rules unit-testing library
+- Commits: `ac03a6b` test(rules): check member reads and denied paths with the rules unit-testing library; `2415022` test(rules): read an unseeded catalog document in the denied-paths test
 - Changes: `api/package.json`, `api/package-lock.json`: dev deps `@firebase/rules-unit-testing` ^6.0.0, `firebase` ^13.4.0; `api/test/firestore-rules-members.test.js`: T1–T3
-- Decisions: `catalog/*` of the plan is the real top-level `catalogRoomTypes/*` (`api/src/db/catalog.js`), `users/{uid}` is top-level; `setLogLevel("error")` silences the SDK's warning on every denied write
-- Tests: T1: a member's `get` of a chore, the chores list and the `doneAt >=` completions query succeed and return the seeded documents; T2: a non-member and a signed-out context fail on both queries; T3: a member's `set` on a chore and a completion, and reads of the household, `stats/2026-12`, `users/{uid}`, `catalogRoomTypes/kitchen`, fail
+- Decisions: `catalog/*` of the plan is the real top-level `catalogRoomTypes/*` (`api/src/db/catalog.js`), `users/{uid}` is top-level; `setLogLevel("error")` silences the SDK's warning on every denied write. The second commit stops seeding `catalogRoomTypes/kitchen` (other test files use the catalog in the same project, TEST-4) and reads the unseeded `catalogRoomTypes/<the test's household ID>` instead: a denial needs no document
+- Tests: T1: a member's `get` of a chore, the chores list and the `doneAt >=` completions query succeed and return the seeded documents; T2: a non-member and a signed-out context fail on both queries; T3: a member's `set` on a chore and a completion, and reads of the household, `stats/2026-12`, `users/{uid}` and a catalog document, fail
 - Review focus: a unique `rules-<uuid>` household, no `clearFirestore()` (TEST-4), `cleanup()` in `after`
-- Deviation from the plan: none. Note: the two dev deps bring 5 new high `npm audit` findings (`@grpc/grpc-js`, `@opentelemetry/core`, dev only; main had 14, now 19); `npm audit --omit=dev` reports 0
+- Deviation from the plan: none. Note: the two dev deps bring 5 new high `npm audit` findings, all in the `@grpc/grpc-js` chain (`@grpc/grpc-js`, `@firebase/firestore`, `@firebase/firestore-compat`, `firebase`, `@firebase/rules-unit-testing`); main had 14, the branch 19, all dev only; `npm audit --omit=dev` reports 0
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test` | 158 passed, 0 failed |
+| test: `npm --prefix api test` | 158 passed, 0 failed (one earlier run hung in the existing `seed-demo.test.js` and was stopped after 10 min; the rerun passed in 15 s) |
 | test: `npm --prefix web run test:unit -- --run` | 241 passed, 0 failed |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` with both emulator variables set | built; `getAppDb` compiles to `getFirestore(app)` with no emulator call; the `connectFirestoreEmulator` text left in `dist` is the SDK's own function body, and the host appears only in the inlined `import.meta.env` (as the Auth host already did) |

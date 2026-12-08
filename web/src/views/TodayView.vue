@@ -7,12 +7,14 @@ import BaseState from "@/components/BaseState.vue";
 import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
+import { useLivePlan } from "@/livePlan.js";
 import { completionBody, noticeOf } from "@/planActions.js";
 import { roomNotice } from "@/roomCheckoff.js";
 import { usePlanStore } from "@/stores/plan.js";
 
 const { t, locale } = useI18n();
 const plan = usePlanStore();
+const { status: liveStatus } = useLivePlan(); // a top-level ref, so the template unwraps it
 
 const message = ref(null); // { type: "error" | "info", key, reason? }
 // What Undo takes back and the notice names: { completion, action, until } or a room's { room, answer }.
@@ -121,6 +123,17 @@ async function onUndo() {
       </v-btn>
     </template>
     <template v-else>
+      <!-- Text only, no touch target: it says whether other sessions' changes arrive (R8). -->
+      <v-chip
+        v-if="liveStatus !== 'off'"
+        size="small"
+        variant="tonal"
+        :color="liveStatus === 'live' ? 'success' : 'warning'"
+        class="mb-4 mr-2"
+        data-testid="live-chip"
+      >
+        {{ t(liveStatus === "live" ? "today.live.on" : "today.live.paused") }}
+      </v-chip>
       <v-btn
         variant="tonal"
         min-height="44"

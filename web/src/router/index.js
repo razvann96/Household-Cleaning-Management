@@ -23,6 +23,12 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/chores",
+    name: "chores",
+    component: () => import("../views/ChoresView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/history",
     name: "history",
     component: () => import("../views/HistoryView.vue"),

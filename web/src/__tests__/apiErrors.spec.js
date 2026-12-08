@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/http.js";
-import { reasonOf } from "@/apiErrors.js";
+import { REASONS, reasonOf } from "@/apiErrors.js";
+import en from "@/i18n/locales/errors/en.json";
+import ro from "@/i18n/locales/errors/ro.json";
 
 describe("apiErrors", () => {
+  it.each(REASONS)("has a Romanian and an English sentence for %s", (name) => {
+    expect(ro.errors[name]).toMatch(/\S/);
+    expect(en.errors[name]).toMatch(/\S/);
+  });
+
   it.each([
     [new ApiError(0, "Network request failed"), "errors.network"],
     [new ApiError(400, "Invalid"), "errors.invalid"],

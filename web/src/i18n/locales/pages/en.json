@@ -28,7 +28,7 @@
         "saved": "Saved.",
         "retry": "Try again",
         "loadError": "Your preferences could not be loaded.",
-        "saveError": "Your preferences could not be saved. Try again.",
+        "saveError": "Your preferences could not be saved.",
         "languageError": "The language could not be saved to your profile.",
         "errors": {
           "minutes": "Give whole minutes from 0 to 600.",

@@ -7,6 +7,7 @@
     "error": {
       "popup": "The Google window was closed or blocked. Please try again.",
       "failed": "Sign-in failed. Please try again.",
+      "profile": "Sign-in failed: your profile could not be saved.",
       "signOut": "Sign-out failed. Please try again."
     }
   }

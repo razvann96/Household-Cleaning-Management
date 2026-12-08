@@ -1,6 +1,6 @@
 {
   "rooms": {
-    "error": { "load": "The rooms could not be loaded. Try again later." },
+    "error": { "load": "The rooms could not be loaded." },
     "empty": "There are no rooms in this household yet.",
     "noAppliances": "No appliances in this room.",
     "noChores": "No chores in this room.",
@@ -24,7 +24,7 @@
         "title": "Delete {title}?",
         "message": "The chore will be deleted. Its history of completions stays.",
         "confirm": "Delete chore",
-        "error": "The chore could not be deleted. Try again later."
+        "error": "The chore could not be deleted."
       },
       "form": {
         "addTitle": "Add a chore",
@@ -68,7 +68,7 @@
           "notify": "Pick never, daily digest or push.",
           "applianceType": "Pick an appliance of this room or none.",
           "dueOn": "Pick a day from today to 2 years ahead.",
-          "save": "The chore could not be saved. Try again later."
+          "save": "The chore could not be saved."
         }
       }
     },
@@ -91,13 +91,13 @@
         "renameTitle": "Rename appliance",
         "type": "Appliance type",
         "name": "Appliance name",
-        "error": "The appliance could not be saved. Try again later."
+        "error": "The appliance could not be saved."
       },
       "delete": {
         "title": "Delete {name}?",
         "message": "The appliance has no chores. | Its {n} chore will be deleted too. | Its {n} chores will be deleted too.",
         "confirm": "Delete appliance | Delete appliance and {n} chore | Delete appliance and {n} chores",
-        "error": "The appliance could not be deleted. Try again later."
+        "error": "The appliance could not be deleted."
       }
     },
     "form": {
@@ -109,7 +109,7 @@
       "cancel": "Cancel",
       "error": {
         "name": "The name must have between 1 and 60 characters.",
-        "save": "The room could not be saved. Try again later."
+        "save": "The room could not be saved."
       }
     },
     "delete": {
@@ -117,7 +117,7 @@
       "message": "The room has no chores. | Its {n} chore will be deleted too. | Its {n} chores will be deleted too.",
       "confirm": "Delete room | Delete room and {n} chore | Delete room and {n} chores",
       "cancel": "Cancel",
-      "error": "The room could not be deleted. Try again later."
+      "error": "The room could not be deleted."
     }
   }
 }

@@ -7,6 +7,7 @@
     "error": {
       "popup": "Fereastra Google s-a închis sau a fost blocată. Încearcă din nou.",
       "failed": "Autentificarea nu a reușit. Încearcă din nou.",
+      "profile": "Autentificarea nu a reușit: profilul tău nu a putut fi salvat.",
       "signOut": "Ieșirea nu a reușit. Încearcă din nou."
     }
   }

@@ -1,7 +1,7 @@
 {
   "rooms": {
     "error": {
-      "load": "Camerele nu au putut fi încărcate. Încearcă din nou mai târziu."
+      "load": "Camerele nu au putut fi încărcate."
     },
     "empty": "Nu există încă nicio cameră în această locuință.",
     "noAppliances": "Niciun aparat în această cameră.",
@@ -26,7 +26,7 @@
         "title": "Ștergi {title}?",
         "message": "Treaba va fi ștearsă. Istoricul ei de realizări rămâne.",
         "confirm": "Șterge treaba",
-        "error": "Treaba nu a putut fi ștearsă. Încearcă din nou mai târziu."
+        "error": "Treaba nu a putut fi ștearsă."
       },
       "form": {
         "addTitle": "Adaugă o treabă",
@@ -70,7 +70,7 @@
           "notify": "Alege niciodată, rezumat zilnic sau push.",
           "applianceType": "Alege un aparat din această cameră sau niciunul.",
           "dueOn": "Alege o zi de azi până peste cel mult 2 ani.",
-          "save": "Treaba nu a putut fi salvată. Încearcă din nou mai târziu."
+          "save": "Treaba nu a putut fi salvată."
         }
       }
     },
@@ -93,13 +93,13 @@
         "renameTitle": "Redenumește aparatul",
         "type": "Tipul aparatului",
         "name": "Numele aparatului",
-        "error": "Aparatul nu a putut fi salvat. Încearcă din nou mai târziu."
+        "error": "Aparatul nu a putut fi salvat."
       },
       "delete": {
         "title": "Ștergi {name}?",
         "message": "Aparatul nu are treburi. | Treaba lui va fi ștearsă și ea. | Cele {n} treburi ale lui vor fi șterse și ele.",
         "confirm": "Șterge aparatul | Șterge aparatul și {n} treabă | Șterge aparatul și {n} treburi",
-        "error": "Aparatul nu a putut fi șters. Încearcă din nou mai târziu."
+        "error": "Aparatul nu a putut fi șters."
       }
     },
     "form": {
@@ -111,7 +111,7 @@
       "cancel": "Renunță",
       "error": {
         "name": "Numele trebuie să aibă între 1 și 60 de caractere.",
-        "save": "Camera nu a putut fi salvată. Încearcă din nou mai târziu."
+        "save": "Camera nu a putut fi salvată."
       }
     },
     "delete": {
@@ -119,7 +119,7 @@
       "message": "Camera nu are treburi. | Treaba ei va fi ștearsă și ea. | Cele {n} treburi ale ei vor fi șterse și ele.",
       "confirm": "Șterge camera | Șterge camera și {n} treabă | Șterge camera și {n} treburi",
       "cancel": "Renunță",
-      "error": "Camera nu a putut fi ștearsă. Încearcă din nou mai târziu."
+      "error": "Camera nu a putut fi ștearsă."
     }
   }
 }

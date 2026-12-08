@@ -1,4 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { dayKey, startOfDay } from "../dates.js";
 import { getDb } from "./firestore.js";
 import {
@@ -19,6 +19,8 @@ export const MAX_ROOMS = 30;
 // Bounds the time zone change transaction (10 MiB, 270 s), the in-memory chore reads (D28) and the
 // daily plan.
 export const MAX_CHORES = 400;
+// The history filters and the completion fields they compare; only the store knows the layout.
+const FILTER_FIELDS = { roomId: "room.id", choreId: "chore.id", uid: "by.uid" };
 const DATE_FIELDS = ["nextDueAt", "lastDoneAt"];
 
 // Explicit pick: memberIds is an internal index and never leaves this module (API-9).
@@ -649,6 +651,38 @@ export function createHouseholdStore(projectId) {
         .where("doneAt", "<", to)
         .get();
       return snapshot.docs.map((doc) => toCompletionRecord(doc.id, doc.data()));
+    },
+    // Newest first, ties by document ID, so equal doneAt values never repeat or skip across pages
+    // (R1, R2). One document more than `limit` tells whether a next page exists. A filter on a copy
+    // needs a composite index with doneAt (firestore.indexes.json, R7); the emulator does not enforce it.
+    async listCompletions(householdId, { limit, after, filter }) {
+      let query = household(householdId).collection("completions");
+      if (filter) {
+        query = query.where(FILTER_FIELDS[filter.name], "==", filter.value);
+      }
+      query = query
+        .orderBy("doneAt", "desc")
+        .orderBy(FieldPath.documentId(), "desc");
+      if (after) {
+        query = query.startAfter(after.doneAt, after.id);
+      }
+      const { docs } = await query.limit(limit + 1).get();
+      return {
+        completions: docs
+          .slice(0, limit)
+          .map((doc) => toCompletionRecord(doc.id, doc.data())),
+        hasMore: docs.length > limit,
+      };
+    },
+    // One completion; null when it does not exist.
+    async getCompletion(householdId, completionId) {
+      const snapshot = await household(householdId)
+        .collection("completions")
+        .doc(completionId)
+        .get();
+      return snapshot.exists
+        ? toCompletionRecord(snapshot.id, snapshot.data())
+        : null;
     },
     // Deletes the household with all its subcollections, then writes it again; for the demo seed.
     // Records carry their document ID in `id`; Dates are stored as Timestamps.

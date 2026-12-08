@@ -81,6 +81,7 @@ Size: 367 changed lines in `api/src` (306 without comments and blank lines) in 6
 | --- | --- |
 | test: `npm --prefix api test` | 171 passed, 0 failed (13 new) |
 | lint: `npm --prefix api run lint` | no problems |
+| manual: app with `logRequests` on, `GET /api/invites/<43 chars>` and `POST /API/Invites/<43 chars>/accept` without a bearer | logged `GET /api/invites/:token 401 3.232 ms - 35` and `POST /API/Invites/:token/accept 401 …`; no token in the log |
 
 The web side did not change, so its build, tests and lint were not run.
 

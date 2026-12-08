@@ -13,6 +13,8 @@ import { buildCompletion, buildRoomCompletions } from "../completions.js";
 import { addDays, dayKey, dueState, startOfDay } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
+import { MAX_INVITES } from "../db/invites.js";
+import { createToken } from "../invites.js";
 import { requireRole } from "../middleware/roles.js";
 import { buildPlan } from "../plan.js";
 import {
@@ -37,7 +39,8 @@ const DUE_VALUES = ["overdue", "today", "upcoming"];
 const NAMES = { ro: ro.catalog, en: en.catalog };
 const TEMPLATE_IDS = catalog.templates.map(({ id }) => id);
 const ROOM_TYPES = catalog.roomTypes.map(({ id }) => id);
-const CONFLICTS = {
+// Exported for the invites router, so the profile message has one source.
+export const CONFLICTS = {
   profile: "Create your profile first (PUT /api/me)",
   limit: `You already own ${MAX_OWNED} households`,
 };
@@ -92,7 +95,12 @@ function requireMember(householdStore) {
   };
 }
 
-export function createHouseholdsRouter({ householdStore, userStore, now }) {
+export function createHouseholdsRouter({
+  householdStore,
+  userStore,
+  inviteStore,
+  now,
+}) {
   const router = Router();
 
   router.param("householdId", requireMember(householdStore));
@@ -124,6 +132,14 @@ export function createHouseholdsRouter({ householdStore, userStore, now }) {
     const day = completionId.slice(-10);
     if (!isDay(day) || completionId !== `${req.params.choreId}--${day}`) {
       return res.status(404).json({ error: "Completion not found" });
+    }
+    next();
+  });
+
+  // Runs after requireMember, like roomId (SEC-5, SEC-9).
+  router.param("inviteId", (req, res, next, inviteId) => {
+    if (!ID_PATTERN.test(inviteId)) {
+      return res.status(404).json({ error: "Invite not found" });
     }
     next();
   });
@@ -180,6 +196,54 @@ export function createHouseholdsRouter({ householdStore, userStore, now }) {
     }
     res.json(household);
   });
+
+  // Only the owner manages invite links. No body is read. The token is returned once, here; the
+  // store keeps only its hash. Location is the DELETE address: there is no GET for one invite.
+  router.post(
+    "/:householdId/invites",
+    requireRole("owner"),
+    async (req, res) => {
+      const { householdId } = req.params;
+      const { uid } = req.user;
+      const { token, tokenHash } = createToken();
+      const result = await inviteStore.createInvite({
+        householdId,
+        createdBy: { uid, name: res.locals.household.members[uid].name },
+        tokenHash,
+        now: now(),
+      });
+      if (result.conflict) {
+        return res.status(409).json({
+          error: `A household has at most ${MAX_INVITES} active invites`,
+        });
+      }
+      const { id, expiresAt } = result.invite;
+      res
+        .status(201)
+        .location(`/api/households/${householdId}/invites/${id}`)
+        .json({ id, token, expiresAt });
+    },
+  );
+
+  router.get(
+    "/:householdId/invites",
+    requireRole("owner"),
+    async (req, res) => {
+      res.json(await inviteStore.listInvites(req.params.householdId, now()));
+    },
+  );
+
+  router.delete(
+    "/:householdId/invites/:inviteId",
+    requireRole("owner"),
+    async (req, res) => {
+      const { householdId, inviteId } = req.params;
+      if (!(await inviteStore.deleteInvite(householdId, inviteId))) {
+        return res.status(404).json({ error: "Invite not found" });
+      }
+      res.status(204).end();
+    },
+  );
 
   router.get("/:householdId/rooms", async (req, res) => {
     res.json(await householdStore.listRooms(req.params.householdId));

@@ -4,18 +4,26 @@ import morgan from "morgan";
 import { createCatalogStore } from "./db/catalog.js";
 import { pingDatabase } from "./db/firestore.js";
 import { createHouseholdStore } from "./db/households.js";
+import { createInviteStore } from "./db/invites.js";
 import { createUserStore } from "./db/users.js";
+import { redactInviteUrl } from "./invites.js";
 import { authenticate } from "./middleware/auth.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { createCatalogRouter } from "./routes/catalog.js";
 import { createHealthRouter } from "./routes/health.js";
 import { createHouseholdsRouter } from "./routes/households.js";
+import { createInvitesRouter } from "./routes/invites.js";
 import { createMeRouter } from "./routes/me.js";
 
 const READY_TIMEOUT_MS = 3000;
 
-// checkDatabase, readyTimeoutMs, householdStore, userStore and now exist for tests; the server passes
-// only the project ID.
+// The fields of morgan's "dev" format, without colours, with invite tokens replaced (SEC-10).
+morgan.token("safe-url", (req) => redactInviteUrl(req.originalUrl));
+const LOG_FORMAT =
+  ":method :safe-url :status :response-time ms - :res[content-length]";
+
+// checkDatabase, readyTimeoutMs, householdStore, userStore, inviteStore and now exist for tests;
+// the server passes only the project ID.
 export function createApp({
   logRequests = true,
   firebaseProjectId = null,
@@ -23,6 +31,7 @@ export function createApp({
   readyTimeoutMs = READY_TIMEOUT_MS,
   householdStore = createHouseholdStore(firebaseProjectId),
   userStore = createUserStore(firebaseProjectId),
+  inviteStore = createInviteStore(firebaseProjectId),
   now = () => new Date(),
 } = {}) {
   const app = express();
@@ -31,7 +40,7 @@ export function createApp({
   // First, so that 404, 413 and 500 responses carry the security headers too.
   app.use(helmet());
   if (logRequests) {
-    app.use(morgan("dev"));
+    app.use(morgan(LOG_FORMAT));
   }
   app.use(express.json({ limit: "100kb" }));
 
@@ -47,7 +56,12 @@ export function createApp({
   app.use(
     "/api/households",
     requireAuth,
-    createHouseholdsRouter({ householdStore, userStore, now }),
+    createHouseholdsRouter({ householdStore, userStore, inviteStore, now }),
+  );
+  app.use(
+    "/api/invites",
+    requireAuth,
+    createInvitesRouter({ inviteStore, now }),
   );
 
   app.use(notFound);

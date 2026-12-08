@@ -14,6 +14,8 @@ const toDate = (timestamp) => timestamp?.toDate() ?? null;
 export const MAX_BATCH = 500;
 const SUBCOLLECTIONS = ["rooms", "chores", "completions"];
 export const MAX_OWNED = 10;
+// Bounds the members map, read with every household.
+export const MAX_MEMBERS = 10;
 // Bounds the rooms list; the chores are bounded by MAX_CHORES.
 export const MAX_ROOMS = 30;
 // Bounds the time zone change transaction (10 MiB, 270 s), the in-memory chore reads (D28) and the
@@ -33,10 +35,41 @@ function toHousehold(id, { name, timezone, ownerId, members }) {
 const reanchor = (timestamp, fromZone, toZone) =>
   startOfDay(dayKey(timestamp.toDate(), fromZone), toZone);
 
+const householdRef = (projectId, householdId) =>
+  getDb(projectId).collection("households").doc(householdId);
+
+// For other stores, so only this module knows the households collection (DATA-1). The stored data,
+// memberIds included, or null; callers never send it to a client (API-9).
+export async function readHouseholdInTransaction(tx, projectId, householdId) {
+  const snapshot = await tx.get(householdRef(projectId, householdId));
+  return snapshot.exists ? snapshot.data() : null;
+}
+
+export async function readHousehold(projectId, householdId) {
+  const snapshot = await householdRef(projectId, householdId).get();
+  return snapshot.exists ? snapshot.data() : null;
+}
+
+// A FieldPath, not a dotted string, so a uid is never read as a path.
+export function addMemberInTransaction(
+  tx,
+  projectId,
+  householdId,
+  uid,
+  member,
+) {
+  tx.update(
+    householdRef(projectId, householdId),
+    new FieldPath("members", uid),
+    member,
+    "memberIds",
+    FieldValue.arrayUnion(uid),
+  );
+}
+
 // getDb runs inside each method, not here, so an app without a project ID still starts (D20).
 export function createHouseholdStore(projectId) {
-  const household = (householdId) =>
-    getDb(projectId).collection("households").doc(householdId);
+  const household = (householdId) => householdRef(projectId, householdId);
   // The chores of a room, found by their copy of it (single-field index, automatic); only the refs
   // and the given fields.
   const roomChores = (householdId, roomId, ...fields) =>

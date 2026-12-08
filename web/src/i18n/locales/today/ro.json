@@ -8,6 +8,10 @@
     "noneFits": "Nicio treabă nu încape în timpul rămas azi.",
     "retry": "Încearcă din nou",
     "undo": "Anulează",
+    "live": {
+      "on": "Actualizat live",
+      "paused": "Actualizări oprite"
+    },
     "notice": {
       "done": "{title}: gata",
       "partial": "{title}: făcută parțial",

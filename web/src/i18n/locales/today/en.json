@@ -8,6 +8,10 @@
     "noneFits": "No chore fits the time left today.",
     "retry": "Try again",
     "undo": "Undo",
+    "live": {
+      "on": "Live",
+      "paused": "Updates paused"
+    },
     "notice": {
       "done": "{title} done",
       "partial": "{title}: partly done",

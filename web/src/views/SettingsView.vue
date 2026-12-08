@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { get } from "@/api/http.js";
+import { reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import {
@@ -117,6 +118,7 @@ onMounted(async () => {
         <BaseState
           type="error"
           :message="t('pages.settings.preferences.loadError')"
+          :reason="reasonOfStatus(household.errorStatus)"
         />
         <v-btn
           color="primary"

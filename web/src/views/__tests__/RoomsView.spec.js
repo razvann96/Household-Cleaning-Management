@@ -10,6 +10,7 @@ import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/rooms/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
@@ -131,8 +132,21 @@ describe("RoomsView", () => {
     const wrapper = await mountView();
     await flushPromises();
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(en.rooms.error.load);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${en.rooms.error.load} ${enErrors.errors.server}`,
+    );
     expect(wrapper.text()).not.toContain("internal secret detail");
+  });
+
+  it("says why the rooms could not be loaded: a 403 shows the forbidden reason", async () => {
+    get.mockRejectedValue(new ApiError(403, "Forbidden"));
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${en.rooms.error.load} ${enErrors.errors.forbidden}`,
+    );
   });
 
   it("offers Add room with no rooms and suggests the picked type's name", async () => {

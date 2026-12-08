@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { reasonOfStatus } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
 import {
   defaultTicks,
@@ -117,7 +118,11 @@ async function save() {
       <v-card-text>
         <BaseState v-if="loading" type="loading" />
         <template v-else-if="chores.state === 'error'">
-          <BaseState type="error" :message="t('today.room.loadError')" />
+          <BaseState
+            type="error"
+            :message="t('today.room.loadError')"
+            :reason="reasonOfStatus(chores.errorStatus)"
+          />
           <v-btn
             min-height="44"
             data-testid="room-retry"

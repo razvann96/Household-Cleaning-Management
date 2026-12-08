@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ApiError } from "@/api/http.js";
+import { reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import PlanRow from "@/components/PlanRow.vue";
@@ -111,7 +112,11 @@ async function onUndo() {
   <BasePage :title="t('pages.today.title')">
     <BaseState v-if="loading" type="loading" />
     <template v-else-if="plan.state === 'error'">
-      <BaseState type="error" :message="t('today.error.load')" />
+      <BaseState
+        type="error"
+        :message="t('today.error.load')"
+        :reason="reasonOfStatus(plan.errorStatus)"
+      />
       <v-btn min-height="44" data-testid="plan-retry" @click="plan.load()">
         {{ t("today.retry") }}
       </v-btn>

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { ApiError, get } from "@/api/http.js";
+import { reasonOf } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import { useChoresStore } from "@/stores/chores.js";
@@ -20,6 +21,7 @@ const chores = useChoresStore();
 
 const templates = ref([]);
 const loadState = ref("loading"); // loading | loaded | error
+const loadReason = ref(""); // the reason key of a failed templates load
 const selected = ref(null);
 const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
@@ -38,7 +40,8 @@ onMounted(async () => {
       (a, b) => a.roomTypes.length - b.roomTypes.length,
     );
     loadState.value = "loaded";
-  } catch {
+  } catch (error) {
+    loadReason.value = reasonOf(error);
     loadState.value = "error";
   }
 });
@@ -107,6 +110,7 @@ async function submit() {
       v-else-if="loadState === 'error'"
       type="error"
       :message="t('onboarding.error.templates')"
+      :reason="loadReason"
     />
     <template v-else>
       <v-row>

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { reasonOfStatus } from "@/apiErrors.js";
 import { applianceLabel } from "@/applianceLabel.js";
 import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
@@ -37,6 +38,12 @@ const loading = computed(
     (leaving.value && !room.value),
 );
 const failed = computed(() => states.value.includes("error"));
+// The rooms failure first: without the rooms the page has nothing to show.
+const failReason = computed(() =>
+  reasonOfStatus(
+    rooms.state === "error" ? rooms.errorStatus : chores.errorStatus,
+  ),
+);
 const notFound = computed(
   () =>
     states.value.every((state) => state === "loaded") &&
@@ -83,6 +90,7 @@ function openDelete(appliance) {
       v-else-if="failed"
       type="error"
       :message="t('rooms.error.load')"
+      :reason="failReason"
     />
     <template v-else-if="notFound">
       <BaseState type="empty" :message="t('rooms.notFound.message')" />

@@ -12,6 +12,7 @@ import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { ApiError, del, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import { formatDay } from "@/planActions.js";
+import roErrors from "@/i18n/locales/errors/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import roRooms from "@/i18n/locales/rooms/ro.json";
 import en from "@/i18n/locales/today/en.json";
@@ -245,7 +246,9 @@ describe("TodayView", () => {
       .mockResolvedValue(PLAN);
     const wrapper = await mountToday();
 
-    expect(wrapper.get('[role="alert"]').text()).toBe(ro.today.error.load);
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      `${ro.today.error.load} ${roErrors.errors.server}`,
+    );
     await click(wrapper.get('[data-testid="plan-retry"]'));
 
     expect(get).toHaveBeenCalledTimes(2);

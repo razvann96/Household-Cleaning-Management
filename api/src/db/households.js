@@ -714,6 +714,27 @@ export function createHouseholdStore(projectId) {
         hasMore: docs.length > limit,
       };
     },
+    // The member's own completions, newest first; served by the by.uid + doneAt composite index.
+    async listMemberCompletions(householdId, uid) {
+      const { docs } = await household(householdId)
+        .collection("completions")
+        .where("by.uid", "==", uid)
+        .orderBy("doneAt", "desc")
+        .get();
+      return docs.map((doc) => toCompletionRecord(doc.id, doc.data()));
+    },
+    // Only the member's entry of each month's minutes map: a FieldPath mask, so other members'
+    // minutes are never read (API-9); a month without the uid comes back empty and is dropped.
+    // Months in document-ID order (YYYY-MM, oldest first); a stored 0 (after an undo) is kept.
+    async listMemberMinutes(householdId, uid) {
+      const { docs } = await household(householdId)
+        .collection("stats")
+        .select(new FieldPath("minutes", uid))
+        .get();
+      return docs
+        .map((doc) => ({ month: doc.id, minutes: doc.data().minutes?.[uid] }))
+        .filter(({ minutes }) => typeof minutes === "number");
+    },
     // One completion; null when it does not exist.
     async getCompletion(householdId, completionId) {
       const snapshot = await household(householdId)

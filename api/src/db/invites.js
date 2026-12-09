@@ -75,6 +75,21 @@ export function createInviteStore(projectId) {
         )
         .map((doc) => toInvite(doc.id, doc.data()));
     },
+    // Every invite the user created, expired ones included (they are the user's data), newest first.
+    // One equality on a map field: served by the automatic single-field index. householdId only
+    // for grouping by the caller; tokenHash never leaves this module.
+    async listInvitesByCreator(uid) {
+      const { docs } = await invites().where("createdBy.uid", "==", uid).get();
+      return docs
+        .sort(
+          (a, b) =>
+            b.get("createdAt").toMillis() - a.get("createdAt").toMillis(),
+        )
+        .map((doc) => ({
+          householdId: doc.get("householdId"),
+          ...toInvite(doc.id, doc.data()),
+        }));
+    },
     // null when the invite does not exist or belongs to another household.
     async deleteInvite(householdId, inviteId) {
       const ref = invites().doc(inviteId);

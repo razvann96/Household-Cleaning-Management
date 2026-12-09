@@ -28,8 +28,8 @@ const SEARCH_DAYS = 731;
 // The first rule day strictly after `day`, never before `since`, in a whole period a multiple of
 // INTERVAL from the anchor's (as rrule counts INTERVAL from dtstart, weeks from Monday); null when none
 // in 731 days, where rrule would walk to the year 9999 (SEC-9). Without `since` (catalog and seed
-// rules, all INTERVAL 1) the anchor is the day itself.
-function nextOccurrenceDay({ rule, since }, day) {
+// rules, all INTERVAL 1) the anchor is the day itself. Exported for the calendar's projection.
+export function nextOccurrenceDay({ rule, since }, day) {
   const allowed = parseRule(rule);
   if (allowed === null) {
     throw new Error(`Stored rule outside the allow-list: ${rule}`);

@@ -9,6 +9,7 @@ import {
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
+import { projectDue, withDay } from "../calendar.js";
 import { buildCompletion, buildRoomCompletions } from "../completions.js";
 import { addDays, dayKey, dueState, startOfDay } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
@@ -17,6 +18,7 @@ import { MAX_INVITES } from "../db/invites.js";
 import { createToken } from "../invites.js";
 import { requireRole } from "../middleware/roles.js";
 import { buildPlan } from "../plan.js";
+import { parseCalendarQuery } from "../validation/calendar.js";
 import {
   isDay,
   parseCreateChoreBody,
@@ -544,6 +546,42 @@ export function createHouseholdsRouter({
         },
       }),
     );
+  });
+
+  // The household's calendar over [from, to]: due days from today on, completions up to today (R1).
+  // The query is checked before any chore or completion is read; requireMember has read only the
+  // household, whose zone gives today (SEC-9).
+  router.get("/:householdId/calendar", async (req, res) => {
+    const { timezone } = res.locals.household;
+    const today = dayKey(now(), timezone); // one instant for the whole answer
+    const parsed = parseCalendarQuery(req.query, today);
+    if (parsed.fields) {
+      return res
+        .status(400)
+        .json({ error: "Invalid query", fields: parsed.fields });
+    }
+    const { from, to } = parsed.value;
+    const { householdId } = req.params;
+    const lastDone = to < today ? to : today;
+    // Each read runs only when its part of the range exists; windows end at the next local midnight.
+    const [chores, completions] = await Promise.all([
+      to >= today ? householdStore.listChores(householdId) : [],
+      from <= lastDone
+        ? householdStore.listCompletionsBetween(
+            householdId,
+            startOfDay(from, timezone),
+            startOfDay(addDays(lastDone, 1), timezone),
+          )
+        : [],
+    ]);
+    res.json({
+      from,
+      to,
+      timezone,
+      today,
+      due: projectDue({ chores, from, to, today, timezone }),
+      done: withDay(completions, timezone),
+    });
   });
 
   // Any member writes chores, as rooms and appliances (D60).

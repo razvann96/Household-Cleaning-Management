@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:unit": "vitest",
+    "test:e2e": "npm --prefix ../api exec -- firebase emulators:exec --only firestore,auth,storage --project demo-household-cleaning \"npx playwright test\"",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint .",
     "lint:eslint": "eslint .",
@@ -25,6 +26,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.2",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vitest/eslint-plugin": "^1.6.27",

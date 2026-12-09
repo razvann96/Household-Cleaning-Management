@@ -56,7 +56,9 @@ export default defineConfig({
         VITE_FIREBASE_API_KEY: "demo-key",
         VITE_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`,
         VITE_FIREBASE_PROJECT_ID: PROJECT,
-        VITE_FIREBASE_AUTH_EMULATOR_HOST: EMULATORS.auth,
+        // The same site as the app (localhost): headless Chromium stalls the emulator's helper
+        // iframe when it is cross-site (127.0.0.1), and the popup sign-in never completes.
+        VITE_FIREBASE_AUTH_EMULATOR_HOST: "localhost:9099",
         VITE_FIRESTORE_EMULATOR_HOST: EMULATORS.firestore,
       },
     },

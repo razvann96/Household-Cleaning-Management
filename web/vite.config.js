@@ -53,7 +53,12 @@ export default defineConfig({
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,
   },
-  server: { proxy: apiProxy },
+  server: {
+    proxy: apiProxy,
+    // The lazy views import Vuetify components through vuetify(); transforming them at start lets
+    // Vite find those dependencies before the first page, instead of reloading the open page.
+    warmup: { clientFiles: ["./src/views/*.vue"] },
+  },
   // The built app, with its service worker, talks to the local API.
   preview: { proxy: apiProxy },
 });

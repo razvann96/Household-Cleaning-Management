@@ -1,16 +1,16 @@
 ---
 task: pwa-install
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Installable PWA
 
 ## Summary
 
-Add `vite-plugin-pwa` 2.0.0 to the web build: a manifest, icons generated from the starter's `logo.svg`, and a Workbox `generateSW` worker that precaches only the app shell and never touches `/api/`. A `prompt`-type registration feeds an `UpdateSnackbar` in the shell. A small Pinia store catches `beforeinstallprompt` at app start, and an `InstallCard` on Onboarding and Settings shows an Install button, iOS steps or nothing.
+Add `vite-plugin-pwa` 2.0.0 to the web build: a manifest, icons generated from the starter's `logo.svg`, and a Workbox `generateSW` worker that precaches only the app shell and never touches `/api/`. A `prompt`-type registration feeds an `UpdateSnackbar` in the shell. A small Pinia store catches `beforeinstallprompt` at app start, and decides what to show (Install button, iOS steps or nothing); an `InstallCard` on Onboarding and a Settings "App" section render only when there is something to show.
 
 ## Context
 
@@ -31,12 +31,12 @@ Add `vite-plugin-pwa` 2.0.0 to the web build: a manifest, icons generated from t
 | 3 | `web/index.html` | modify | remove the hand-written favicon link (the plugin injects the head links) |
 | 4 | `web/public/logo.svg` | create | ported from the starter, the source of every icon |
 | 5 | `web/public/favicon.ico` | delete | replaced by the generated one |
-| 6 | `web/src/stores/install.js` | create | `useInstallStore` (caught prompt event, `listen`, `install`) and pure `installMode` |
+| 6 | `web/src/stores/install.js` | create | `useInstallStore` (caught prompt event, `mode`, `visible`, `listen`, `install`) and pure `installMode` |
 | 7 | `web/src/components/InstallCard.vue` | create | Install button, iOS steps or nothing |
 | 8 | `web/src/components/UpdateSnackbar.vue` | create | "New version available" + Reload |
 | 9 | `web/src/App.vue` | modify | call `install.listen()` in setup; render `<UpdateSnackbar />` |
 | 10 | `web/src/views/OnboardingView.vue` | modify | `<InstallCard />` under the intro |
-| 11 | `web/src/views/SettingsView.vue` | modify | new "App" section with `<InstallCard />` |
+| 11 | `web/src/views/SettingsView.vue` | modify | new "App" section with `<InstallCard />`, rendered only when `install.visible` |
 | 12 | `web/src/i18n/locales/install/{ro,en}.json` | create | the `install` texts |
 | 13 | `web/vitest.setup.js` | modify | global mock of `virtual:pwa-register/vue` (test file) |
 
@@ -88,6 +88,13 @@ export function installMode({ hasPrompt, userAgent, maxTouchPoints, standalone }
 
 export const useInstallStore = defineStore("install", () => {
   const promptEvent = shallowRef(null);
+  // Read once, when the store is created: these do not change during a visit (JS-9: `?.` for jsdom).
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches === true || navigator.standalone === true;
+  const env = { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0, standalone };
+  const mode = computed(() => installMode({ ...env, hasPrompt: Boolean(promptEvent.value) }));
+  // The card and the Settings section both hide on "installed" and "none" (R7).
+  const visible = computed(() => mode.value === "prompt" || mode.value === "ios");
   let listening = false;
   function listen(target = window) {
     if (listening) return; // App mounts once; the tests mount it many times
@@ -103,15 +110,15 @@ export const useInstallStore = defineStore("install", () => {
     promptEvent.value = null; // a prompt event can be used only once
     await event?.prompt();
   }
-  return { promptEvent, listen, install };
+  return { promptEvent, mode, visible, listen, install };
 });
 ```
 
-`standalone` is read in the card as `window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true`. With `?.`, jsdom and old browsers count as "not installed" (JS-9).
+`mode` and `visible` live in the store, not in the card, so that `SettingsView` can hide its whole "App" section with the card (critique C1). The environment is read when the store is first used, so a test sets `matchMedia` or the user agent before its first `useInstallStore(pinia)` call or mount. After `appinstalled`, the event is cleared and the card hides (mode `none`, or `ios` on Apple devices, where `appinstalled` does not fire).
 
 ### Step 4. InstallCard.vue
 
-`<script setup>`: `mode = computed(() => installMode({ hasPrompt: Boolean(store.promptEvent), userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0, standalone }))`, where `standalone` is computed once at setup. Template: `v-if="mode === 'prompt' || mode === 'ios'"` on a `v-card variant="outlined"`, `data-testid="install-card"`, with a title and an intro. Then either a `v-btn color="primary" min-height="44" data-testid="install-button" @click="store.install()"` or an `<ol data-testid="install-ios-steps">` with two translated steps (Share, then Add to Home Screen). About 45 lines. Every text comes from `t("install.…")` (VUE-5).
+`<script setup>`: `const store = useInstallStore()`. Template: `v-if="store.visible"` on a `v-card variant="outlined"`, `data-testid="install-card"`, with the title `install.cardTitle` and an intro. With `store.mode === 'prompt'`, show a `v-btn color="primary" min-height="44" data-testid="install-button" @click="store.install()"`; otherwise an `<ol data-testid="install-ios-steps">` with two translated steps (Share, then Add to Home Screen). About 40 lines. Every text comes from `t("install.…")` (VUE-5).
 
 ### Step 5. UpdateSnackbar.vue
 
@@ -121,11 +128,11 @@ export const useInstallStore = defineStore("install", () => {
 
 - `App.vue`: `const install = useInstallStore(); install.listen();` in setup, and `<UpdateSnackbar />` after `<v-main>` inside `<v-app>`.
 - `OnboardingView.vue`: `<InstallCard class="mb-4" />` after the intro paragraph.
-- `SettingsView.vue`: a `<section class="mb-6" data-testid="app-section">` with `<h2 class="text-h6 mb-2">{{ t("install.title") }}</h2>` and `<InstallCard />`, before "System status". About 6 lines: the page stays over VUE-1's 200-line limit, and TD-member-settings-ui-F1 keeps its follow-up (no split here).
+- `SettingsView.vue`: `const install = useInstallStore();` and a `<section v-if="install.visible" class="mb-6" data-testid="app-section">` with `<h2 class="text-h6 mb-2">{{ t("install.title") }}</h2>` and `<InstallCard />`, before "System status". Installed apps and browsers without an install path (desktop Firefox, Safari on a Mac) get no empty heading (R7, C1). About 8 lines: the page stays over VUE-1's 200-line limit, and TD-member-settings-ui-F1 keeps its follow-up (no split here).
 
 ### Step 7. Texts
 
-`locales/install/ro.json` and `en.json`, root key `install`: `title` (RO "Aplicația" / EN "App"), `intro` (install it to open from the home screen, in its own window), `button` ("Instalează" / "Install"), `ios.intro`, `ios.share` (tap Share, the square with an arrow), `ios.add` ("Adaugă pe ecranul principal" / "Add to Home Screen"), `update.message` ("Este disponibilă o versiune nouă" / "New version available"), `update.reload` ("Reîncarcă" / "Reload").
+`locales/install/ro.json` and `en.json`, root key `install`: `title` (Settings heading: RO "Aplicația" / EN "App"), `cardTitle` (RO "Instalează aplicația" / EN "Install the app"), `intro` (install it to open from the home screen, in its own window), `button` ("Instalează" / "Install"), `ios.intro`, `ios.share` (tap Share, the square with an arrow), `ios.add` ("Adaugă pe ecranul principal" / "Add to Home Screen"), `update.message` ("Este disponibilă o versiune nouă" / "New version available"), `update.reload` ("Reîncarcă" / "Reload").
 
 ### Step 8. Test setup
 
@@ -134,7 +141,7 @@ In `vitest.setup.js`: `vi.mock("virtual:pwa-register/vue", () => ({ useRegisterS
 ## Interfaces and data
 
 - UI: Onboarding gets an install card under the intro. Settings gets a section "Aplicația / App" with the card. The whole shell gets an update snackbar with Reload.
-- Store `install`: `promptEvent` (event or `null`), `listen(target?)`, `install()`. Pure `installMode(...)` → `"installed" | "prompt" | "ios" | "none"`.
+- Store `install`: `promptEvent` (event or `null`), `mode`, `visible` (computed), `listen(target?)`, `install()`. Pure `installMode(...)` → `"installed" | "prompt" | "ios" | "none"`.
 - Build output: `dist/manifest.webmanifest`, `dist/sw.js`, `dist/workbox-*.js`, icons `pwa-64x64.png`, `pwa-192x192.png`, `pwa-512x512.png`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`, `favicon.ico`, `logo.svg`.
 - Dependencies: runtime `workbox-window` 7.4.1; dev `vite-plugin-pwa` 2.0.0, `@vite-pwa/assets-generator` 2.0.0. No API or data change.
 
@@ -143,11 +150,11 @@ In `vitest.setup.js`: `vi.mock("virtual:pwa-register/vue", () => ({ useRegisterS
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
 | T1 | `web/src/components/__tests__/InstallCard.spec.js` | with a fake event `{ preventDefault, prompt: vi.fn() }` set on `useInstallStore(pinia).promptEvent`, Install shows with `install.button` from `en.json`; a click calls `prompt` once and the button disappears | R5, R9 | new |
-| T2 | same | with an iPhone user agent (`vi.spyOn(navigator, "userAgent", "get")`, restored in `afterEach`) and no event, the iOS steps show with the `install.ios.*` texts of `en.json`, and no Install button | R6, R9 | new |
-| T3 | same | with `window.matchMedia = () => ({ matches: true })` (assigned directly and deleted in `afterEach`; not `vi.stubGlobal`, whose `unstubAllGlobals` would also drop the setup's Vuetify stubs) and an event present, the card renders nothing | R7 | new |
+| T2 | same | with an iPhone user agent (`vi.spyOn(Navigator.prototype, "userAgent", "get")`, set before the store is created, restored in `afterEach`) and no event, the iOS steps show with the `install.ios.*` texts of `en.json`, and no Install button | R6, R9 | new |
+| T3 | same | with `window.matchMedia = () => ({ matches: true })` (assigned directly and deleted in `afterEach`; not `vi.stubGlobal`, whose `unstubAllGlobals` would also drop the setup's Vuetify stubs), assigned before the store is created, and an event present, the card renders nothing | R7 | new |
 | T4 | `web/src/stores/__tests__/install.spec.js` | `listen()`, then a dispatched `beforeinstallprompt` is stored and its default prevented; then `appinstalled` clears it | R5 | new |
 | T5 | `web/src/components/__tests__/UpdateSnackbar.spec.js` | with `needRefresh` true (mounted with `attachTo: document.body`), the snackbar, teleported to `<body>`, shows `install.update.message` of `en.json` (queried in `document.body` as `TodayView.spec.js` does); a click on Reload calls `updateServiceWorker` once with `true` | R4, R9 | new |
-| T6 | `web/src/views/__tests__/SettingsView.spec.js` | `mountWithLocale` also returns its `pinia` (additive, no assertion changes, TEST-7); with a fake event set on `useInstallStore(pinia).promptEvent`, `install-card` is inside `app-section` | R8 | new test in existing file |
+| T6 | `web/src/views/__tests__/SettingsView.spec.js` | `mountWithLocale` also returns its `pinia` (additive, no assertion changes, TEST-7); with a fake event set on `useInstallStore(pinia).promptEvent`, `install-card` is inside `app-section`; without an event (jsdom: not iOS, not standalone), `app-section` does not exist | R8, R7 | new test in existing file |
 | T7 | `web/src/views/__tests__/OnboardingView.spec.js` | `mountView` already returns `pinia`; with a fake event set in its install store, `install-card` is visible | R8 | new test in existing file |
 | T8 | `web/src/i18n/__tests__/locales.spec.js` | the new `install` folder has the same keys in both languages under `install` | R9 | existing |
 
@@ -165,7 +172,7 @@ Commands: test and lint from `AGENTS.md`, then build (`npm --prefix web run buil
 
 ## Size
 
-- Production code: about 190 changed lines. That is config about 35, store about 40, InstallCard about 45, UpdateSnackbar about 25, App, Onboarding and Settings about 12, locales about 30, plus `logo.svg` (5) and `index.html` (−1). New runtime dependency: `workbox-window`.
+- Production code: about 200 changed lines. That is config about 35, store about 48, InstallCard about 40, UpdateSnackbar about 25, App, Onboarding and Settings about 14, locales about 32, plus `logo.svg` (5) and `index.html` (−1). New runtime dependency: `workbox-window`.
 - Files: 10 production files (#2–#4, #6–#12, the locale pair counted as one), plus `package.json` with its lock, a deleted binary favicon and the test setup.
 - Increment budget: fits.
 
@@ -176,8 +183,14 @@ Commands: test and lint from `AGENTS.md`, then build (`npm --prefix web run buil
 - Precache: Workbox skips files over 2 MiB; the largest chunk today is 0.97 MB (`index-*.js`), so the shell is fully precached.
 - `pwaAssets` needs `sharp` (native, through the assets generator). If the install fails on Windows, stop and report it; do not hand-make the icons.
 - The plugin under Vitest slows or breaks the run: the fallback in Step 2.
-- Existing specs: the card renders nothing in jsdom without an event (not iOS, not standalone), so their DOM queries do not change.
+- Existing specs: the card and the Settings section render nothing in jsdom without an event (not iOS, not standalone), so their DOM queries do not change.
 
 ## Changes since the previous version
 
-—
+| Change | Why |
+| --- | --- |
+| `mode` and `visible` move from the card into the install store; the card reads `store.visible` and `store.mode` | C1: Settings needs the same decision to hide its section |
+| Settings "App" section gets `v-if="install.visible"` | C1: no bare heading when installed or without an install path (R7) |
+| T6 also checks that `app-section` is absent without an install path | C1 |
+| The card's title uses a new key `install.cardTitle`; `install.title` stays the Settings heading | critique suggestion: no repeated word |
+| T2 spies on `Navigator.prototype`; T2 and T3 set the environment before the store is created | critique suggestion; the store reads the environment once |

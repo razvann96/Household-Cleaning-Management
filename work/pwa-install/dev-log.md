@@ -16,7 +16,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/package.json`: `workbox-window` ^7.4.1 in `dependencies`; `vite-plugin-pwa` ^2.0.0 and `@vite-pwa/assets-generator` ^2.0.0 in `devDependencies`; `web/package-lock.json`: the new packages
 - Decisions: npm saved caret ranges, as every other entry in `package.json`; the lock pins 2.0.0, 2.0.0 and 7.4.1
 - Tests: none new; the existing 241 web tests pass
-- Review focus: the lock's only changes to existing packages are four Babel patch bumps (`@babel/parser`, `traverse`, `types` 7.29.17 → 7.29.18, `plugin-syntax-import-attributes` 7.29.7 → 7.29.17), pulled by Workbox's build tools; nothing was removed. `npm audit --omit=dev` reports only the existing `firebase` → `@grpc/grpc-js` advisories. `sharp` installed on Windows without problems
+- Review focus: a deep comparison of every existing lock entry finds only four changed, all Babel patch bumps (`@babel/parser`, `traverse`, `types` 7.29.17 → 7.29.18, `plugin-syntax-import-attributes` 7.29.7 → 7.29.17); `npm ls` shows them under `vite-plugin-pwa` → `workbox-build` → `@babel/core`; nothing was removed. `npm audit --omit=dev` reports only the existing `firebase` → `@grpc/grpc-js` advisories. `sharp` installed on Windows without problems
 - Deviation from the plan: none
 
 ## Increment 2: plan step "2. Build configuration"
@@ -25,7 +25,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/vite.config.js`: `VitePWA` after `vuetify()` (prompt registration, `pwaAssets` from `public/logo.svg`, the starter's manifest, `globPatterns`, `/api/` denylist), `apiProxy` shared by `server` and `preview`; `web/public/logo.svg`: ported from `starter:ui/public/logo.svg`; `web/public/favicon.ico`: deleted; `web/index.html`: hand-written favicon link removed
 - Decisions: none
 - Tests: none new (R1–R3 are build checks, see Commands); the existing web tests pass with the plugin loaded, so the plan's Vitest fallback was not needed
-- Review focus: `navigateFallbackDenylist` and the absence of `runtimeCaching`: the `/api/` calls never go through the worker's caches or the `index.html` fallback. In this commit alone the plugin injects `registerSW.js` (no app code imports the register module yet); from increment 6 on the app registers through `useRegisterSW` and the build no longer injects it
+- Review focus: `navigateFallbackDenylist` and the absence of `runtimeCaching`: the `/api/` calls never go through the worker's caches or the `index.html` fallback. In this commit alone the plugin injects `registerSW.js` (no app code imports the register module yet); from increment 7 on (`App.vue` renders `UpdateSnackbar`) the app registers through `useRegisterSW` and the build no longer injects it
 - Deviation from the plan: none
 
 ## Increment 3: plan step "3. Install store (VUE-2)"
@@ -88,6 +88,8 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 ## Notes for testing
 
 - The worker exists only in the build: `npm --prefix web run build`, then `npm --prefix web run preview` (port 4173, with the `/api` proxy to the API on 3000) and `npm --prefix api run dev` with the emulators or the real project.
-- Install button: Chrome or Edge on desktop or Android shows it after the browser fires `beforeinstallprompt` (it needs the worker active and a page visit; Chrome may wait for some interaction). iOS steps: Safari on iPhone or iPad. Firefox desktop and Safari on a Mac show no card and no Settings "App" section.
+- Not tried in this phase: the two procedures below come from the plugin's and the browsers' documented behavior; treat them as a starting point.
+- Install button: Chrome or Edge on desktop or Android shows it after the browser fires `beforeinstallprompt` (the worker must be active). iOS steps: Safari on iPhone or iPad. Firefox desktop and Safari on a Mac show no card and no Settings "App" section.
 - Update offer: build, open the preview, change any text, build again and reload the page once; the snackbar appears at the top, and Reload loads the new version.
-- The first API test run of this session failed once in `households.test.js` and left a Firestore emulator on port 8080; after stopping it, the next run passed 188/188. The task changes no API file.
+- Dev mode (`npm --prefix web run dev`), checked once: `/` has the injected icon, apple-touch-icon and theme-color links, `/favicon.ico` and `/apple-touch-icon-180x180.png` are served, and `virtual:pwa-register/vue` resolves to the plugin's no-op dev module (no worker in dev).
+- The first API test run of this session failed once in `households.test.js`; its failure output was not captured, so the cause is unknown. It left a Firestore emulator on port 8080; after stopping it, the next run passed 188/188. The task changes no API file.

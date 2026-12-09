@@ -83,34 +83,23 @@ async listInvitesByCreator(uid) {
 
 ### Step 3. The route
 
-In `me.js`, before `return router`. The profile first; nothing else is read without it (R4). Then the household entries and the invites in parallel (JS-7). Household IDs keep the profile's order; skipped ones (`null`) are filtered out.
+In `me.js`, `router.get("/export", async (req, res) => { const { uid } = req.user; … })` before `return router`; the critical part of its body is below. The profile first; nothing else is read without it (R4). Then the household entries and the invites in parallel (JS-7). Household IDs keep the profile's order; skipped ones (`null`) are filtered out.
 
 ```javascript
-router.get("/export", async (req, res) => {
-  const { uid } = req.user;
-  const profile = await userStore.getProfile(uid);
-  if (!profile) {
-    return res.status(404).json({ error: "Profile not found" });
-  }
-  const [entries, invites] = await Promise.all([
-    Promise.all(profile.householdIds.map((id) => householdEntry(householdStore, id, uid))),
-    inviteStore.listInvitesByCreator(uid),
-  ]);
-  const exportedAt = now();
-  res.set("Cache-Control", "no-store"); // personal data: no browser or proxy copy
-  res.attachment(`household-cleaning-export-${dayKey(exportedAt, "UTC")}.json`);
-  res.json({
-    exportedAt: exportedAt.toISOString(),
-    profile,
-    households: entries.filter(Boolean).map((entry) => ({
-      ...entry,
-      invites: invites
-        .filter((invite) => invite.householdId === entry.id)
-        .map(({ householdId, ...invite }) => invite),
-    })),
-  });
-});
+const profile = await userStore.getProfile(uid);
+if (!profile) {
+  return res.status(404).json({ error: "Profile not found" });
+}
+const [entries, invites] = await Promise.all([
+  Promise.all(profile.householdIds.map((id) => householdEntry(householdStore, id, uid))),
+  inviteStore.listInvitesByCreator(uid),
+]);
+const exportedAt = now();
+res.set("Cache-Control", "no-store"); // personal data: no browser or proxy copy
+res.attachment(`household-cleaning-export-${dayKey(exportedAt, "UTC")}.json`);
 ```
+
+The body is `{ exportedAt: exportedAt.toISOString(), profile, households }`, where `households` is `entries.filter(Boolean)`, each with `invites`: the invites whose `householdId` equals the entry's `id`, with `householdId` dropped.
 
 Private helper below the router factory (JS-4). The membership check comes first, so a household that no longer lists the caller is never read further (R5):
 
@@ -165,11 +154,11 @@ No data model change, no configuration, no new dependency, no new index.
 
 ## Tests
 
-New file `api/test/me-export.test.js` (TEST-1, TEST-2), own uids `export-a`, `export-b`, `export-c`, `export-none` and household IDs `export-home`, `export-other` (TEST-4). `before` creates the Auth users and writes the fixture with `set` (idempotent): profiles of A (`householdIds: ["export-home"]`), B and C (`["export-missing", "export-other"]`); `export-home` with members A (owner) and B (member) and `memberIds`; chores assigned to A, to B and to the pool; a completion by A (with `previous`, `applied` and `photo` metadata) and one by B; `stats/2026-12` with `minutes: { "export-a": 30, "export-b": 20 }`; invites created by A and by B, each with a `tokenHash`; `export-other` with member B only. B's display name is distinctive (`Bianca Exportescu`).
+New file `api/test/me-export.test.js` (TEST-1, TEST-2), own uids `export-a`, `export-b`, `export-c`, `export-none` and household IDs `export-home`, `export-other` (TEST-4). `before` creates the Auth users and writes the fixture with `set` (idempotent): profiles of A (`householdIds: ["export-home"]`, `timeBudget`, `digestTime`, `away` and a stored `createdAt`), B and C (`["export-missing", "export-other"]`); `export-home` with members A (owner) and B (member) and `memberIds`; chores assigned to A, to B and to the pool; a completion by A (with `previous`, `applied` and `photo` metadata) and one by B; `stats/2026-12` with `minutes: { "export-a": 30, "export-b": 20 }`; invites created by A and by B, each with a `tokenHash`, `createdAt` and `expiresAt`; completions with `doneAt` (the new sort and `orderBy` read them); `export-other` with member B only. B's display name is distinctive (`Bianca Exportescu`).
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `api/test/me-export.test.js` | A: 200, `Content-Disposition` starts with `attachment` and ends `.json"`, `Cache-Control: no-store`, `exportedAt` ISO, `profile.id` A with `householdIds`, one household entry `export-home` with role `owner` | R1 | new |
+| T1 | `api/test/me-export.test.js` | A: 200, `Content-Disposition` starts with `attachment` and ends `.json"`, `Cache-Control: no-store`, `exportedAt` ISO, `profile.id` A with `householdIds`, `timeBudget`, `digestTime` and `away`, one household entry `export-home` with role `owner` | R1 | new |
 | T2 | same | A's entry: chores = only A's (not the pool's or B's), completions = only A's with `photo` metadata, `minutes` = `[{ month: "2026-12", minutes: 30 }]`, invites = only A's; the raw body text contains neither `export-b` nor `Bianca` | R2 | new |
 | T3 | same | the raw body text contains no `tokenHash`, `previous`, `applied`, `memberIds`; `profile` has no `createdAt` | R3 | new |
 | T4 | same | `export-none` (Auth user, no profile) on a second app built with `householdStore: {}` and `inviteStore: {}`: 404 `Profile not found` (any other read would throw and answer 500) | R4 | new |
@@ -196,4 +185,5 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`; `n
 - Unbounded reads: a member's completions and invites are read whole (accepted in the scope); a very active member gets a large but single answer. Mitigation: none now; pagination is out of scope.
 - TD-read-api-F1: chore records spread every stored field; a future internal chore field would appear in the export. T3 guards today's internal fields only.
 - Index: `listMemberCompletions` needs the deployed `by.uid` + `doneAt` composite index, which the emulator does not enforce (D116); it already exists in `firestore.indexes.json`. `createdBy.uid` equality and the unfiltered `stats` read use automatic indexes.
+- Nested field mask: `select(new FieldPath("minutes", uid))` is checked only against the SDK signature (`select(...(string | FieldPath))`). If T2 shows it misbehave on the emulator, the fallback is to read the stats documents whole and pick `minutes[uid]` in the store (other members' minutes still never leave it).
 - `members[uid].role` on a corrupt household (in `memberIds` but not in `members`) would throw 500; such data is never written by the API (`addMemberInTransaction` writes both), so no guard.

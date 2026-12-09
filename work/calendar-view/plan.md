@@ -26,7 +26,7 @@ A new read-only route, `GET /api/households/:householdId/calendar?from&to`, answ
 
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
-| 1 | `api/src/validation/calendar.js` | create | `parseCalendarQuery(query)` → `{ value: { from, to } }` or `{ fields }` (R2) |
+| 1 | `api/src/validation/calendar.js` | create | `parseCalendarQuery(query, today)` → `{ value: { from, to } }` or `{ fields }` (R2) |
 | 2 | `api/src/calendar.js` | create | pure `projectDue({ chores, from, to, today, timezone })` (R3–R7) and `withDay(completions, timezone)` (R8) |
 | 3 | `api/src/recurrence.js` | modify | export `nextRuleDay(recurrence, day)`, a day-key wrapper of `nextOccurrenceDay` |
 | 4 | `api/src/routes/households.js` | modify | the `GET /:householdId/calendar` route (R1, R8, R9) |
@@ -50,16 +50,22 @@ export function nextRuleDay(recurrence, day) {
 
 ### Step 2. Query parser (`validation/calendar.js`)
 
-`parseCalendarQuery(query)`, pure (JS-8), following `parseHistoryQuery`; unknown parameters are ignored (API-5, SEC-9):
+`parseCalendarQuery(query, today)`, pure (JS-8), following `parseHistoryQuery`; unknown parameters are ignored (API-5, SEC-9).
+
+Beyond R2's list (for the critique and the user): `from` must not be more than 365 days before `today` and `to` not more than 730 days after it (`MAX_DAYS_AHEAD` of `validation/chores.js`, the farthest a due day can be set). Without a window, `to=9999-12-31` makes `addDays` return `+010000-01` (checked with `node -e`), which sorts below every day key, so the projection loops never end; year `0000` reaches `startOfDay` and a Firestore query below its minimum timestamp (500). Any member could trigger both.
 
 ```javascript
 export const MAX_CALENDAR_DAYS = 42; // a 6-week month grid; bounds the work at 400 chores × 42 days
+const DAYS_BACK = 365; // completions of the past year
+const DAYS_AHEAD = 730; // as MAX_DAYS_AHEAD: no due day is set further
 
-export function parseCalendarQuery({ from, to }) {
+export function parseCalendarQuery({ from, to }, today) {
   const fields = {};
   // isDay rejects a repeated parameter, which Express gives as an array.
   if (!isDay(from)) fields.from = "Give a day as YYYY-MM-DD";
+  else if (from < addDays(today, -DAYS_BACK)) fields.from = `Give a day at most ${DAYS_BACK} days ago`;
   if (!isDay(to)) fields.to = "Give a day as YYYY-MM-DD";
+  else if (to > addDays(today, DAYS_AHEAD)) fields.to = `Give a day at most ${DAYS_AHEAD} days ahead`;
   if (fields.from === undefined && fields.to === undefined) {
     if (to < from) {
       fields.to = "Must not be before from";
@@ -82,8 +88,8 @@ Pure module (JS-8, JS-4). Exports `projectDue` and `withDay`; private helpers pe
 - Days for the chore, all in `[firstDay, to]`:
   - `once`: `[start]` if in range (R6).
   - `elastic` (R4): the first day `≥ firstDay` in `start, start + n, start + 2n, …`, computed by arithmetic, not a loop from today, because `from` has no upper bound; then step `n` up to `to`.
-  - `fixed` (R5): `start` if in range; then repeat `day = nextRuleDay(recurrence, cursor)` from `cursor = max(start, addDays(firstDay, -1))` while `day !== null && day <= to`. Starting from `firstDay - 1` keeps a far `from` cheap; `INTERVAL` phase is anchored on `since`, so the start day does not shift it.
-  - another type: no days (one bad document must not break the calendar, as `periodDays` does).
+  - `fixed` (R5): `start` if in range; then repeat `day = nextRuleDay(anchored, cursor)` from `cursor = max(start, addDays(firstDay, -1))` while `day !== null && day <= to`, with `anchored = { ...recurrence, since: recurrence.since ?? start }`. `nextOccurrenceDay` anchors the `INTERVAL` phase and fills a missing BYDAY/BYMONTHDAY from `since ?? day`, so without an explicit anchor the cursor jump could change the picked days of a rule stored without `since` (seed rules, which today always carry BYDAY or BYMONTHDAY); `since ≤ start ≤ cursor`, so its "return since" branch never fires. Starting from `firstDay - 1` keeps a far `from` cheap.
+  - skipped: another type, or a fixed rule that `parseRule` refuses (`nextOccurrenceDay` throws on it), so one bad document cannot make the calendar answer 500 (as `periodDays` falls back).
 - Entry: `{ day, id, title, room, assignee, minutes, importance }` picked explicitly (R3, API-9), plus `overdue: true` only on the entry on today of an overdue chore (R7).
 - Sort by `day`, then chore `id` (`<`, as `byRank`), so the order is stable.
 
@@ -104,18 +110,18 @@ function elasticDays(start, everyDays, firstDay, to) {
 
 ### Step 4. The route (`routes/households.js`)
 
-After `plan/today`. The param handler has already answered 401/404/403 (R9). The query is checked before any chore or completion is read (SEC-9):
+After `plan/today`. The param handler has already answered 401/404/403 (R9) and read only the household, whose `timezone` gives `today` for the window. The query is checked before any chore or completion is read (SEC-9):
 
 ```javascript
 // The household's calendar over [from, to]: due days from today on, completions up to today (R1).
 router.get("/:householdId/calendar", async (req, res) => {
-  const parsed = parseCalendarQuery(req.query);
+  const { timezone } = res.locals.household;
+  const today = dayKey(now(), timezone); // one instant for the whole answer
+  const parsed = parseCalendarQuery(req.query, today);
   if (parsed.fields) {
     return res.status(400).json({ error: "Invalid query", fields: parsed.fields });
   }
   const { from, to } = parsed.value;
-  const { timezone } = res.locals.household;
-  const today = dayKey(now(), timezone); // one instant for the whole answer
   const { householdId } = req.params;
   const lastDone = to < today ? to : today;
   const [chores, completions] = await Promise.all([
@@ -151,9 +157,10 @@ Windows end at the next local midnight, not +24 h, because of summer-time days (
 | --- | --- | --- | --- | --- |
 | T1 | `api/test/calendar-api.test.js` | a member gets 200 with `from`, `to`, `timezone`, `today` and a seeded chore's entry with `day`, `id`, `title`, `room`, `assignee`, `minutes`, `importance`; `NOW` just after local midnight while UTC is the day before (as `plan-api.test.js`) | R1, R3 | new |
 | T2 | `api/test/calendar-api.test.js` | `from=2026-02-30` → 400 `fields.from`; `to` before `from` → 400 `fields.to`; 43 days → 400 `fields.to`; repeated `from` → 400 `fields.from` | R2 | new |
+| T2b | `api/test/calendar-api.test.js` | `from=9999-12-01&to=9999-12-31` → 400 `fields.to` (and answers, no hang); `from=0000-01-01` → 400 `fields.from` | R2 (window, SEC-9) | new |
 | T3 | `api/test/calendar.test.js` | elastic 7-day chore due on D (D ≥ today), range D…D+20 → D, D+7, D+14; a range starting at D+10 → D+14 only | R4 | new |
 | T4 | `api/test/calendar.test.js` | `FREQ=WEEKLY;BYDAY=MO`, 14-day range from a Monday → both Mondays | R5 | new |
-| T5 | `api/test/calendar.test.js` | a `once` chore due on D → one entry on D; a chore with `nextDueAt: null` → none | R6 | new |
+| T5 | `api/test/calendar.test.js` | a `once` chore due on D → one entry on D; a chore with `nextDueAt: null` → none; a fixed chore with a refused stored rule → none, the others still listed | R6 | new |
 | T6 | `api/test/calendar.test.js` | elastic 3-day chore due yesterday → today with `overdue: true`, then today+3 without it; nothing before today | R7 | new |
 | T7 | `api/test/calendar-api.test.js` | a completion yesterday is in `done` with `day` = yesterday; one before `from` is not | R8 | new |
 | T8 | `api/test/calendar-api.test.js` | a signed-in non-member → 403; no token → 401 | R9 | new |
@@ -170,11 +177,12 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run` and
 
 ## Size
 
-- Production code: about 130 changed lines in 4 files (validation ~25, calendar ~70, recurrence ~5, route ~30); new runtime dependencies: none
+- Production code: about 140 changed lines in 4 files (validation ~30, calendar ~75, recurrence ~5, route ~30); new runtime dependencies: none
 - Increment budget: fits
 
 ## Risks
 
 - A fixed rule chained 42 times per chore × 400 chores: each `nextOccurrenceDay` stops at the first rule day, usually within one period, so the cost is bounded by the 42-day cap; a far `from` starts at `from - 1`, not today.
 - A postponed or "did it yesterday" chore whose stored `nextDueAt` is not a rule day: it appears on that day, then on the rule days after it, matching what completing it there would do (scope: the stored `nextDueAt` is the next due day).
+- The window (365 days back, 730 ahead) is not in the scope: if the page needs older months, widen `DAYS_BACK`; it only guards the day arithmetic.
 - Days in the household's zone versus UTC: T1 runs at 00:30 local while UTC is the day before, so a UTC bug fails.

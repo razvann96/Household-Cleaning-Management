@@ -36,9 +36,14 @@ test("a new member signs in, creates a household, adds a chore and checks it off
   // in the visible list within the default 30-minute budget.
   await roomCards.first().click();
   await page.getByTestId("add-chore").click();
+  // The title's autofocus fires 50 ms after the dialog shows; filling the next field before that
+  // would send its text to the title.
+  await expect(field("chore-title")).toBeFocused();
   await field("chore-title").fill(title);
   await field("chore-minutes").fill("1");
   await field("chore-days").fill("1");
+  await expect(field("chore-title")).toHaveValue(title);
+  await expect(field("chore-minutes")).toHaveValue("1");
   await page.getByTestId("chore-more").click();
   await page.getByTestId("chore-importance-3").click();
   await page.getByTestId("chore-save").click();
@@ -48,7 +53,10 @@ test("a new member signs in, creates a household, adds a chore and checks it off
 
   // R5: Today has no "done" row: a checked-off chore leaves the plan, with a "gata" notice.
   await page.goto("/");
-  const done = page.getByRole("button", { name: `Gata: ${title}` });
+  const done = page.getByRole("button", {
+    name: `Gata: ${title}`,
+    exact: true,
+  });
   await done.click();
   await expect(page.getByTestId("undo-snackbar")).toContainText(
     `${title}: gata`,

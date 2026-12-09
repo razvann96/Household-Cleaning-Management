@@ -2,7 +2,7 @@
 task: e2e-smoke
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -57,6 +57,33 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: TD-e2e-smoke-1 against TEST-5
 - Deviation from the plan: R6 checked with a temporary `emulator-data/marker.txt` (no such folder in this checkout) and temporary `api/.env`/`web/.env.local` with wrong values (project, emulator hosts, port); all removed afterwards
 
+## Increment 6: fix F1a (test report round 1)
+
+- Commit: `af5b4dd` test(e2e-smoke): wait for the chore title's autofocus before filling the form
+- Changes: `web/e2e/smoke.spec.js`: wait until the title input is focused before filling; check the title and minutes values after filling; `exact: true` on the `Gata: <title>` button
+- Decisions: the cause is in Vuetify, not the app: `useAutofocus` focuses the field in a `setTimeout(…, 50)` after it becomes visible (`vuetify/lib/composables/autofocus.js`), so a fill of the next field within those 50 ms sent its text to the title (the trace's `"title":"Smoke …1","minutes":15`). The app's `autofocus` stays: a person never types that fast
+- Tests: T3, T4 (the same test); no failure at this step in the 170 runs below
+- Review focus: the value checks point a recurrence at the dialog, not at the snackbar
+- Deviation from the plan: none
+
+## Increment 7: fix F1b (test report round 1)
+
+- Commit: `116b480` test(e2e-smoke): wait for the emulator widget's scripts before adding an account
+- Changes: `web/e2e/smoke.spec.js`: `popup.waitForURL(/\/emulator\/auth\/handler/, { waitUntil: "domcontentloaded" })` before the `#add-account-button` click
+- Decisions: from the source (`api/node_modules/firebase-tools/lib/emulator/auth/widget_ui.js`): the button is in the HTML, but its click handler is attached by an inline script after a blocking `unpkg.com` script, so a click in between does nothing and `#email-input` stays hidden. The wait is anchored to the widget URL, because a new popup can still be on its first blank document when a bare `waitForLoadState` is called
+- Tests: T1; F1b did not occur again in the 170 runs below, so it is fixed by analysis and not seen again, not reproduced and then fixed
+- Review focus: none
+- Deviation from the plan: none
+
+## Increment 8: F1c (test report round 1), no code change
+
+- Commit: none
+- Changes: none
+- Decisions: F1c had no trace. In this round, 3 of 110 runs failed the same way at different steps: one request on a loopback hop was dropped while the servers kept working: twice Chromium got `net::ERR_CONNECTION_REFUSED` from the running Vite server on an `/api` request (on `/chores` and on Today: the page shows its "server unreachable" state, as at F1c's room page), once Vite's proxy got `ECONNRESET` from the API on `PUT /api/me` (502, sign-in not finished); the API logged none of them. 2 more runs broke before the browser started (the runner crashed with 0xC0000409 while Vite started; the emulators stopped while starting), leaving servers on the ports. Ruled out: IPv6 (Vite binds `[::1]` only, but serving on `127.0.0.1` still failed 1 in 36, so the change was dropped); the app and API code (plain `fetch`, nothing resets sockets; no Vite proxy error for the refusals); loopback in general (20,000 Node-to-Node requests, 0 errors). With the Azure VPN client disconnected: 60 of 60 runs passed, no crash (by chance about 6% likely at the earlier rate). Conclusion: the machine's VPN client drops local connections now and then; nothing to fix in the test or the app
+- Tests: the runs above (`test:e2e` with a temporary, uncommitted config adding Chromium's net log)
+- Review focus: none
+- Deviation from the plan: none; `retries: 0` stays as planned (the user chose to find the cause instead of retrying)
+
 ## Commands
 
 | Command | Result |
@@ -70,11 +97,16 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | R1: port 3000 taken | Playwright: `http://localhost:3000/api/health is already used`; exit 1 |
 | R1: port 9099 taken | emulators: `Port 9099 is not open on 127.0.0.1`; exit 1 |
 | R6: temporary `emulator-data/`, wrong `api/.env` and `web/.env.local` | passed; `emulator-data/` file times unchanged, nothing added |
+| round 2, e2e: `test:e2e` after the F1a/F1b fixes, VPN connected | 110 runs: 105 passed, 3 failed (dropped loopback connection, increment 8), 2 broke at start-up |
+| round 2, e2e: `test:e2e`, VPN disconnected | 60 runs: 60 passed, ~25 s each |
+| round 2, test: `npm --prefix web run test:unit -- --run` | 249 passed, 0 failed |
+| round 2, lint: `npm --prefix web run lint` | no problems |
 
 ## Notes for testing
 
 - Setup once: `install`, then `npx --prefix web playwright install chromium`; Java 21 for the emulators; Internet access (TD-e2e-smoke-1).
 - Run `npm --prefix web run test:e2e` with nothing on ports 3000, 5173, 8080, 9099, 9199. A crashed run (not a failing test) can leave the API and Vite running on 3000/5173: stop them before the next run.
+- Disconnect a VPN client (Azure VPN here) before the runs: while it was connected, about 1 run in 35 lost a local connection (increment 8).
 - A failing run keeps a trace in `web/test-results/` (`npx --prefix web playwright show-trace <trace.zip>`).
 - The Vite log may show one `Could not reach Cloud Firestore backend` line; the test still passes.
 - A run just before midnight (Europe/Bucharest) could split "today" between check-off and reload.

@@ -57,16 +57,8 @@ VitePWA({
   registerType: "prompt", // the member chooses when to reload (scope: prompt, not autoUpdate)
   // Icons, favicon.ico and apple-touch-icon come from this SVG; head links and theme-color are injected.
   pwaAssets: { image: "public/logo.svg", preset: "minimal-2023", overrideManifestIcons: true },
-  manifest: {
-    name: "Household Cleaning",
-    short_name: "Cleaning",
-    description: "Planificator calm pentru treburile casei.",
-    lang: "ro",
-    start_url: "/",
-    display: "standalone",
-    theme_color: "#0f766e",
-    background_color: "#f8fafc",
-  },
+  manifest: { /* as in the starter: name, short_name, description, lang "ro", start_url "/",
+                 display "standalone", theme_color "#0f766e", background_color "#f8fafc" */ },
   workbox: {
     globPatterns: ["**/*.{js,css,html,ico,png,svg}"], // the app shell only
     // API calls are never cached (no runtimeCaching) and never answered with index.html.
@@ -123,7 +115,7 @@ export const useInstallStore = defineStore("install", () => {
 
 ### Step 5. UpdateSnackbar.vue
 
-`const { needRefresh, updateServiceWorker } = useRegisterSW();` Render `<v-snackbar v-model="needRefresh" timeout="-1" data-testid="update-snackbar">` with `t("install.update.message")` and an action `v-btn min-height="44" data-testid="update-reload" @click="updateServiceWorker(true)"`. `timeout -1`: the offer stays until the member acts. Closing it without reloading only sets `needRefresh` to false, and the new version loads at the next visit. Ignore `offlineReady` (no offline feature, scope). About 25 lines.
+`const { needRefresh, updateServiceWorker } = useRegisterSW();` Render `<v-snackbar v-model="needRefresh" timeout="-1" location="top" data-testid="update-snackbar">` with `t("install.update.message")` and an action `v-btn min-height="44" data-testid="update-reload" @click="updateServiceWorker(true)"`. `timeout -1`: the offer stays until the member acts; `location="top"`: it never covers Today's Undo snackbar (D101, bottom). Closing it without reloading only sets `needRefresh` to false, and the new version loads at the next visit. Ignore `offlineReady` (no offline feature, scope). About 25 lines.
 
 ### Step 6. Shell and pages
 
@@ -150,20 +142,20 @@ In `vitest.setup.js`: `vi.mock("virtual:pwa-register/vue", () => ({ useRegisterS
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `web/src/components/__tests__/InstallCard.spec.js` | with a fake event `{ preventDefault, prompt: vi.fn() }` in the store, Install shows; a click calls `prompt` once and the button disappears | R5 | new |
-| T2 | same | with an iPhone user agent (`vi.spyOn(navigator, "userAgent", "get")`) and no event, the iOS steps show in English and no Install button | R6 | new |
-| T3 | same | with `matchMedia` stubbed to `standalone: true` and an event present, the card renders nothing | R7 | new |
+| T1 | `web/src/components/__tests__/InstallCard.spec.js` | with a fake event `{ preventDefault, prompt: vi.fn() }` set on `useInstallStore(pinia).promptEvent`, Install shows with `install.button` from `en.json`; a click calls `prompt` once and the button disappears | R5, R9 | new |
+| T2 | same | with an iPhone user agent (`vi.spyOn(navigator, "userAgent", "get")`, restored in `afterEach`) and no event, the iOS steps show with the `install.ios.*` texts of `en.json`, and no Install button | R6, R9 | new |
+| T3 | same | with `window.matchMedia = () => ({ matches: true })` (assigned directly and deleted in `afterEach`; not `vi.stubGlobal`, whose `unstubAllGlobals` would also drop the setup's Vuetify stubs) and an event present, the card renders nothing | R7 | new |
 | T4 | `web/src/stores/__tests__/install.spec.js` | `listen()`, then a dispatched `beforeinstallprompt` is stored and its default prevented; then `appinstalled` clears it | R5 | new |
-| T5 | `web/src/components/__tests__/UpdateSnackbar.spec.js` | with `needRefresh` true, the message shows; a click on Reload calls `updateServiceWorker` once with `true` | R4 | new |
-| T6 | `web/src/views/__tests__/SettingsView.spec.js` | with an event in the install store, `install-card` is inside `app-section` | R8 | new test in existing file |
-| T7 | `web/src/views/__tests__/OnboardingView.spec.js` | with an event in the install store, `install-card` is visible | R8 | new test in existing file |
+| T5 | `web/src/components/__tests__/UpdateSnackbar.spec.js` | with `needRefresh` true (mounted with `attachTo: document.body`), the snackbar, teleported to `<body>`, shows `install.update.message` of `en.json` (queried in `document.body` as `TodayView.spec.js` does); a click on Reload calls `updateServiceWorker` once with `true` | R4, R9 | new |
+| T6 | `web/src/views/__tests__/SettingsView.spec.js` | `mountWithLocale` also returns its `pinia` (additive, no assertion changes, TEST-7); with a fake event set on `useInstallStore(pinia).promptEvent`, `install-card` is inside `app-section` | R8 | new test in existing file |
+| T7 | `web/src/views/__tests__/OnboardingView.spec.js` | `mountView` already returns `pinia`; with a fake event set in its install store, `install-card` is visible | R8 | new test in existing file |
 | T8 | `web/src/i18n/__tests__/locales.spec.js` | the new `install` folder has the same keys in both languages under `install` | R9 | existing |
 
 Commands: test and lint from `AGENTS.md`, then build (`npm --prefix web run build`). Checks without a unit test, run after the build:
 
 - R1: `node -e "const m=JSON.parse(require('node:fs').readFileSync('web/dist/manifest.webmanifest','utf8'));console.log(m.name,m.short_name,m.start_url,m.display,m.theme_color,m.background_color,m.icons.map(i=>i.src+' '+i.sizes+' '+(i.purpose??'')))"`. It prints the fields, with icons 192, 512 and maskable 512, and `ls web/dist` shows each named icon file.
-- R2: `grep -E "manifest.webmanifest|apple-touch-icon|theme-color" web/dist/index.html` gives 3 matches.
-- R3: `grep -o "api" web/dist/sw.js` matches only the denylist regex, and `sw.js` has no `registerRoute` other than the precache and `NavigationRoute`. In task-testing: `npm --prefix web run preview` with the API up, then in DevTools → Application, the worker is active, the `/api/` requests show "from network" and Cache Storage has no `/api/` entry.
+- R2: `grep -oE "manifest.webmanifest|apple-touch-icon|theme-color" web/dist/index.html | sort -u` prints the 3 names.
+- R3: `grep -o 'denylist:\[[^]]*\]' web/dist/sw.js` prints the `/api/` regex, and `grep -o "registerRoute" web/dist/sw.js | wc -l` prints 1 (the `NavigationRoute`; the precache uses `precacheAndRoute`). In task-testing: `npm --prefix web run preview` with the API up, then in DevTools → Application, the worker is active, the `/api/` requests show "from network" and Cache Storage has no `/api/` entry.
 
 ## Placeholders and tech debt
 
@@ -181,6 +173,7 @@ Commands: test and lint from `AGENTS.md`, then build (`npm --prefix web run buil
 
 - Stale code after a deploy: `prompt` + snackbar (R4), and `sw.js` is not precached. Vite's hashed assets keep old and new apart.
 - A worker answering `/api/` with `index.html` or a cache: the denylist and no `runtimeCaching`, checked in R3.
+- Precache: Workbox skips files over 2 MiB; the largest chunk today is 0.97 MB (`index-*.js`), so the shell is fully precached.
 - `pwaAssets` needs `sharp` (native, through the assets generator). If the install fails on Windows, stop and report it; do not hand-make the icons.
 - The plugin under Vitest slows or breaks the run: the fallback in Step 2.
 - Existing specs: the card renders nothing in jsdom without an event (not iOS, not standalone), so their DOM queries do not change.

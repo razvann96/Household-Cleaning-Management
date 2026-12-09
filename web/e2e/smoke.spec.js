@@ -13,6 +13,7 @@ test("a new member signs in, creates a household, adds a chore and checks it off
   const field = (testId) => page.getByTestId(testId).locator("input");
 
   // R2: the Google button opens the Auth emulator popup, where the test adds a new account.
+  // TODO(TD-e2e-smoke-1): the SDK and the emulator popup load scripts from the Internet.
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in(\?|$)/);
   const popupPromise = page.waitForEvent("popup");

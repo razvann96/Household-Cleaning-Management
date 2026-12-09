@@ -80,11 +80,11 @@ The commits follow the plan's steps in the order 1, 2, 3, 4, 6, 7, 5: the route 
 | test: `npm --prefix api test` | 201 passed, 0 failed (one earlier run had `firestore.test.js` fail without an assertion message; it passed alone and in the two runs after) |
 | lint: `npm --prefix api run lint` | no problems |
 
-Size: 9 code files, 271 insertions and 19 deletions in `api/src` (the plan estimated about 190; the extra lines are comments and Prettier's line wrapping), plus the 4 configuration files. No new dependency.
+Size: 9 code files, 271 insertions and 19 deletions in `api/src` (the plan estimated about 190), plus the 4 configuration files. No new dependency.
 
 ## Notes for testing
 
 - `api/.env` needs the two new lines from `api/.env.example`; then `npm --prefix api run emulators` starts the Storage emulator with the others (Emulator UI Storage tab on port 4000).
 - Manual check: `curl -X PUT --data-binary @photo.jpg -H "Content-Type: image/jpeg" -H "Authorization: Bearer <token from npm --prefix api run token>" http://localhost:3000/api/households/<id>/chores/<choreId>/completions/<choreId>--<YYYY-MM-DD>/photo`
-- Without `FIREBASE_STORAGE_BUCKET`, the photo routes answer 500; every other route works.
+- Without `FIREBASE_STORAGE_BUCKET`, a PUT of a valid image on an existing completion answers 500; GET and DELETE answer 404 `Photo not found` (no photo can exist); every other route works.
 - No web UI yet (`completion-photo-ui`).

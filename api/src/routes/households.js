@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import {
   buildChoreChanges,
   buildNewAppliance,
@@ -29,6 +29,11 @@ import {
   parseRoomCompletionBody,
 } from "../validation/completions.js";
 import { encodeCursor, parseHistoryQuery } from "../validation/history.js";
+import {
+  MAX_PHOTO_BYTES,
+  PHOTO_TYPES,
+  parsePhoto,
+} from "../validation/photos.js";
 import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
@@ -66,6 +71,16 @@ const REFERENCE_ERRORS = {
   roomId: "Room not found in this household",
   applianceType: "The room has no such appliance",
 };
+const PHOTO_PATH =
+  "/:householdId/chores/:choreId/completions/:completionId/photo";
+const PHOTO_NOT_FOUND = {
+  completion: "Completion not found",
+  photo: "Photo not found",
+};
+// Mounted on the PUT route only, so it runs after the param handlers: a 401, 403 or 404 never
+// reads the body (SEC-5). A body of another type is not read: req.body stays undefined and
+// parsePhoto answers 400. Over the limit: 413 from errorHandler.
+const parseImage = express.raw({ type: PHOTO_TYPES, limit: MAX_PHOTO_BYTES });
 
 // The chore as the chores list returns it. new Date(null) is the epoch, so a never-due chore
 // needs its own guard. `now` is a Date: dueState formats it in the household's zone.
@@ -101,6 +116,7 @@ export function createHouseholdsRouter({
   householdStore,
   userStore,
   inviteStore,
+  photoStore,
   now,
 }) {
   const router = Router();
@@ -793,9 +809,85 @@ export function createHouseholdsRouter({
       if (result.missing) {
         return res.status(404).json({ error: "Completion not found" });
       }
+      // Only when the completion had a photo, so an undo without one never needs the bucket (R8).
+      if (result.photo) {
+        await photoStore.remove(householdId, completionId);
+      }
       res.status(204).end();
     },
   );
+
+  // Any member adds or replaces any completion's photo, as undo (D78). The bytes are checked
+  // before any read (API-5, R3); the object is written before the metadata, so a failure leaves at
+  // most an unreferenced object, which the next PUT overwrites.
+  // TODO(TD-completion-photo-1): EXIF metadata, possibly a GPS location, is stored as uploaded.
+  router.put(PHOTO_PATH, parseImage, async (req, res) => {
+    const parsed = parsePhoto(req.is(PHOTO_TYPES), req.body);
+    if (parsed.error) {
+      return res.status(400).json({ error: parsed.error });
+    }
+    const { householdId, completionId } = req.params;
+    if (!(await householdStore.getCompletion(householdId, completionId))) {
+      return res.status(404).json({ error: PHOTO_NOT_FOUND.completion });
+    }
+    await photoStore.save(
+      householdId,
+      completionId,
+      req.body,
+      parsed.value.contentType,
+    );
+    const result = await householdStore.setCompletionPhoto(
+      householdId,
+      completionId,
+      { ...parsed.value, uploadedAt: now() },
+    );
+    if (result.missing) {
+      // Undone between the read and the update: the object must not outlive its completion.
+      await photoStore.remove(householdId, completionId);
+      return res.status(404).json({ error: PHOTO_NOT_FOUND.completion });
+    }
+    res.json(result.completion);
+  });
+
+  // The bytes go through the API, with the same checks as every route (R5); helmet sets nosniff.
+  router.get(PHOTO_PATH, async (req, res) => {
+    const { householdId, completionId } = req.params;
+    const completion = await householdStore.getCompletion(
+      householdId,
+      completionId,
+    );
+    if (!completion) {
+      return res.status(404).json({ error: PHOTO_NOT_FOUND.completion });
+    }
+    const bytes = completion.photo
+      ? await photoStore.read(householdId, completionId)
+      : null;
+    if (!bytes) {
+      return res.status(404).json({ error: PHOTO_NOT_FOUND.photo });
+    }
+    res
+      .set({
+        "Content-Type": completion.photo.contentType,
+        "Cache-Control": "private",
+      })
+      .send(bytes);
+  });
+
+  // The field first, so a failed object delete leaves only an object no completion points to,
+  // which the next PUT overwrites (R6).
+  router.delete(PHOTO_PATH, async (req, res) => {
+    const { householdId, completionId } = req.params;
+    const result = await householdStore.setCompletionPhoto(
+      householdId,
+      completionId,
+      null,
+    );
+    if (result.missing) {
+      return res.status(404).json({ error: PHOTO_NOT_FOUND[result.missing] });
+    }
+    await photoStore.remove(householdId, completionId);
+    res.status(204).end();
+  });
 
   return router;
 }

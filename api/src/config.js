@@ -3,7 +3,8 @@ const DEFAULT_PORT = 3000;
 export function loadConfig(env) {
   return Object.freeze({
     port: parsePort(env.PORT),
-    firebaseProjectId: parseProjectId(env.FIREBASE_PROJECT_ID),
+    firebaseProjectId: parseOptional(env.FIREBASE_PROJECT_ID),
+    storageBucket: parseOptional(env.FIREBASE_STORAGE_BUCKET),
   });
 }
 
@@ -19,8 +20,9 @@ function parsePort(value) {
   return port;
 }
 
-// Optional, so the API starts without Firebase; Firebase itself validates the ID.
-function parseProjectId(value) {
-  const projectId = value?.trim();
-  return projectId ? projectId : null;
+// Optional, so the API starts without Firebase; Firebase itself validates the project ID and the
+// bucket name.
+function parseOptional(value) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
 }

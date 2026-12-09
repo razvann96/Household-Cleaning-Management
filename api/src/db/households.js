@@ -623,7 +623,8 @@ export function createHouseholdStore(projectId) {
     // while it still holds every value in `applied`: a later completion, a PATCH or a time zone change
     // (D57) moves them, and then the schedule stays (R3). For a deleted chore (D61) only the record
     // and the minutes go (R6).
-    // Returns null (no household), { missing: "completion" } or { deleted: true }.
+    // Returns null (no household), { missing: "completion" } or { deleted: true, photo }, where
+    // `photo` tells whether the completion had a photo object for the route to remove (R8).
     async deleteCompletion({ householdId, choreId, completionId }) {
       const ref = household(householdId);
       const choreRef = ref.collection("chores").doc(choreId);
@@ -639,7 +640,13 @@ export function createHouseholdStore(projectId) {
           return { missing: "completion" };
         }
         // Seed and older completions have no `applied` and no `previous` (R5).
-        const { applied = {}, previous, minutes = 0, by } = completion.data();
+        const {
+          applied = {},
+          previous,
+          minutes = 0,
+          by,
+          photo,
+        } = completion.data();
         const keys = Object.keys(applied);
         const chore = keys.length > 0 ? await tx.get(choreRef) : null;
         const stats = minutes > 0 ? await tx.get(statsRef) : null;
@@ -667,7 +674,7 @@ export function createHouseholdStore(projectId) {
             { merge: true },
           );
         }
-        return { deleted: true };
+        return { deleted: true, photo: Boolean(photo) };
       });
     },
     // Sorted in memory: orderBy("nextDueAt") would drop chores that have no such field.
@@ -716,6 +723,27 @@ export function createHouseholdStore(projectId) {
       return snapshot.exists
         ? toCompletionRecord(snapshot.id, snapshot.data())
         : null;
+    },
+    // Sets the completion's photo metadata ({ contentType, size, uploadedAt: Date }) or, given null,
+    // removes it; one transaction (DATA-5). Returns { completion }, or { missing } with "completion"
+    // or "photo" (null given and no photo stored).
+    async setCompletionPhoto(householdId, completionId, photo) {
+      const ref = household(householdId)
+        .collection("completions")
+        .doc(completionId);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return { missing: "completion" };
+        }
+        if (!photo && !snapshot.get("photo")) {
+          return { missing: "photo" };
+        }
+        // Never the path or the bucket: members' browsers read this document (firestore.rules).
+        tx.update(ref, { photo: photo ?? FieldValue.delete() });
+        const data = { ...snapshot.data(), photo: photo ?? undefined };
+        return { completion: toCompletionRecord(ref.id, data) };
+      });
     },
     // Deletes the household with all its subcollections, then writes it again; for the demo seed.
     // Records carry their document ID in `id`; Dates are stored as Timestamps.
@@ -807,8 +835,27 @@ function toChoreRecord(id, data) {
 }
 
 // Explicit pick: `previous` and `applied` are kept for the undo and never leave the API (API-9).
-function toCompletionRecord(id, { chore, room, by, status, doneAt, minutes }) {
-  return { id, chore, room, by, status, doneAt: toIso(doneAt), minutes };
+// `photo` only when stored, so records without one keep their shape (R10).
+function toCompletionRecord(
+  id,
+  { chore, room, by, status, doneAt, minutes, photo },
+) {
+  return {
+    id,
+    chore,
+    room,
+    by,
+    status,
+    doneAt: toIso(doneAt),
+    minutes,
+    ...(photo && {
+      photo: {
+        contentType: photo.contentType,
+        size: photo.size,
+        uploadedAt: toIso(photo.uploadedAt),
+      },
+    }),
+  };
 }
 
 // Instants compared by value: Timestamps, or null for a never-set or missing field (R2).

@@ -5,6 +5,7 @@ import { createCatalogStore } from "./db/catalog.js";
 import { pingDatabase } from "./db/firestore.js";
 import { createHouseholdStore } from "./db/households.js";
 import { createInviteStore } from "./db/invites.js";
+import { createPhotoStore } from "./db/photos.js";
 import { createUserStore } from "./db/users.js";
 import { redactInviteUrl } from "./invites.js";
 import { authenticate } from "./middleware/auth.js";
@@ -22,16 +23,18 @@ morgan.token("safe-url", (req) => redactInviteUrl(req.originalUrl));
 const LOG_FORMAT =
   ":method :safe-url :status :response-time ms - :res[content-length]";
 
-// checkDatabase, readyTimeoutMs, householdStore, userStore, inviteStore and now exist for tests;
-// the server passes only the project ID.
+// checkDatabase, readyTimeoutMs, the stores and now exist for tests; the server passes only the
+// project ID and the bucket name.
 export function createApp({
   logRequests = true,
   firebaseProjectId = null,
+  storageBucket = null,
   checkDatabase = () => pingDatabase(firebaseProjectId),
   readyTimeoutMs = READY_TIMEOUT_MS,
   householdStore = createHouseholdStore(firebaseProjectId),
   userStore = createUserStore(firebaseProjectId),
   inviteStore = createInviteStore(firebaseProjectId),
+  photoStore = createPhotoStore(firebaseProjectId, storageBucket),
   now = () => new Date(),
 } = {}) {
   const app = express();
@@ -56,7 +59,13 @@ export function createApp({
   app.use(
     "/api/households",
     requireAuth,
-    createHouseholdsRouter({ householdStore, userStore, inviteStore, now }),
+    createHouseholdsRouter({
+      householdStore,
+      userStore,
+      inviteStore,
+      photoStore,
+      now,
+    }),
   );
   app.use(
     "/api/invites",

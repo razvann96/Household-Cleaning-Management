@@ -11,7 +11,10 @@ try {
   process.exit(1);
 }
 
-const app = createApp({ firebaseProjectId: config.firebaseProjectId });
+const app = createApp({
+  firebaseProjectId: config.firebaseProjectId,
+  storageBucket: config.storageBucket,
+});
 const server = app.listen(config.port, (error) => {
   if (error) {
     console.error(`Could not listen on port ${config.port}: ${error.message}`);

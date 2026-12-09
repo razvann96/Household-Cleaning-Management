@@ -21,3 +21,17 @@ test("loadConfig reads FIREBASE_PROJECT_ID, and gives null when it is unset or e
   assert.equal(loadConfig({}).firebaseProjectId, null);
   assert.equal(loadConfig({ FIREBASE_PROJECT_ID: "" }).firebaseProjectId, null);
 });
+
+test("loadConfig reads FIREBASE_STORAGE_BUCKET, and gives null when it is unset or blank", () => {
+  assert.equal(
+    loadConfig({
+      FIREBASE_STORAGE_BUCKET: " demo-household-cleaning.appspot.com ",
+    }).storageBucket,
+    "demo-household-cleaning.appspot.com",
+  );
+  assert.equal(loadConfig({}).storageBucket, null);
+  assert.equal(
+    loadConfig({ FIREBASE_STORAGE_BUCKET: "  " }).storageBucket,
+    null,
+  );
+});

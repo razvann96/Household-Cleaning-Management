@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Only the API touches completion photos, through the Admin SDK, which these rules do not apply
+// to: it checks membership and the image itself (SEC-11, SEC-12). Browsers get nothing.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

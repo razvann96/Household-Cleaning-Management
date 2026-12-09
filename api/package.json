@@ -13,8 +13,8 @@
     "token": "node --env-file=.env src/seed/token.js",
     "lint": "eslint . && prettier --check --log-level warn .",
     "format": "prettier --write .",
-    "test": "firebase emulators:exec --only firestore,auth --project demo-household-cleaning \"node --test\"",
-    "emulators": "firebase emulators:start --only firestore,auth --project demo-household-cleaning --import=../emulator-data --export-on-exit"
+    "test": "firebase emulators:exec --only firestore,auth,storage --project demo-household-cleaning \"node --test\"",
+    "emulators": "firebase emulators:start --only firestore,auth,storage --project demo-household-cleaning --import=../emulator-data --export-on-exit"
   },
   "dependencies": {
     "express": "^5.3.0",

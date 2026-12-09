@@ -5,15 +5,19 @@ import { RouterView, useRoute, useRouter } from "vue-router";
 import { reasonOfStatus } from "@/apiErrors.js";
 import AppNavigation from "@/components/AppNavigation.vue";
 import BaseState from "@/components/BaseState.vue";
+import UpdateSnackbar from "@/components/UpdateSnackbar.vue";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useInstallStore } from "@/stores/install.js";
 
 const { t, locale } = useI18n();
 const auth = useAuthStore();
 const household = useHouseholdStore();
 const route = useRoute();
 const router = useRouter();
+// At app start: the browser fires beforeinstallprompt once, often before a page shows the card.
+useInstallStore().listen();
 
 // Set by a failed profile load. A reload (the retry, or the guard on a navigation link) makes
 // the store "loading", so the flag, not the state, keeps the gate up until a navigation ends
@@ -102,5 +106,6 @@ async function retry() {
         <RouterView v-else />
       </div>
     </v-main>
+    <UpdateSnackbar />
   </v-app>
 </template>

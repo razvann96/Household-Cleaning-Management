@@ -6,6 +6,7 @@ import { ApiError, get } from "@/api/http.js";
 import { failureMessage, reasonOf } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import InstallCard from "@/components/InstallCard.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -106,6 +107,7 @@ async function submit() {
       {{ t("onboarding.back") }}
     </v-btn>
     <p class="mb-4">{{ t("onboarding.intro") }}</p>
+    <InstallCard class="mb-4" />
     <BaseState v-if="loadState === 'loading'" type="loading" />
     <BaseState
       v-else-if="loadState === 'error'"

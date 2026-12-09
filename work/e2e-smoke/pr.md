@@ -4,7 +4,7 @@ artifact: pr
 branch: e2e-smoke
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/43
 ---
 
 # test(e2e-smoke): add a Playwright smoke test of the main journey

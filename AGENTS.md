@@ -21,6 +21,7 @@ The workflow skills use these commands by name. Run install first in a new check
 | install | `npm --prefix api ci && npm --prefix web ci` | installs the versions in each `package-lock.json`; `npm --prefix <part> install <package>@<version>` adds a dependency |
 | build | `npm --prefix web run build` | builds the web app; the API is plain JavaScript, with no build step |
 | test | `npm --prefix api test && npm --prefix web run test:unit -- --run` | API: `node:test`, from `firestore-connection` on inside `firebase emulators:exec` with the Firestore and Auth emulators; web: Vitest. Runs without interaction and exits |
+| e2e | `npm --prefix web run test:e2e` | from `e2e-smoke` on: one Playwright journey in headless Chromium, inside `firebase emulators:exec` (in memory), with the API and the web dev server started by Playwright; needs `npx --prefix web playwright install chromium` once, Internet access and free ports 3000, 5173, 8080, 9099, 9199; not part of `test` |
 | lint | `npm --prefix api run lint && npm --prefix web run lint` | ESLint (plus oxlint in `web/`); must report nothing |
 | start | `npm --prefix api run dev` and `npm --prefix web run dev` | the API on `PORT` (3000), with `.env` loaded; the web app on 5173, with a proxy from `/api` to the API |
 

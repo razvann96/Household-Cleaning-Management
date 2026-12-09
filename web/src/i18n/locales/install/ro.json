@@ -1,0 +1,17 @@
+{
+  "install": {
+    "title": "Aplicația",
+    "cardTitle": "Instalează aplicația",
+    "intro": "Instaleaz-o ca s-o deschizi de pe ecranul principal, în fereastra ei.",
+    "button": "Instalează",
+    "ios": {
+      "intro": "Pe iPhone și iPad o instalezi din Safari:",
+      "share": "Atinge Partajează (pătratul cu săgeată în sus).",
+      "add": "Alege „Adaugă pe ecranul principal”."
+    },
+    "update": {
+      "message": "Este disponibilă o versiune nouă",
+      "reload": "Reîncarcă"
+    }
+  }
+}

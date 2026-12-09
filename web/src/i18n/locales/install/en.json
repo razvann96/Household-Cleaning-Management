@@ -1,0 +1,17 @@
+{
+  "install": {
+    "title": "App",
+    "cardTitle": "Install the app",
+    "intro": "Install it to open it from your home screen, in its own window.",
+    "button": "Install",
+    "ios": {
+      "intro": "On iPhone and iPad, install it from Safari:",
+      "share": "Tap Share (the square with an arrow pointing up).",
+      "add": "Choose “Add to Home Screen”."
+    },
+    "update": {
+      "message": "New version available",
+      "reload": "Reload"
+    }
+  }
+}

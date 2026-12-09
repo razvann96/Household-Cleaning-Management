@@ -11,6 +11,7 @@ import enOnboarding from "@/i18n/locales/onboarding/en.json";
 import ro from "@/i18n/locales/pages/ro.json";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useInstallStore } from "@/stores/install.js";
 import SettingsView from "../SettingsView.vue";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
@@ -45,7 +46,7 @@ function mountWithLocale(
       plugins: [createAppI18n(locale), createAppVuetify(), router, pinia],
     },
   });
-  return { wrapper, household };
+  return { wrapper, household, pinia };
 }
 
 const healthOk = (path) =>
@@ -93,6 +94,24 @@ describe("SettingsView", () => {
     const link = wrapper.get('[data-testid="new-household"]');
     expect(link.attributes("href")).toBe("/onboarding");
     expect(link.text()).toBe(enOnboarding.onboarding.newHousehold);
+  });
+
+  it("shows the install card in an App section only when the browser can install the app", async () => {
+    get.mockImplementation(healthOk);
+
+    // jsdom: not standalone, not iOS, no install prompt yet.
+    const { wrapper, pinia } = mountWithLocale("en");
+    expect(wrapper.find('[data-testid="app-section"]').exists()).toBe(false);
+
+    useInstallStore(pinia).promptEvent = { prompt: vi.fn() };
+    await flushPromises();
+
+    expect(
+      wrapper
+        .get('[data-testid="app-section"]')
+        .find('[data-testid="install-card"]')
+        .exists(),
+    ).toBe(true);
   });
 
   it("shows seven available days with 30 minutes without a budget, and saves Sunday off with 07:30 in one PATCH", async () => {

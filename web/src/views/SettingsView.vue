@@ -5,6 +5,7 @@ import { get } from "@/api/http.js";
 import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import InstallCard from "@/components/InstallCard.vue";
 import {
   DAYS,
   apiFieldErrors,
@@ -15,10 +16,12 @@ import {
 } from "@/memberPreferences.js";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useInstallStore } from "@/stores/install.js";
 
 const { t } = useI18n();
 const auth = useAuthStore();
 const household = useHouseholdStore();
+const install = useInstallStore();
 
 const form = ref(null);
 const errors = ref({}); // translation keys by day, "digestTime" or "timeBudget"
@@ -206,6 +209,11 @@ onMounted(async () => {
           {{ t("pages.settings.preferences.saveError") }} {{ t(saveReason) }}
         </v-alert>
       </form>
+    </section>
+    <!-- No bare heading when installed or without an install path (R7). -->
+    <section v-if="install.visible" class="mb-6" data-testid="app-section">
+      <h2 class="text-h6 mb-2">{{ t("install.title") }}</h2>
+      <InstallCard />
     </section>
     <section data-testid="system-status">
       <h2 class="text-h6 mb-2">{{ t("pages.settings.status.title") }}</h2>

@@ -9,6 +9,7 @@ import en from "@/i18n/locales/onboarding/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useHouseholdStore } from "@/stores/household.js";
+import { useInstallStore } from "@/stores/install.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 import OnboardingView from "../OnboardingView.vue";
 
@@ -153,6 +154,15 @@ describe("OnboardingView", () => {
     expect(post).toHaveBeenCalledTimes(1);
     resolvePost({ id: "h2", name: "Studio" });
     await flushPromises();
+  });
+
+  it("shows the install card when the browser can install the app", async () => {
+    const { wrapper, pinia } = await mountView();
+
+    useInstallStore(pinia).promptEvent = { prompt: vi.fn() };
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="install-card"]').isVisible()).toBe(true);
   });
 
   it("links back to Rooms only when the user already has a household", async () => {

@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { ref } from "vue";
 
 // jsdom has no ResizeObserver, which Vuetify's layout uses.
 vi.stubGlobal(
@@ -21,3 +22,12 @@ vi.stubGlobal(
     scale: 1,
   }),
 );
+
+// No service worker in jsdom: every spec that renders App gets a worker-free registration.
+vi.mock("virtual:pwa-register/vue", () => ({
+  useRegisterSW: vi.fn(() => ({
+    needRefresh: ref(false),
+    offlineReady: ref(false),
+    updateServiceWorker: vi.fn(),
+  })),
+}));

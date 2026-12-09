@@ -24,6 +24,7 @@ Add Playwright (`@playwright/test` 1.65.2, dev only) to `web/` with one spec tha
 - `web/src/i18n/index.js`: the locale is the saved one or `ro`, independent of the browser locale.
 - Auth emulator popup (`firebase-tools/lib/emulator/auth/widget_ui.js`): `#add-account-button`, `#email-input`, `#display-name-input`, `#sign-in`.
 - App selectors (existing, no new test IDs): `google-sign-in`, `template-studio`, `create-household`, room cards `a[href^="/rooms/"]`, `add-chore`, `chore-title`, `chore-minutes`, `chore-days`, `chore-more`, `chore-importance-3`, `chore-save`, Today's `room-open`, `done` (aria-label `Gata: <title>`), `undo-snackbar`.
+- `api/src/db/users.js`: a new profile stores no `timeBudget`, so Today uses the default 30 minutes every weekday.
 - `api/src/plan.js`: rank by priority (lateness / period × importance), then minutes; packing into the default 30-minute budget; a chore that does not fit goes to the collapsed `later` panel.
 
 ## Files
@@ -41,13 +42,13 @@ Add Playwright (`@playwright/test` 1.65.2, dev only) to `web/` with one spec tha
 
 ### Step 1. Dependency and script
 
-`npm --prefix web install --save-dev --save-exact @playwright/test@1.65.2`. Add to `web/package.json`:
+`npm --prefix web install --save-dev --save-exact @playwright/test@1.65.2`. Exact, not `^`: the Chromium build that `playwright install` downloads is tied to the package version. The lock file is committed and `npm ci` installs it (GIT-4). Add to `web/package.json`:
 
 ```json
 "test:e2e": "npm --prefix ../api exec -- firebase emulators:exec --only firestore,auth,storage --project demo-household-cleaning \"npx playwright test\""
 ```
 
-No `--import` and no `--export-on-exit`: the emulators start empty and keep nothing (R6). `emulators:exec` stops the emulators and returns the child's exit code (R1). Install Chromium once: `npx --prefix web playwright install chromium`.
+No `--import` and no `--export-on-exit`: the emulators start empty and keep nothing (R6, TEST-4, TEST-5). `emulators:exec` stops the emulators and returns the child's exit code (R1). Install Chromium once: `npx --prefix web playwright install chromium`.
 
 ### Step 2. Playwright config
 
@@ -82,22 +83,22 @@ The two servers do not depend on each other, so their start order does not matte
 
 ### Step 3. The spec
 
-`web/e2e/smoke.spec.js`, one `test("a new member signs in, creates a household, adds a chore and checks it off on Today")`. `const run = Date.now()`; e-mail `e2e-${run}@example.com`, name `E2E ${run}`, chore title `Smoke ${run}`.
+`web/e2e/smoke.spec.js`, one `test("a new member signs in, creates a household, adds a chore and checks it off on Today")` (TEST-6). `const run = Date.now()` gives each run its own data (TEST-4); e-mail `e2e-${run}@example.com`, name `E2E ${run}`, chore title `Smoke ${run}`.
 
 1. R2: `page.goto("/")` → redirected to `/sign-in`. `const popupPromise = page.waitForEvent("popup")`; click `getByTestId("google-sign-in")`; in the popup: `#add-account-button`, fill `#email-input` and `#display-name-input`, click `#sign-in`. `await expect(page).toHaveURL(/\/onboarding$/)`.
 2. R3: click `getByTestId("template-studio")`, then `getByTestId("create-household")`; `toHaveURL(/\/rooms$/)`; `expect(page.locator('a[href^="/rooms/"]')).toHaveCount(4)`.
 3. R4: click the first room card; click `add-chore`; fill `chore-title` (the title), `chore-minutes` "1", `chore-days` "1"; open `chore-more`, click `chore-importance-3`; leave the due day empty ("Gol: e de făcut azi.", due today by default); click `chore-save`; the dialog closes (`chore-title` hidden). `page.goto("/chores")`; `expect(page.getByText(title)).toBeVisible()`.
 4. R5: `page.goto("/")`; `const done = page.getByRole("button", { name: \`Gata: ${title}\` })`; click it. Expect `getByTestId("undo-snackbar")` to contain `${title}: gata` and `done` to have count 0. Reload; wait for `getByTestId("room-open")` (rendered only in the loaded branch), then `expect(done).toHaveCount(0)`.
 
-Every 1 day, importance 3 and 1 minute give the chore the highest priority with the shortest time, so it is packed into the visible list within the 30-minute default budget, never into the collapsed `later` panel. Today has no "done" row: a completed chore leaves the plan. "Shows it as done" therefore means the "gata" notice and the row gone; after the reload, the row is still gone. Fill fields by test ID through their inner `input` (`getByTestId("chore-title").locator("input")`), since Vuetify puts the test ID on the wrapper.
+Every 1 day, importance 3 and 1 minute give the chore the highest priority with the shortest time, so it is packed into the visible list within the 30-minute default budget, never into the collapsed `later` panel. Today has no "done" row: a completed chore leaves the plan. "Shows it as done" therefore means the "gata" notice and the row gone; after the reload, the row is still gone. Fill fields by test ID through their inner `input` (`getByTestId("chore-title").locator("input")`), since Vuetify puts the test ID on the wrapper (as `OnboardingView.spec.js` does with `household-name`).
 
 ### Step 4. Lint and ignores
 
-`web/eslint.config.js`: add `"**/test-results/**"`, `"**/playwright-report/**"` to `globalIgnores`; add a block `{ name: "app/e2e", files: ["playwright.config.js", "e2e/**"], languageOptions: { globals: { ...globals.node } } }`. Prettier formats the new files (`npm --prefix web run format`). `web/.gitignore`: the four Playwright output paths of Files #5.
+`web/eslint.config.js`: add `"**/test-results/**"`, `"**/playwright-report/**"` to `globalIgnores`; add a block `{ name: "app/e2e", files: ["playwright.config.js", "e2e/**"], languageOptions: { globals: { ...globals.node } } }`. Prettier formats the new files (`npm --prefix web run format`). `web/.gitignore`: the four Playwright output paths of Files #5 (GIT-4). Lint must report nothing (JS-10, VUE-9).
 
 ### Step 5. Run
 
-Run `test:e2e` twice (repeated runs do not collide), then `lint` and `test`. Check `git status --short emulator-data` and the folder's timestamp before and after: unchanged (R6).
+Run `test:e2e` once, then `lint`, `test` and `npm --prefix web audit` (SEC-10: no new finding from `@playwright/test`). Check `git status --short emulator-data` and the folder's timestamp before and after: unchanged (R6).
 
 ## Interfaces and data
 
@@ -114,7 +115,7 @@ Run `test:e2e` twice (repeated runs do not collide), then `lint` and `test`. Che
 | T4 | same test | Done shows the "gata" notice, removes the row, and a reload keeps it removed | R5 | new |
 | T5 | all suites | existing API and web tests still pass; Vitest does not collect `e2e/` | R7 | existing |
 
-Commands: `npm --prefix web run test:e2e` (exit 0, run twice: R1); `lint` and `test` from `AGENTS.md` (lint reports nothing; Vitest's file list has no `e2e/`: R7). Manual checks: with `npm --prefix api run dev` running, `test:e2e` fails with Playwright's "already used" message (R1); `emulator-data/` unchanged after a run, with `web/.env.local` pointing at other values (R6); README "Usage" reviewed in phase 8 (R8).
+Commands: `npm --prefix web run test:e2e` (exit 0: R1); `lint` and `test` from `AGENTS.md` (lint reports nothing; Vitest's file list has no `e2e/`: R7); `npm --prefix web audit` (no new finding, SEC-10). Manual checks: with `npm --prefix api run dev` running, `test:e2e` fails with Playwright's "already used" message, and with `npm --prefix api run emulators` running it fails with the emulators' port message (R1); `emulator-data/` unchanged after a run, with `web/.env.local` pointing at other values (R6); README "Usage" reviewed in phase 8 (R8).
 
 ## Placeholders and tech debt
 

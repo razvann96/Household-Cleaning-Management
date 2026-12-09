@@ -19,6 +19,11 @@ test("a new member signs in, creates a household, adds a chore and checks it off
   const popupPromise = page.waitForEvent("popup");
   await page.getByTestId("google-sign-in").click();
   const popup = await popupPromise;
+  // The widget's click handlers come from an inline script after a blocking unpkg script, so its
+  // button shows before it works: wait until the widget page has run its scripts.
+  await popup.waitForURL(/\/emulator\/auth\/handler/, {
+    waitUntil: "domcontentloaded",
+  });
   await popup.locator("#add-account-button").click();
   await popup.locator("#email-input").fill(email);
   await popup.locator("#display-name-input").fill(name);

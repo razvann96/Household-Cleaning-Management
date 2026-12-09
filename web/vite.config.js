@@ -2,13 +2,46 @@ import { fileURLToPath, URL } from "node:url";
 
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import { VitePWA } from "vite-plugin-pwa";
 import vueDevTools from "vite-plugin-vue-devtools";
 import vuetify from "vite-plugin-vuetify";
+
+// Same origin in development and preview, so the API needs no CORS (SEC-8).
+const apiProxy = { "/api": "http://localhost:3000" };
 
 // https://vite.dev/config/
 export default defineConfig({
   // vuetify() after vue(): it imports the Vuetify components that the templates use.
-  plugins: [vue(), vuetify(), vueDevTools()],
+  plugins: [
+    vue(),
+    vuetify(),
+    // No devOptions: the service worker runs only in the build and in `vite preview`.
+    VitePWA({
+      registerType: "prompt", // the member chooses when to reload, through UpdateSnackbar
+      // Icons, favicon.ico and apple-touch-icon come from this SVG; head links and theme-color are injected.
+      pwaAssets: {
+        image: "public/logo.svg",
+        preset: "minimal-2023",
+        overrideManifestIcons: true,
+      },
+      manifest: {
+        name: "Household Cleaning",
+        short_name: "Cleaning",
+        description: "Planificator calm pentru curățenia casei.",
+        lang: "ro",
+        start_url: "/",
+        display: "standalone",
+        theme_color: "#0f766e",
+        background_color: "#f8fafc",
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,ico,png,svg}"], // the app shell only
+        // API calls are never cached (no runtimeCaching) and never answered with index.html.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+    vueDevTools(),
+  ],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -20,8 +53,7 @@ export default defineConfig({
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,
   },
-  server: {
-    // Same origin in development, so the API needs no CORS (SEC-8).
-    proxy: { "/api": "http://localhost:3000" },
-  },
+  server: { proxy: apiProxy },
+  // The built app, with its service worker, talks to the local API.
+  preview: { proxy: apiProxy },
 });

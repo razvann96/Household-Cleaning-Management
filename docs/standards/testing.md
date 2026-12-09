@@ -4,7 +4,7 @@ Scope: automated and manual tests. Rule IDs (`TEST-<n>`) are cited in plans, cri
 
 ## TEST-1. node:test, assert and fetch
 
-API tests use the built-in `node:test` and `node:assert/strict`, in `api/test/*.test.js`; `npm --prefix api test` runs them (`node --test`, inside `firebase emulators:exec` once the API uses Firestore). Web tests use Vitest, as create-vue sets it up, in `__tests__/` folders next to the code; they run with `vitest run`. No other test framework.
+API tests use the built-in `node:test` and `node:assert/strict`, in `api/test/*.test.js`; `npm --prefix api test` runs them (`node --test`, inside `firebase emulators:exec` once the API uses Firestore). Web tests use Vitest, as create-vue sets it up, in `__tests__/` folders next to the code; they run with `vitest run`. End-to-end tests use Playwright (`@playwright/test`, as create-vue's e2e option sets it up), in `web/e2e/*.spec.js`; they run in Chromium against the emulators with `npm --prefix web run test:e2e`, separately from the unit suites. No other test framework.
 
 ## TEST-2. HTTP tests start the app on a free port
 

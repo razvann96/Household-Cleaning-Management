@@ -12,12 +12,29 @@ export default defineConfig([
     files: ["**/*.{vue,js,mjs,jsx}"],
   },
 
-  globalIgnores(["**/dist/**", "**/dist-ssr/**", "**/coverage/**"]),
+  globalIgnores([
+    "**/dist/**",
+    "**/dist-ssr/**",
+    "**/coverage/**",
+    "**/test-results/**",
+    "**/playwright-report/**",
+  ]),
 
   {
     languageOptions: {
       globals: {
         ...globals.browser,
+      },
+    },
+  },
+
+  // The Playwright config and specs run in Node (TEST-1).
+  {
+    name: "app/e2e",
+    files: ["playwright.config.js", "e2e/**"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
       },
     },
   },

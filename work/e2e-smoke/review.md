@@ -30,7 +30,7 @@ verdict: approved   # approved | changes-requested
 | --- | --- | --- | --- | --- | --- |
 | F1 | minor | `web/e2e/smoke.spec.js:16` | The popup sign-in needs the Internet (`apis.google.com`, unpkg, Google Fonts) | TEST-5 | none now: accepted as debt (TD-e2e-smoke-1); task-doc-updates lists it in `docs/KNOWN_ISSUES.md` |
 | F2 | nit | `web/eslint.config.js:15` | `blob-report/` is in `.gitignore` but not in `globalIgnores`; no effect with the `list` reporter | | none: accepted |
-| F3 | nit | `web/e2e/smoke.spec.js:51` | A run that crosses midnight (Europe/Bucharest) between check-off and reload could fail | | none: accepted; task-doc-updates may list it with F1 |
+| F3 | nit | `web/e2e/smoke.spec.js:70` | A run that crosses midnight (Europe/Bucharest) between check-off and reload could fail | | none: accepted; task-doc-updates may list it with F1 |
 | F4 | minor | `work/e2e-smoke/dev-log.md` (Notes for testing) | The VPN cause of F1c (about 1 run in 35 loses a local connection while a VPN client is connected) is known only from the dev log | | none in code: task-doc-updates puts the setup note in the README "Usage" section (R8) or `docs/KNOWN_ISSUES.md` |
 
 ## Previous findings
@@ -39,7 +39,7 @@ verdict: approved   # approved | changes-requested
 | --- | --- |
 | F1 | still accepted as debt (TD-e2e-smoke-1), unchanged |
 | F2 | still accepted, unchanged |
-| F3 | still accepted, unchanged; the line moved from 51 to 60 |
+| F3 | still accepted, unchanged; now at the reload, line 70 |
 | Test report F1a | fixed (`af5b4dd`) |
 | Test report F1b | fixed (`116b480`), by analysis of the widget source; not seen in 170 runs |
 | Test report F1c | not a code defect (increment 8); recorded as F4 |

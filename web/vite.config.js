@@ -5,6 +5,7 @@ import vue from "@vitejs/plugin-vue";
 import { VitePWA } from "vite-plugin-pwa";
 import vueDevTools from "vite-plugin-vue-devtools";
 import vuetify from "vite-plugin-vuetify";
+import { THEMES } from "./src/theme.js";
 
 // Same origin in development and preview, so the API needs no CORS (SEC-8).
 const apiProxy = { "/api": "http://localhost:3000" };
@@ -31,8 +32,9 @@ export default defineConfig({
         lang: "ro",
         start_url: "/",
         display: "standalone",
-        theme_color: "#0f766e",
-        background_color: "#f8fafc",
+        // One source with the app theme, so the two cannot drift (R9).
+        theme_color: THEMES.light.colors.primary,
+        background_color: THEMES.light.colors.background,
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"], // the app shell only

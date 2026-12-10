@@ -45,6 +45,12 @@ const TRAVELER = {
   displayName: "Ioana Pop",
   email: "me-traveler@example.com",
 };
+// With a profile for the quiet hours tests.
+const QUIETER = {
+  uid: "me-quieter",
+  displayName: "Mihai Pop",
+  email: "me-quieter@example.com",
+};
 const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 // The fixed clock: late on 8 December in UTC (already the 9th in Bucharest), so "yesterday" is the 7th.
 const NOW = new Date("2026-12-08T23:30:00Z");
@@ -63,6 +69,7 @@ before(async () => {
     PREFERRER,
     LOCALIZER,
     TRAVELER,
+    QUIETER,
   ]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
@@ -304,6 +311,26 @@ test("PATCH /api/me rejects an invalid away period with 400 and changes nothing;
     const valid = await call("PATCH", token, { away });
     assert.equal(valid.status, 200, JSON.stringify(away));
   }
+});
+
+test("PATCH /api/me rejects invalid quiet hours with 400 and changes nothing", async () => {
+  const token = await idTokenFor(QUIETER.uid);
+  await call("PUT", token);
+  const before = (await profileDoc(QUIETER.uid).get()).data();
+
+  for (const quietHours of [
+    { from: "25:00", to: "07:00" }, // not a time
+    { from: 2200, to: "07:00" }, // not a string
+    { from: "22:00" }, // missing key
+    { from: "22:00", to: "07:00", note: "x" }, // extra key
+    "22:00-07:00", // not an object
+    { from: "22:00", to: "22:00" }, // an empty window
+  ]) {
+    const invalid = await call("PATCH", token, { quietHours });
+    assert.equal(invalid.status, 400, JSON.stringify(quietHours));
+    assert.ok(invalid.body.fields.quietHours);
+  }
+  assert.deepEqual((await profileDoc(QUIETER.uid).get()).data(), before);
 });
 
 test("PUT /api/me takes the locale for a new profile only, and falls back to ro for an unsupported one", async () => {

@@ -61,19 +61,46 @@ function checkAway(input, today) {
   return valid ? { value: { from, to } } : { error };
 }
 
+// Quiet hours { from, to } as HH:MM, from inclusive, to exclusive; from after to crosses midnight.
+// null clears them. A rebuilt object, never the input (SEC-9).
+function checkQuietHours(input) {
+  if (input === null) {
+    return { value: null };
+  }
+  const error =
+    "Give from and to as different HH:MM times, from 00:00 to 23:59";
+  if (typeof input !== "object" || Array.isArray(input)) {
+    return { error };
+  }
+  const { from, to } = input;
+  const valid =
+    Object.keys(input).length === 2 &&
+    Object.hasOwn(input, "from") &&
+    Object.hasOwn(input, "to") &&
+    !checkDigestTime(from).error &&
+    !checkDigestTime(to).error &&
+    from !== to;
+  return valid ? { value: { from, to } } : { error };
+}
+
 // The patchable profile fields, any non-empty subset; unknown fields are dropped (API-5).
-// null is an error on every field except away, where it clears the period.
+// null is an error on every field except away and quietHours, where it clears them.
 export function parsePatchMeBody(body, { today }) {
-  const { timeBudget, locale, digestTime, away } = body ?? {};
+  const { timeBudget, locale, digestTime, away, quietHours } = body ?? {};
   const parsed = collect({
     timeBudget: timeBudget === undefined ? {} : checkTimeBudget(timeBudget),
     locale: checkLocale(locale), // undefined passes and is dropped by collect
     digestTime: digestTime === undefined ? {} : checkDigestTime(digestTime),
     away: away === undefined ? {} : checkAway(away, today),
+    quietHours: quietHours === undefined ? {} : checkQuietHours(quietHours),
   });
   // Nothing valid left (an empty body or only unknown fields): nothing to write (API-5).
   if (parsed.value && Object.keys(parsed.value).length === 0) {
-    return { fields: { body: "Give timeBudget, locale, digestTime or away" } };
+    return {
+      fields: {
+        body: "Give timeBudget, locale, digestTime, away or quietHours",
+      },
+    };
   }
   return parsed;
 }

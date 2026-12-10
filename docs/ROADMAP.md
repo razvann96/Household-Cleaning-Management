@@ -93,7 +93,7 @@ Items found while working on other tasks, not yet scheduled.
 | today-past-days | Record a completion on Today for any of the last 7 days (the API's limit), not only yesterday | `today-more-states` |
 | validation-on-blur | Run each form's client checks when a field loses focus, not only on Save | `validation-messages` |
 | session-expired-redirect | On a 401, sign out and go to sign-in with the current page as redirect (closes KI-auth-web-google-4) | `validation-messages` |
-| member-preferences-form | Extract the preferences form from `SettingsView.vue` (259 lines) into `MemberPreferencesForm.vue` (TD-member-settings-ui-F1) | `member-settings-ui` |
+| member-preferences-form | Extract the preferences form from `SettingsView.vue` (263 lines) into `MemberPreferencesForm.vue` (TD-member-settings-ui-F1) | `member-settings-ui` |
 | room-page-checkoff | The same whole-room check-off from the Room page (only if wanted) | `today-room-checkoff` |
 | recovery-mode | Spread a large backlog realistically over several days instead of one day's plan | `daily-plan-api` (`docs/PRODUCT_BRIEF.md`, v2) |
 | adaptive-frequencies | Frequency suggestions from the real intervals and skips, applied only after confirmation; a minimum hygiene threshold | `docs/PRODUCT_BRIEF.md` (v2) |

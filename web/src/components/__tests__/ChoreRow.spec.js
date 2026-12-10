@@ -64,6 +64,21 @@ describe("ChoreRow", () => {
     expect(actions.attributes("aria-label")).toBe("Actions for Wipe");
   });
 
+  it("shows each detail as its own item after a hidden icon", () => {
+    const items = mountRow({}).findAll('[data-testid="chore-meta"]');
+
+    expect(items.map((item) => item.text())).toEqual([
+      "5 min",
+      "Effort 1/3",
+      expect.stringContaining("30"),
+      "Never done",
+    ]);
+    for (const item of items) {
+      expect(item.get(".v-icon").attributes("aria-hidden")).toBe("true");
+      expect(item.find("svg").exists()).toBe(true);
+    }
+  });
+
   it("shows the recurrence in Romanian with its number", () => {
     const wrapper = mountRow({}, "ro");
 

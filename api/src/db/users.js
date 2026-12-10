@@ -2,6 +2,10 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getDb } from "./firestore.js";
 
 const DEFAULT_LOCALE = "ro";
+// Devices per member; an 11th replaces the oldest.
+const MAX_PUSH_SUBSCRIPTIONS = 10;
+
+const createdMillis = (doc) => doc.get("createdAt")?.toMillis() ?? 0;
 
 const pickAway = ({ from, to }) => ({ from, to });
 
@@ -42,6 +46,7 @@ export function linkHouseholdInTransaction(tx, projectId, uid, householdId) {
 // getDb runs inside each method, not here, so an app without a project ID still starts (D20).
 export function createUserStore(projectId) {
   const user = (uid) => userRef(projectId, uid);
+  const subscriptions = (uid) => user(uid).collection("pushSubscriptions");
   return {
     async getProfile(uid) {
       const snapshot = await user(uid).get();
@@ -135,8 +140,47 @@ export function createUserStore(projectId) {
           subscriptions: byUser.get(snapshot.id),
         }));
     },
+    // Read the target and the member's devices, then write, in one transaction (DATA-5): two saves
+    // cannot both pass the limit. A known endpoint keeps its createdAt; the oldest go first, and a
+    // document without createdAt counts as the oldest. Returns { created }.
+    async savePushSubscription(uid, id, { endpoint, keys }) {
+      const ref = subscriptions(uid).doc(id);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const [target, all] = await Promise.all([
+          tx.get(ref),
+          tx.get(subscriptions(uid)),
+        ]);
+        if (target.exists) {
+          tx.update(ref, { keys });
+          return { created: false };
+        }
+        const byAge = all.docs.toSorted(
+          (a, b) => createdMillis(a) - createdMillis(b),
+        );
+        const excess = byAge.length - (MAX_PUSH_SUBSCRIPTIONS - 1);
+        for (const doc of byAge.slice(0, Math.max(0, excess))) {
+          tx.delete(doc.ref);
+        }
+        tx.set(ref, {
+          endpoint,
+          keys,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return { created: true };
+      });
+    },
+    // true when it deleted the caller's subscription, false when there was none. The digest ignores
+    // the result; the route answers 404 on false.
     async deletePushSubscription(uid, id) {
-      await user(uid).collection("pushSubscriptions").doc(id).delete();
+      const ref = subscriptions(uid).doc(id);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return false;
+        }
+        tx.delete(ref);
+        return true;
+      });
     },
     // Check and write in one transaction, so two runs or two instances cannot both send the day's
     // digest (DATA-5). true when it wrote; false when the day was already claimed or there is no profile.

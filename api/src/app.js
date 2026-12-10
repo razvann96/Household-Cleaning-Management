@@ -15,6 +15,10 @@ import { createHealthRouter } from "./routes/health.js";
 import { createHouseholdsRouter } from "./routes/households.js";
 import { createInvitesRouter } from "./routes/invites.js";
 import { createMeRouter } from "./routes/me.js";
+import {
+  createPushRouter,
+  createPushSubscriptionsRouter,
+} from "./routes/push.js";
 
 const READY_TIMEOUT_MS = 3000;
 
@@ -24,11 +28,12 @@ const LOG_FORMAT =
   ":method :safe-url :status :response-time ms - :res[content-length]";
 
 // checkDatabase, readyTimeoutMs, the stores and now exist for tests; the server passes only the
-// project ID and the bucket name.
+// project ID, the bucket name and the VAPID public key (never the private key).
 export function createApp({
   logRequests = true,
   firebaseProjectId = null,
   storageBucket = null,
+  pushPublicKey = null,
   checkDatabase = () => pingDatabase(firebaseProjectId),
   readyTimeoutMs = READY_TIMEOUT_MS,
   householdStore = createHouseholdStore(firebaseProjectId),
@@ -53,6 +58,20 @@ export function createApp({
     createCatalogRouter({
       catalogStore: createCatalogStore(firebaseProjectId),
     }),
+  );
+  // Before /api/me, so the me router's requireAuth does not run a second time for these paths. A
+  // method this router does not handle falls through to the me router, which authenticates again
+  // before its 404: harmless.
+  app.use(
+    "/api/me/push-subscriptions",
+    requireAuth,
+    createPushSubscriptionsRouter({ userStore }),
+  );
+  // authenticate before the 503, so a request without a token gets 401 whether push is on or off.
+  app.use(
+    "/api/push",
+    requireAuth,
+    createPushRouter({ publicKey: pushPublicKey }),
   );
   app.use(
     "/api/me",

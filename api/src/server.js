@@ -38,6 +38,7 @@ if (config.digestScheduler) {
 const app = createApp({
   firebaseProjectId: config.firebaseProjectId,
   storageBucket: config.storageBucket,
+  pushPublicKey: config.push?.publicKey ?? null,
 });
 const server = app.listen(config.port, (error) => {
   if (error) {

@@ -59,10 +59,10 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `78d1ec6` feat(web): show completion photos in History
 - Changes: `web/src/components/HistoryPhoto.vue` (new): 56×56 thumbnail button, full-size `v-dialog` with Close, load on first intersection (or at once without `IntersectionObserver`), stale-load counter, `setUrl` revoking the old URL, `uploadedAt` watch, `TODO(TD-completion-photo-ui-1)`; `web/src/components/HistoryRow.vue`: `d-flex align-center ga-3` card, text in a `flex-grow-1` div, `HistoryPhoto` when `completion.photo`; `web/src/views/__tests__/HistoryView.spec.js`: `getBlob` mocked, mount attached to `document.body` with a locale parameter, T9–T11
-- Decisions: one commit for both steps, since the thumbnail is only testable through its row; `onBeforeUnmount` also bumps the load counter so a load still running keeps no URL; the thumbnail is a plain `<button>` with scoped CSS (`surface-variant` background while loading); the tests assign `window.IntersectionObserver` and `URL.createObjectURL`/`revokeObjectURL` directly and delete them after, because `vi.unstubAllGlobals()` would also remove `vitest.setup.js`'s `ResizeObserver` / `visualViewport` stubs
+- Decisions: `onBeforeUnmount` also bumps the load counter so a load still running keeps no URL; the thumbnail is a plain `<button>` with scoped CSS (`surface-variant` background while loading); the tests assign `window.IntersectionObserver` and `URL.createObjectURL`/`revokeObjectURL` directly and delete them after, because `vi.unstubAllGlobals()` would also remove `vitest.setup.js`'s `ResizeObserver` / `visualViewport` stubs
 - Tests: T9 — no `getBlob` before the row intersects; then one call for `/households/h1/chores/a/completions/a/photo` and the `img` `src` is the blob URL; the row without `photo` renders no thumbnail; T10 — in English, the thumbnail's label names the chore, a tap opens the dialog with the full image (`src`, `alt`) and Close; T11 — unmounting revokes the blob URL once
 - Review focus: blob URL lifecycle (`setUrl`, unmount during a load); the observer is disconnected after the first intersection and on unmount
-- Deviation from the plan: none
+- Deviation from the plan: (1) steps 5 and 6 share one commit, because the thumbnail is only testable through its row; (2) `HistoryPhoto.vue` is 141 lines instead of ~85: ~40 lines of scoped CSS (thumbnail, full image), the dialog template as Prettier lays it out, and the why-comments. Impact: the task is over its accepted size (see Size below); the user decides
 
 ## Commands
 
@@ -73,7 +73,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built |
 
-Size: `git diff --stat 99c7206` over production files: 10 files, 414 insertions, 80 deletions. Without the ~55 lines moved from `TodayView.vue` and the ~40 lines of `HistoryPhoto.vue` CSS, about 320 changed lines: near the plan's ~340, within the overage the user accepted.
+Size: `git diff --stat 99c7206` over production files: 10 files, 414 insertions, 80 deletions. By the plan's rule (moved lines counted once, in `TodayNotice.vue`) about 414 changed lines, against ~340 planned and accepted on 2026-12-10; about 38 % over "about 300". Main driver: `HistoryPhoto.vue` (141 instead of ~85). Pending the user's decision: accept, or trim `HistoryPhoto.vue`.
 
 ## Notes for testing
 

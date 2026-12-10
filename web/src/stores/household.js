@@ -61,6 +61,18 @@ export const useHouseholdStore = defineStore("household", () => {
     return household;
   }
 
+  // Mirrors the API's arrayUnion: a new ID is appended and becomes current (D83); an ID already
+  // present stays where it is (D129: no write for a member). An ApiError propagates.
+  async function join(token) {
+    const { householdId } = await post(
+      `/invites/${encodeURIComponent(token)}/accept`,
+    );
+    if (!householdIds.value.includes(householdId)) {
+      householdIds.value = [...householdIds.value, householdId];
+    }
+    return householdId;
+  }
+
   // Only after the PATCH succeeds; an ApiError propagates and the profile stays as it was. state is
   // left alone, so the profile gate and the language watch in App.vue never see a save.
   async function updateProfile(changes) {
@@ -83,6 +95,7 @@ export const useHouseholdStore = defineStore("household", () => {
     currentId,
     ensureLoaded,
     create,
+    join,
     updateProfile,
     forget,
   };

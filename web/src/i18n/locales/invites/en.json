@@ -1,0 +1,48 @@
+{
+  "invites": {
+    "settings": {
+      "title": "Invite people",
+      "memberNote": "Only the household owner can invite people.",
+      "loadError": "The invite links could not be loaded.",
+      "empty": "No active links.",
+      "createdBy": "Created by {name}",
+      "expires": "Expires {date}",
+      "create": "Create link",
+      "limit": "You already have 10 active links. Revoke one to create another.",
+      "createError": "The link could not be created.",
+      "shownOnce": "The link is shown only once: copy or share it now.",
+      "linkLabel": "Invite link",
+      "validUntil": "Valid until {date}",
+      "copy": "Copy",
+      "copied": "Link copied.",
+      "copyError": "Could not copy. Select the link and copy it.",
+      "share": "Share",
+      "shareError": "Could not share the link.",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke the link that expires {date}",
+      "confirmTitle": "Revoke the link?",
+      "confirmText": "Whoever has the link can no longer join the household.",
+      "cancel": "Cancel",
+      "revokeError": "The link could not be revoked."
+    },
+    "share": {
+      "title": "Household invite",
+      "text": "Join my household in {app}:"
+    },
+    "join": {
+      "title": "Join a household",
+      "invitedBy": "Invited by {name}",
+      "validUntil": "Valid until {date}",
+      "join": "Join",
+      "alreadyMember": "You are already a member of this household.",
+      "openToday": "Open Today",
+      "goToday": "Go to Today",
+      "notFound": "This invite link does not exist or was revoked.",
+      "expired": "This invite has expired.",
+      "full": "This household is full.",
+      "error": "The invite could not be loaded.",
+      "joinError": "You could not join the household.",
+      "retry": "Try again"
+    }
+  }
+}

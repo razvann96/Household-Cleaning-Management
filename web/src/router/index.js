@@ -44,7 +44,13 @@ export const routes = [
     path: "/onboarding",
     name: "onboarding",
     component: () => import("../views/OnboardingView.vue"),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, withoutHousehold: true },
+  },
+  {
+    path: "/join/:token",
+    name: "join",
+    component: () => import("../views/JoinView.vue"),
+    meta: { requiresAuth: true, withoutHousehold: true },
   },
   {
     path: "/sign-in",
@@ -72,10 +78,11 @@ export async function authGuard(to) {
     const household = useHouseholdStore();
     await household.ensureLoaded(auth.user.uid);
     // A failed load proves nothing: App shows the error and a retry, never onboarding (R4).
+    // Onboarding and the join page work without a household (invites-ui R9).
     if (
       household.state === "loaded" &&
       !household.currentId &&
-      to.name !== "onboarding"
+      !to.meta.withoutHousehold
     ) {
       return { name: "onboarding" };
     }

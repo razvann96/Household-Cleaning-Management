@@ -135,4 +135,24 @@ describe("household store", () => {
     await expect(store.create(body)).rejects.toMatchObject({ status: 409 });
     expect(store.currentId).toBe("h2");
   });
+
+  it("joins through an invite: a new household is appended and becomes current, an existing one keeps its place", async () => {
+    const store = useHouseholdStore();
+    store.householdIds = ["h1", "h2"];
+    post.mockResolvedValue({ householdId: "h3" });
+
+    const joined = await store.join("tok/en");
+
+    expect(post).toHaveBeenCalledWith("/invites/tok%2Fen/accept");
+    expect(joined).toBe("h3");
+    expect(store.householdIds).toEqual(["h1", "h2", "h3"]);
+    expect(store.currentId).toBe("h3");
+
+    post.mockResolvedValue({ householdId: "h1" });
+
+    await store.join("again");
+
+    expect(store.householdIds).toEqual(["h1", "h2", "h3"]);
+    expect(store.currentId).toBe("h3");
+  });
 });

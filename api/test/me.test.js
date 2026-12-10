@@ -313,6 +313,28 @@ test("PATCH /api/me rejects an invalid away period with 400 and changes nothing;
   }
 });
 
+test("PATCH /api/me stores quiet hours across midnight and GET returns them; quietHours: null removes them", async () => {
+  const token = await idTokenFor(QUIETER.uid);
+  await call("PUT", token);
+  const quietHours = { from: "22:00", to: "07:00" };
+
+  const patched = await call("PATCH", token, { quietHours });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(patched.body.quietHours, quietHours);
+  const found = await call("GET", token);
+  assert.deepEqual(found.body.quietHours, quietHours);
+
+  const cleared = await call("PATCH", token, { quietHours: null });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.quietHours, undefined);
+  const reread = await call("GET", token);
+  assert.equal(reread.body.quietHours, undefined);
+  assert.equal(
+    Object.hasOwn((await profileDoc(QUIETER.uid).get()).data(), "quietHours"),
+    false,
+  );
+});
+
 test("PATCH /api/me rejects invalid quiet hours with 400 and changes nothing", async () => {
   const token = await idTokenFor(QUIETER.uid);
   await call("PUT", token);

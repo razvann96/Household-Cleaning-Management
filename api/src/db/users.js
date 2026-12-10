@@ -7,13 +7,26 @@ const MAX_PUSH_SUBSCRIPTIONS = 10;
 
 const createdMillis = (doc) => doc.get("createdAt")?.toMillis() ?? 0;
 
-const pickAway = ({ from, to }) => ({ from, to });
+// Fields where null deletes the stored value.
+const CLEARABLE = ["away", "quietHours"];
 
-// Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget, digestTime
-// and away are optional and left out when unset.
+const pickAway = ({ from, to }) => ({ from, to });
+const pickQuietHours = ({ from, to }) => ({ from, to });
+
+// Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget, digestTime,
+// away and quietHours are optional and left out when unset.
 function toProfile(
   id,
-  { displayName, email, locale, householdIds, timeBudget, digestTime, away },
+  {
+    displayName,
+    email,
+    locale,
+    householdIds,
+    timeBudget,
+    digestTime,
+    away,
+    quietHours,
+  },
 ) {
   return {
     id,
@@ -24,6 +37,7 @@ function toProfile(
     ...(timeBudget && { timeBudget }),
     ...(digestTime && { digestTime }),
     ...(away && { away: pickAway(away) }),
+    ...(quietHours && { quietHours: pickQuietHours(quietHours) }),
   };
 }
 
@@ -78,7 +92,7 @@ export function createUserStore(projectId) {
       });
     },
     // Only the given fields, in one transaction (DATA-5, DATA-6); a map value replaces the stored map,
-    // and away: null deletes the field. The updated profile, or null with nothing written when the
+    // and away: null or quietHours: null deletes the field. The updated profile, or null with nothing written when the
     // user has none.
     async updateProfile(uid, changes) {
       const ref = user(uid);
@@ -87,12 +101,16 @@ export function createUserStore(projectId) {
         if (!snapshot.exists) {
           return null;
         }
-        const writes =
-          changes.away === null
-            ? { ...changes, away: FieldValue.delete() }
-            : changes;
+        const writes = Object.fromEntries(
+          Object.entries(changes).map(([key, value]) => [
+            key,
+            value === null && CLEARABLE.includes(key)
+              ? FieldValue.delete()
+              : value,
+          ]),
+        );
         tx.update(ref, writes);
-        // away: null is dropped by the pick in toProfile.
+        // null is dropped by the pick in toProfile.
         return toProfile(uid, { ...snapshot.data(), ...changes });
       });
     },

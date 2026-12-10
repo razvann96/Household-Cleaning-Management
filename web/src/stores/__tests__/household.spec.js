@@ -101,6 +101,32 @@ describe("household store", () => {
     expect(store.state).toBe("loaded");
   });
 
+  it("keeps the away period of the loaded profile and of a PATCH answer, and drops it once cleared", async () => {
+    const away = { from: "2026-12-20", to: "2026-12-27" };
+    get.mockResolvedValue({
+      id: "u1",
+      householdIds: ["h1"],
+      locale: "ro",
+      away,
+    });
+    const store = useHouseholdStore();
+    await store.ensureLoaded("u1");
+
+    expect(store.profile.away).toEqual(away);
+
+    const longer = { from: "2026-12-20", to: "2026-12-31" };
+    patch.mockResolvedValue({ id: "u1", locale: "ro", away: longer });
+    await store.updateProfile({ away: longer });
+
+    expect(store.profile.away).toEqual(longer);
+
+    patch.mockResolvedValue({ id: "u1", locale: "ro" });
+    await store.updateProfile({ away: null });
+
+    expect(patch).toHaveBeenLastCalledWith("/me", { away: null });
+    expect(store.profile).toEqual({ locale: "ro" });
+  });
+
   it("loads the profile again for the same user after forget", async () => {
     get.mockResolvedValue({ id: "u1", householdIds: [], locale: "en" });
     const store = useHouseholdStore();

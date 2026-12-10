@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { DUE_ICONS, iconOf, UI_ICONS } from "@/icons.js";
 // Imported, not global: ChoreRow.spec.js mounts the row without a router.
 import { RouterLink } from "vue-router";
 
@@ -61,11 +62,18 @@ const lastDone = computed(() => {
 <template>
   <li class="py-2">
     <div class="d-flex flex-wrap align-center ga-2">
+      <v-icon
+        :icon="iconOf('action', chore.action)"
+        size="20"
+        class="text-medium-emphasis"
+        data-testid="chore-icon"
+      />
       <span class="text-body-1 font-weight-medium">{{ chore.title }}</span>
       <v-chip
         v-if="chore.due"
         size="small"
         :color="DUE_COLORS[chore.due]"
+        :prepend-icon="DUE_ICONS[chore.due]"
         data-testid="due-badge"
       >
         {{ t(`rooms.due.${chore.due}`) }}
@@ -75,19 +83,18 @@ const lastDone = computed(() => {
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"
-            icon
+            :icon="UI_ICONS.menu"
             variant="text"
             width="44"
             height="44"
             :aria-label="t('rooms.chore.actionsLabel', { title: chore.title })"
             data-testid="chore-actions"
-          >
-            <span aria-hidden="true">⋮</span>
-          </v-btn>
+          />
         </template>
         <v-list>
           <v-list-item
             min-height="44"
+            :prepend-icon="UI_ICONS.edit"
             data-testid="edit-chore"
             @click="emit('edit')"
           >
@@ -95,6 +102,7 @@ const lastDone = computed(() => {
           </v-list-item>
           <v-list-item
             min-height="44"
+            :prepend-icon="UI_ICONS.delete"
             data-testid="delete-chore"
             @click="emit('delete')"
           >

@@ -8,7 +8,9 @@
     "noChores": "Nicio treabă în această cameră.",
     "card": {
       "appliances": "niciun aparat | {n} aparat | {n} aparate",
-      "chores": "nicio treabă | {n} treabă | {n} treburi"
+      "chores": "nicio treabă | {n} treabă | {n} treburi",
+      "overdue": "{n} întârziată | {n} întârziate",
+      "today": "{n} azi"
     },
     "sections": { "appliances": "Aparate", "chores": "Treburi" },
     "chore": {

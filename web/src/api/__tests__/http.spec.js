@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, del, patch, request } from "../http.js";
+import { ApiError, del, getBlob, patch, put, request } from "../http.js";
 
 // No real Firebase (TEST-5): each test sets the signed-in user, or none.
 const fakeAuth = { currentUser: null };
@@ -108,5 +108,50 @@ describe("request", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/rooms/r1?cascade=true");
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
     expect(fetchMock.mock.calls[1][1]).not.toHaveProperty("body");
+  });
+});
+
+describe("photo bytes", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fakeAuth.currentUser = null;
+  });
+
+  it("put sends a Blob unchanged with its own type and the token", async () => {
+    const fetchMock = stubFetch(async () => Response.json({ id: "c1" }));
+    fakeAuth.currentUser = { getIdToken: async () => "tok" };
+    const photo = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], {
+      type: "image/jpeg",
+    });
+
+    const result = await put("/things/c1/photo", photo);
+
+    expect(result).toEqual({ id: "c1" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/things/c1/photo");
+    expect(init.method).toBe("PUT");
+    expect(init.body).toBe(photo);
+    expect(init.headers["Content-Type"]).toBe("image/jpeg");
+    expect(init.headers.Authorization).toBe("Bearer tok");
+  });
+
+  it("getBlob resolves the bytes as a Blob and turns a JSON 404 into an ApiError", async () => {
+    stubFetch(async (url) =>
+      url.endsWith("/missing")
+        ? Response.json({ error: "Photo not found" }, { status: 404 })
+        : new Response(new Uint8Array([1, 2, 3]), {
+            headers: { "Content-Type": "image/png" },
+          }),
+    );
+
+    const blob = await getBlob("/photo");
+    const error = await getBlob("/missing").catch((caught) => caught);
+
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe("image/png");
+    expect(blob.size).toBe(3);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(404);
+    expect(error.message).toBe("Photo not found");
   });
 });

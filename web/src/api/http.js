@@ -29,11 +29,12 @@ async function readJson(response) {
   }
 }
 
-export async function request(method, path, body) {
-  const init = { method, headers: { Accept: "application/json" } };
+// The ok response, or an ApiError. An error answer is JSON, also for a request that expects
+// bytes, so every caller gets the same error type (API-4).
+async function send(method, path, { headers, body }) {
+  const init = { method, headers };
   if (body !== undefined) {
-    init.headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(body);
+    init.body = body;
   }
 
   let response;
@@ -49,8 +50,8 @@ export async function request(method, path, body) {
     throw new ApiError(0, `Network request failed: ${error.message}`);
   }
 
-  const payload = await readJson(response);
   if (!response.ok) {
+    const payload = await readJson(response);
     // Only a 400 names invalid fields (API-4).
     const fields = response.status === 400 ? (payload?.fields ?? {}) : {};
     throw new ApiError(
@@ -59,7 +60,20 @@ export async function request(method, path, body) {
       fields,
     );
   }
-  return payload;
+  return response;
+}
+
+export async function request(method, path, body) {
+  const headers = { Accept: "application/json" };
+  let payload;
+  if (body instanceof Blob) {
+    headers["Content-Type"] = body.type; // a photo: the raw bytes (D144)
+    payload = body;
+  } else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  return readJson(await send(method, path, { headers, body: payload }));
 }
 
 export const get = (path) => request("GET", path);
@@ -68,3 +82,6 @@ export const put = (path, body) => request("PUT", path, body);
 export const patch = (path, body) => request("PATCH", path, body);
 // `delete` is a reserved word. A 204 resolves to null.
 export const del = (path) => request("DELETE", path);
+// A photo's bytes (D145); the caller makes and revokes the blob URL.
+export const getBlob = async (path) =>
+  (await send("GET", path, { headers: {} })).blob();

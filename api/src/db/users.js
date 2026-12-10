@@ -105,6 +105,51 @@ export function createUserStore(projectId) {
           .map((snapshot) => [snapshot.id, pickAway(snapshot.data().away)]),
       );
     },
+    // Every user with a stored push subscription, for the daily digest only:
+    // [{ uid, profile, lastDigestDay, subscriptions: [{ id, endpoint, keys }] }]. Users without a
+    // profile are skipped. lastDigestDay stays out of the profile (API-9).
+    async listPushTargets() {
+      const db = getDb(projectId);
+      const result = await db.collectionGroup("pushSubscriptions").get();
+      // getAll needs at least one reference.
+      if (result.empty) {
+        return [];
+      }
+      const byUser = new Map();
+      for (const doc of result.docs) {
+        const uid = doc.ref.parent.parent.id;
+        const { endpoint, keys } = doc.data();
+        byUser.set(uid, [
+          ...(byUser.get(uid) ?? []),
+          { id: doc.id, endpoint, keys },
+        ]);
+      }
+      const snapshots = await db.getAll(...[...byUser.keys()].map(user));
+      return snapshots
+        .filter((snapshot) => snapshot.exists)
+        .map((snapshot) => ({
+          uid: snapshot.id,
+          profile: toProfile(snapshot.id, snapshot.data()),
+          lastDigestDay: snapshot.get("lastDigestDay") ?? null,
+          subscriptions: byUser.get(snapshot.id),
+        }));
+    },
+    async deletePushSubscription(uid, id) {
+      await user(uid).collection("pushSubscriptions").doc(id).delete();
+    },
+    // Check and write in one transaction, so two runs or two instances cannot both send the day's
+    // digest (DATA-5). true when it wrote; false when the day was already claimed or there is no profile.
+    async claimDigestDay(uid, day) {
+      const ref = user(uid);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists || snapshot.get("lastDigestDay") === day) {
+          return false;
+        }
+        tx.update(ref, { lastDigestDay: day });
+        return true;
+      });
+    },
     // A full overwrite, so the demo seed is idempotent.
     async saveProfile(uid, { displayName, email, householdIds }) {
       await user(uid).set({

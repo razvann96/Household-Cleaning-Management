@@ -4,7 +4,7 @@ artifact: pr
 branch: digest-quiet-hours
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/46
 ---
 
 # feat(digest): hold the daily digest back during the member's quiet hours

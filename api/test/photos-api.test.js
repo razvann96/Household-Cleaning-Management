@@ -161,6 +161,19 @@ test("GET /photo returns the stored bytes with their type and Cache-Control priv
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), PNG);
 });
 
+test("GET /photo labels the bytes with the stored object's type, not the completion's copy (R11)", async () => {
+  await seed("photos-api-type");
+  await put("photos-api-type", PNG, "image/png");
+  await completionRef("photos-api-type").update({
+    "photo.contentType": "image/jpeg",
+  });
+
+  const response = await send("GET", photoPath("photos-api-type"));
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "image/png");
+});
+
 test("DELETE /photo removes the object and the photo field; GET then returns 404 (R6)", async () => {
   await seed("photos-api-delete");
   await put("photos-api-delete", JPEG);

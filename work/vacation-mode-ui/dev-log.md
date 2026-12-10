@@ -78,11 +78,13 @@ One entry per increment, in commit order. All four critique suggestions were app
 | test: `npm --prefix web run test:unit -- --run` | 309 passed, 0 failed |
 | lint: `npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built; the "chunks larger than 500 kB" warning already exists on `main` |
+| e2e: `npm --prefix web run test:e2e` | run because step 3 changes `main.js`: 1st run failed, the next two passed; Vite pre-bundled `vuetify/locale` and its adapter during the 1st run (its cache predated the new imports: re-optimize and page reload mid-journey); the journey uses no Vuetify built-in text |
 
 ## Notes for testing
 
 - Start the emulators, the API and the web app (`start` in `AGENTS.md`); sign in, open Settings → "Absență" / "Away".
 - One-day period: a second click on the start day empties Vuetify's range; try typing the range into the field (plan risk 1).
 - Check the picker at 360px in both languages and themes, and after switching language (month names, first weekday, "Selectați data").
+- The specs set the range through `update:modelValue`; check the real picker: with a saved period, is the whole range highlighted and the field text right? Does a typed range, then Enter, save the typed days?
 - Check other Vuetify built-in texts (selects' "No data", infinite scroll) still show after the locale change.
 - "I'm back": set a period that includes today, open Today, press "I'm back"; the plan should load; Settings then shows `to` = yesterday and the spread hint.

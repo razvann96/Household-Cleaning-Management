@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from "vue-i18n";
+import { DUE_ICONS, iconOf, UI_ICONS } from "@/icons.js";
 
 defineProps({
   chore: { type: Object, required: true },
@@ -20,11 +21,18 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
 <template>
   <li class="py-2">
     <div class="d-flex flex-wrap align-center ga-2">
+      <v-icon
+        :icon="iconOf('action', chore.action)"
+        size="20"
+        class="text-medium-emphasis"
+        data-testid="chore-icon"
+      />
       <span class="text-body-1 font-weight-medium">{{ chore.title }}</span>
       <v-chip
         v-if="chore.due"
         size="small"
         :color="DUE_COLORS[chore.due]"
+        :prepend-icon="DUE_ICONS[chore.due]"
         data-testid="due-badge"
       >
         {{ t(`rooms.due.${chore.due}`) }}
@@ -36,6 +44,7 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
         min-height="44"
         :disabled="pending"
         :loading="pending"
+        :prepend-icon="UI_ICONS.done"
         :aria-label="t('today.doneLabel', { title: chore.title })"
         data-testid="done"
         @click="emit('done')"
@@ -46,16 +55,14 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"
-            icon
+            :icon="UI_ICONS.menu"
             variant="text"
             width="44"
             height="44"
             :disabled="pending"
             :aria-label="t('rooms.chore.actionsLabel', { title: chore.title })"
             data-testid="plan-actions"
-          >
-            <span aria-hidden="true">⋮</span>
-          </v-btn>
+          />
         </template>
         <v-list>
           <v-list-item

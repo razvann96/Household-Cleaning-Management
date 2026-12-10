@@ -1,3 +1,4 @@
+import { mdiSilverwareForkKnife } from "@mdi/js";
 import {
   DOMWrapper,
   enableAutoUnmount,
@@ -52,13 +53,13 @@ const CHORES = [
   { id: "c2", room: { id: "a", name: "Cooking corner" } },
 ];
 
-function mockApi(rooms) {
+function mockApi(rooms, chores = CHORES) {
   get.mockImplementation(async (path) => {
     if (path === "/households/h1/rooms") {
       return rooms;
     }
     return path === "/households/h1/chores"
-      ? CHORES
+      ? chores
       : { timezone: "Europe/Bucharest" };
   });
 }
@@ -104,6 +105,31 @@ describe("RoomsView", () => {
     expect(cards[1].text()).toContain("Bathroom");
     expect(cards[1].text()).toContain("no appliances");
     expect(cards[1].text()).toContain("no chores");
+  });
+
+  it("shows the room-type icon and the overdue and due-today counts with the need edge", async () => {
+    const room = (id) => ({ id, name: id });
+    mockApi(ROOMS, [
+      { id: "c1", room: room("a"), due: "overdue" },
+      { id: "c2", room: room("a"), due: "overdue" },
+      { id: "c3", room: room("a"), due: "today" },
+      { id: "c4", room: room("b"), due: "upcoming" },
+    ]);
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    const cards = wrapper.findAll(".v-card");
+    expect(cards[0].find(".v-card-title svg path").attributes("d")).toBe(
+      mdiSilverwareForkKnife,
+    );
+    expect(cards[0].get('[data-testid="room-need"]').text()).toBe(
+      "2 overdue · 1 today",
+    );
+    expect(cards[0].classes()).toContain("need-overdue");
+    expect(cards[1].find('[data-testid="room-need"]').exists()).toBe(false);
+    expect(cards[1].classes()).not.toContain("need-overdue");
+    expect(cards[1].classes()).not.toContain("need-today");
   });
 
   it("shows loading on the first render and while the request is pending", async () => {

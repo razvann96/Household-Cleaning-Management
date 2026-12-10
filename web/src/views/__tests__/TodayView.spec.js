@@ -1,3 +1,4 @@
+import { mdiCheck, mdiSpray } from "@mdi/js";
 import {
   DOMWrapper,
   enableAutoUnmount,
@@ -208,6 +209,20 @@ describe("TodayView", () => {
     const done = first.get('[data-testid="done"]');
     expect(done.text()).toBe(ro.today.done);
     expect(done.attributes("aria-label")).toBe("Gata: Wipe the hob");
+  });
+
+  it("shows a plan row's action icon, and the icon and text of its Done button", async () => {
+    get.mockResolvedValue(planOf([{ ...HOB, action: "wipe" }]));
+
+    const wrapper = await mountToday();
+
+    const row = rows(wrapper).at(0);
+    expect(row.get('[data-testid="chore-icon"] svg path').attributes("d")).toBe(
+      mdiSpray,
+    );
+    const done = row.get('[data-testid="done"]');
+    expect(done.get("svg path").attributes("d")).toBe(mdiCheck);
+    expect(done.text()).toBe(ro.today.done);
   });
 
   it("keeps the later chores in a closed section that shows them when opened, and has no section without them", async () => {

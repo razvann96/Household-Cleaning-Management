@@ -12,6 +12,7 @@ import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
+import { iconOf, UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -84,7 +85,7 @@ function openDelete(appliance) {
 </script>
 
 <template>
-  <BasePage :title="title">
+  <BasePage :title="title" :icon="room ? iconOf('room', room.type) : ''">
     <BaseState v-if="loading" type="loading" />
     <BaseState
       v-else-if="failed"
@@ -101,6 +102,7 @@ function openDelete(appliance) {
         <v-btn
           variant="text"
           min-height="44"
+          :prepend-icon="UI_ICONS.rename"
           data-testid="rename-room"
           @click="renameOpen = true"
         >
@@ -109,6 +111,7 @@ function openDelete(appliance) {
         <v-btn
           variant="text"
           min-height="44"
+          :prepend-icon="UI_ICONS.delete"
           data-testid="delete-room"
           @click="deleteOpen = true"
         >
@@ -125,6 +128,7 @@ function openDelete(appliance) {
             <v-chip
               v-bind="menu"
               class="appliance-chip"
+              :prepend-icon="iconOf('appliance', appliance.type)"
               :data-testid="`appliance-${appliance.type}`"
             >
               {{ label(appliance) }}
@@ -133,6 +137,7 @@ function openDelete(appliance) {
           <v-list>
             <v-list-item
               min-height="44"
+              :prepend-icon="UI_ICONS.rename"
               data-testid="rename-appliance"
               @click="openForm(appliance)"
             >
@@ -140,6 +145,7 @@ function openDelete(appliance) {
             </v-list-item>
             <v-list-item
               min-height="44"
+              :prepend-icon="UI_ICONS.delete"
               data-testid="delete-appliance"
               @click="openDelete(appliance)"
             >
@@ -151,6 +157,7 @@ function openDelete(appliance) {
           variant="tonal"
           min-height="44"
           :disabled="!freeTypes.length"
+          :prepend-icon="UI_ICONS.add"
           data-testid="add-appliance"
           @click="openForm()"
         >

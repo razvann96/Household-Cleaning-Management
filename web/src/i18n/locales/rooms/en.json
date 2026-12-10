@@ -6,7 +6,9 @@
     "noChores": "No chores in this room.",
     "card": {
       "appliances": "no appliances | {n} appliance | {n} appliances",
-      "chores": "no chores | {n} chore | {n} chores"
+      "chores": "no chores | {n} chore | {n} chores",
+      "overdue": "{n} overdue",
+      "today": "{n} today"
     },
     "sections": { "appliances": "Appliances", "chores": "Chores" },
     "chore": {

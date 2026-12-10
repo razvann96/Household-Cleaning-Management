@@ -6,6 +6,7 @@ import { reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
+import { iconOf, UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -26,6 +27,31 @@ onMounted(() => {
 
 const typeLabel = (type) =>
   te(`catalog.roomTypes.${type}`) ? t(`catalog.roomTypes.${type}`) : type;
+
+// The overdue and due-today counts of a room's chores; the text carries them, the edge only supports it.
+function needOf(roomId) {
+  const due = chores.byRoom(roomId).map((chore) => chore.due);
+  const overdue = due.filter((value) => value === "overdue").length;
+  const today = due.filter((value) => value === "today").length;
+  const parts = [];
+  if (overdue) {
+    parts.push(t("rooms.card.overdue", overdue));
+  }
+  if (today) {
+    parts.push(t("rooms.card.today", today));
+  }
+  return {
+    text: parts.join(" · "),
+    tone: overdue ? "overdue" : today ? "today" : null,
+  };
+}
+
+// Keyed by room ID, once per render; no indicator until the chores are loaded (R6).
+const needs = computed(() =>
+  chores.state === "loaded"
+    ? Object.fromEntries(rooms.rooms.map((room) => [room.id, needOf(room.id)]))
+    : {},
+);
 </script>
 
 <template>
@@ -36,6 +62,7 @@ const typeLabel = (type) =>
       color="primary"
       min-height="44"
       class="mb-4"
+      :prepend-icon="UI_ICONS.add"
       data-testid="add-room"
       @click="formOpen = true"
     >
@@ -60,8 +87,15 @@ const typeLabel = (type) =>
     />
     <v-row v-else>
       <v-col v-for="room in rooms.rooms" :key="room.id" cols="12" sm="6" md="4">
-        <v-card :to="`/rooms/${room.id}`" min-height="44">
-          <v-card-title>{{ room.name }}</v-card-title>
+        <v-card
+          :to="`/rooms/${room.id}`"
+          min-height="44"
+          :class="needs[room.id]?.tone && `need-${needs[room.id].tone}`"
+        >
+          <v-card-title class="d-flex align-center ga-2">
+            <v-icon :icon="iconOf('room', room.type)" />
+            {{ room.name }}
+          </v-card-title>
           <v-card-subtitle>{{ typeLabel(room.type) }}</v-card-subtitle>
           <v-card-text>
             {{ t("rooms.card.appliances", room.appliances?.length ?? 0) }}
@@ -69,8 +103,25 @@ const typeLabel = (type) =>
               · {{ t("rooms.card.chores", chores.byRoom(room.id).length) }}
             </template>
           </v-card-text>
+          <v-card-text
+            v-if="needs[room.id]?.tone"
+            class="font-weight-medium pt-0"
+            data-testid="room-need"
+          >
+            {{ needs[room.id].text }}
+          </v-card-text>
         </v-card>
       </v-col>
     </v-row>
   </BasePage>
 </template>
+
+<style scoped>
+/* The need edge supports the text; colour never carries the meaning alone (R6). */
+.need-overdue {
+  border-inline-start: 4px solid rgb(var(--v-theme-error));
+}
+.need-today {
+  border-inline-start: 4px solid rgb(var(--v-theme-warning));
+}
+</style>

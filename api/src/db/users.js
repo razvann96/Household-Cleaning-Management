@@ -108,6 +108,7 @@ export function createUserStore(projectId) {
     // Every user with a stored push subscription, for the daily digest only:
     // [{ uid, profile, lastDigestDay, subscriptions: [{ id, endpoint, keys }] }]. Users without a
     // profile are skipped. lastDigestDay stays out of the profile (API-9).
+    // TODO(TD-daily-digest-2): every run reads all subscriptions and their users; deploy sizes it.
     async listPushTargets() {
       const db = getDb(projectId);
       const result = await db.collectionGroup("pushSubscriptions").get();

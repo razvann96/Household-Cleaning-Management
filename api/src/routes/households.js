@@ -29,12 +29,12 @@ import {
   parseRoomCompletionBody,
 } from "../validation/completions.js";
 import { encodeCursor, parseHistoryQuery } from "../validation/history.js";
+import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   MAX_PHOTO_BYTES,
   PHOTO_TYPES,
   parsePhoto,
 } from "../validation/photos.js";
-import { parseCreateBody, parsePatchBody } from "../validation/households.js";
 import {
   parseAddApplianceBody,
   parseCreateRoomBody,
@@ -774,7 +774,8 @@ export function createHouseholdsRouter({
   // Any member adds or replaces any completion's photo, as undo (D78). The bytes are checked
   // before any read (API-5, R3); the object is written before the metadata, so a failure leaves at
   // most an unreferenced object, which the next PUT overwrites.
-  // TODO(TD-completion-photo-1): EXIF metadata, possibly a GPS location, is stored as uploaded.
+  // The bytes are stored as sent: the web app re-encodes a photo before upload, which drops its
+  // EXIF metadata (a GPS location); another client's photo keeps whatever it carries.
   router.put(PHOTO_PATH, parseImage, async (req, res) => {
     const parsed = parsePhoto(req.is(PHOTO_TYPES), req.body);
     if (parsed.error) {
@@ -813,18 +814,15 @@ export function createHouseholdsRouter({
     if (!completion) {
       return res.status(404).json({ error: PHOTO_NOT_FOUND.completion });
     }
-    const bytes = completion.photo
+    const photo = completion.photo
       ? await photoStore.read(householdId, completionId)
       : null;
-    if (!bytes) {
+    if (!photo) {
       return res.status(404).json({ error: PHOTO_NOT_FOUND.photo });
     }
     res
-      .set({
-        "Content-Type": completion.photo.contentType,
-        "Cache-Control": "private",
-      })
-      .send(bytes);
+      .set({ "Content-Type": photo.contentType, "Cache-Control": "private" })
+      .send(photo.bytes);
   });
 
   // The field first, so a failed object delete leaves only an object no completion points to,

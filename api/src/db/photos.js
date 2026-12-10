@@ -17,11 +17,17 @@ export function createPhotoStore(projectId, bucketName) {
         resumable: false,
       });
     },
-    // The bytes, or null when the object does not exist.
+    // The bytes with the object's own content type, or null when the object does not exist. The
+    // type comes from the object, not the completion, so a later PUT of another type between the
+    // Firestore read and this one cannot mislabel the bytes (TD-completion-photo-F1).
     async read(householdId, completionId) {
+      const target = file(householdId, completionId);
       try {
-        const [bytes] = await file(householdId, completionId).download();
-        return bytes;
+        const [[bytes], [metadata]] = await Promise.all([
+          target.download(),
+          target.getMetadata(),
+        ]);
+        return { bytes, contentType: metadata.contentType };
       } catch (error) {
         if (error.code === 404) {
           return null;

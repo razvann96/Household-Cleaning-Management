@@ -1,0 +1,13 @@
+{
+  "photo": {
+    "add": "Adaugă poză",
+    "added": "Poza a fost adăugată.",
+    "open": "Arată poza: {title}",
+    "alt": "Poza pentru {title}",
+    "close": "Închide",
+    "error": {
+      "read": "Fișierul nu a putut fi citit ca imagine.",
+      "upload": "Poza nu a putut fi salvată."
+    }
+  }
+}

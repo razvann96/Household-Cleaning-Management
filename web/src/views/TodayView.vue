@@ -8,21 +8,20 @@ import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
 import TodayAway from "@/components/TodayAway.vue";
+import TodayNotice from "@/components/TodayNotice.vue";
 import { useLivePlan } from "@/livePlan.js";
-import { completionBody, noticeOf } from "@/planActions.js";
-import { roomNotice } from "@/roomCheckoff.js";
+import { completionBody } from "@/planActions.js";
 import { usePlanStore } from "@/stores/plan.js";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const plan = usePlanStore();
 const { status: liveStatus } = useLivePlan(); // a top-level ref, so the template unwraps it
 
-const message = ref(null); // { type: "error" | "info", key, reason? }
-// What Undo takes back and the notice names: { completion, action, until } or a room's { room, answer }.
+const message = ref(null); // { type: "error" | "info" | "success", key, reason? }
+// What the snackbar names and takes back (TodayNotice).
 const done = ref(null);
 const snackbar = ref(false);
 const noticeKey = ref(0);
-const undoing = ref(false);
 const postponing = ref(null); // the chore the postpone dialog is for
 const postponeOpen = ref(false);
 const roomOpen = ref(false);
@@ -37,29 +36,9 @@ const empty = computed(
 
 onMounted(() => plan.load());
 
-// `until` is set only for Postpone, so no other notice formats a day.
-const notice = computed(() => {
-  if (!done.value) {
-    return "";
-  }
-  if (done.value.room) {
-    const { key, params } = roomNotice(done.value.room, done.value.answer);
-    return t(key, params);
-  }
-  const { completion, action, until } = done.value;
-  const { key, params } = noticeOf(action, until, locale.value);
-  return t(key, { title: completion.chore.title, ...params });
-});
-
-// An all-already-recorded room answer has nothing to take back.
-const undoable = computed(
-  () => !done.value?.room || done.value.answer.completions.length > 0,
-);
-
 function showNotice(what) {
   done.value = what;
-  // A new key remounts the snackbar: its 8 s timer starts on activation only.
-  noticeKey.value += 1;
+  noticeKey.value += 1; // remounts the snackbar, restarting its timer
   snackbar.value = true;
 }
 
@@ -92,20 +71,6 @@ function onAction(chore, action) {
     postponeOpen.value = true;
   } else {
     onRecord(chore, action);
-  }
-}
-
-async function onUndo() {
-  message.value = null;
-  snackbar.value = false;
-  undoing.value = true;
-  try {
-    const { room, answer, completion } = done.value;
-    await (room ? plan.undoAll(answer.completions) : plan.undo(completion));
-  } catch (error) {
-    message.value = failureMessage("today.error.undo", error);
-  } finally {
-    undoing.value = false;
   }
 }
 </script>
@@ -215,24 +180,11 @@ async function onUndo() {
       @postpone="(until) => onRecord(postponing, 'postponed', until)"
     />
     <RoomCheckoffDialog v-model="roomOpen" @saved="onRoomSaved" />
-    <v-snackbar
-      :key="noticeKey"
+    <TodayNotice
       v-model="snackbar"
-      :timeout="8000"
-      data-testid="undo-snackbar"
-    >
-      {{ notice }}
-      <template #actions>
-        <v-btn
-          v-if="undoable"
-          min-height="44"
-          :disabled="undoing"
-          data-testid="undo"
-          @click="onUndo"
-        >
-          {{ t("today.undo") }}
-        </v-btn>
-      </template>
-    </v-snackbar>
+      :done="done"
+      :notice-key="noticeKey"
+      @message="(next) => (message = next)"
+    />
   </BasePage>
 </template>

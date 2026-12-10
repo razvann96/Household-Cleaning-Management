@@ -1,0 +1,13 @@
+{
+  "photo": {
+    "add": "Add photo",
+    "added": "Photo added.",
+    "open": "Show the photo: {title}",
+    "alt": "Photo for {title}",
+    "close": "Close",
+    "error": {
+      "read": "The file could not be read as an image.",
+      "upload": "The photo could not be saved."
+    }
+  }
+}

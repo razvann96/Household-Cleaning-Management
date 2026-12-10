@@ -7,6 +7,7 @@ import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import DigestSettings from "@/components/DigestSettings.vue";
 import InstallCard from "@/components/InstallCard.vue";
+import InviteLinks from "@/components/InviteLinks.vue";
 import {
   DAYS,
   apiFieldErrors,
@@ -213,6 +214,9 @@ onMounted(async () => {
     </section>
     <section class="mb-6" data-testid="notifications">
       <DigestSettings />
+    </section>
+    <section class="mb-6" data-testid="invites">
+      <InviteLinks />
     </section>
     <!-- No bare heading when installed or without an install path (R7). -->
     <section v-if="install.visible" class="mb-6" data-testid="app-section">

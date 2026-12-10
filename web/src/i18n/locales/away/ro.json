@@ -1,0 +1,33 @@
+{
+  "away": {
+    "settings": {
+      "title": "Absență",
+      "none": "Nicio perioadă de absență.",
+      "period": "{from} – {to}",
+      "status": {
+        "upcoming": "Urmează",
+        "ongoing": "În curs",
+        "ended": "Încheiată"
+      },
+      "label": "Perioada de absență",
+      "save": "Salvează",
+      "saved": "Salvat.",
+      "clear": "Șterge perioada",
+      "spreadHint": "Dacă o ștergi acum, treburile scadente cât ai lipsit vin toate deodată, nu împărțite pe zilele următoare.",
+      "saveError": "Perioada de absență nu a putut fi salvată.",
+      "clearError": "Perioada de absență nu a putut fi ștearsă.",
+      "errors": {
+        "incomplete": "Alege prima și ultima zi.",
+        "tooLong": "O absență durează cel mult 90 de zile.",
+        "ended": "Perioada nu se poate încheia înainte de ieri.",
+        "tooFar": "Perioada trebuie să înceapă în cel mult un an.",
+        "invalid": "Zilele alese nu sunt acceptate. Alege-le din nou."
+      }
+    },
+    "today": {
+      "message": "Ești în absență până {to}; treburile tale trec la ceilalți ca treburi comune.",
+      "back": "M-am întors",
+      "error": "Absența nu a putut fi încheiată."
+    }
+  }
+}

@@ -7,6 +7,7 @@ import BaseState from "@/components/BaseState.vue";
 import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
+import TodayAway from "@/components/TodayAway.vue";
 import { useLivePlan } from "@/livePlan.js";
 import { completionBody, noticeOf } from "@/planActions.js";
 import { roomNotice } from "@/roomCheckoff.js";
@@ -155,7 +156,15 @@ async function onUndo() {
       >
         {{ t(message.key) }} {{ message.reason && t(message.reason) }}
       </v-alert>
-      <BaseState v-if="empty" type="empty" :message="t('today.empty')" />
+      <!-- An away plan has no chores: before the empty state (R6). load(), not refresh(): a failed
+           reload shows the error state with Retry, never a stale away state. -->
+      <TodayAway
+        v-if="plan.plan.away"
+        :away="plan.plan.away"
+        :day="plan.plan.day"
+        @back="plan.load()"
+      />
+      <BaseState v-else-if="empty" type="empty" :message="t('today.empty')" />
       <template v-else>
         <p class="mb-4" data-testid="plan-summary">
           {{

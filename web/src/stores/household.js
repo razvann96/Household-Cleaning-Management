@@ -3,18 +3,19 @@ import { computed, ref } from "vue";
 import { ApiError, get, patch, post } from "@/api/http.js";
 
 // The member's preferences from a profile answer; absent keys stay absent, so a form gives defaults.
-function pickPreferences({ locale, timeBudget, digestTime }) {
+function pickPreferences({ locale, timeBudget, digestTime, away }) {
   return {
     locale,
     ...(timeBudget && { timeBudget }),
     ...(digestTime && { digestTime }),
+    ...(away && { away }), // a cleared period is absent from the answer
   };
 }
 
 // The rooms and chores stores import this one, so it never imports them.
 export const useHouseholdStore = defineStore("household", () => {
   const householdIds = ref([]);
-  const profile = ref(null); // { locale, timeBudget?, digestTime? } of the loaded profile
+  const profile = ref(null); // { locale, timeBudget?, digestTime?, away? } of the loaded profile
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null); // the ApiError status of a failed load; null for any other failure
   let loadedFor = null; // the uid whose profile is loaded; stores outlive sign-out (KI-auth-web-google-3)

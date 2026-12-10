@@ -1,0 +1,33 @@
+{
+  "away": {
+    "settings": {
+      "title": "Away",
+      "none": "No away period.",
+      "period": "{from} – {to}",
+      "status": {
+        "upcoming": "Upcoming",
+        "ongoing": "Ongoing",
+        "ended": "Ended"
+      },
+      "label": "Away period",
+      "save": "Save",
+      "saved": "Saved.",
+      "clear": "Clear the period",
+      "spreadHint": "Clearing it now brings the chores that fell due while you were away all at once, instead of over the next days.",
+      "saveError": "The away period could not be saved.",
+      "clearError": "The away period could not be cleared.",
+      "errors": {
+        "incomplete": "Pick the first and the last day.",
+        "tooLong": "An away period lasts at most 90 days.",
+        "ended": "The period cannot end before yesterday.",
+        "tooFar": "The period must start within a year.",
+        "invalid": "These days are not accepted. Pick them again."
+      }
+    },
+    "today": {
+      "message": "You are away until {to}; your chores go to the others as shared chores.",
+      "back": "I'm back",
+      "error": "The away period could not be ended."
+    }
+  }
+}

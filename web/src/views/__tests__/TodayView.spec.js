@@ -10,9 +10,10 @@ import { h } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
-import { ApiError, del, get, post } from "@/api/http.js";
+import { ApiError, del, get, patch, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import { formatDay } from "@/planActions.js";
+import roAway from "@/i18n/locales/away/ro.json";
 import roErrors from "@/i18n/locales/errors/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import roRooms from "@/i18n/locales/rooms/ro.json";
@@ -29,6 +30,7 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   get: vi.fn(),
   post: vi.fn(),
   del: vi.fn(),
+  patch: vi.fn(),
 }));
 // No real Firestore (TEST-5): the tests call the listener callbacks themselves.
 vi.mock("@/householdListener.js");
@@ -823,6 +825,69 @@ describe("TodayView", () => {
 
       expect(loads).toBe(2);
       expect(wrapper.findComponent(VSelect).exists()).toBe(true);
+    });
+  });
+  describe("an away day", () => {
+    const AWAY = { from: "2026-12-04", to: "2026-12-20" };
+    const awayPlan = (away = AWAY) => ({ ...planOf([], []), away });
+    const texts = roAway.away.today;
+
+    // Only Date: "I'm back" checks the API's UTC limit against the clock (D135).
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-07T12:00:00Z"));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows that the member is away until the last day, with I'm back, instead of the chores or the empty text", async () => {
+      get.mockResolvedValue(awayPlan());
+
+      const wrapper = await mountToday();
+
+      expect(wrapper.get('[data-testid="away-today"]').text()).toContain(
+        texts.message.replace("{to}", formatDay(AWAY.to, "ro")),
+      );
+      expect(wrapper.get('[data-testid="away-back"]').text()).toBe(texts.back);
+      expect(rows(wrapper)).toHaveLength(0);
+      expect(wrapper.text()).not.toContain(ro.today.empty);
+    });
+
+    it("ends the period yesterday on I'm back and loads the plan again; a period from today is cleared", async () => {
+      get.mockResolvedValueOnce(awayPlan()).mockResolvedValue(PLAN);
+      patch.mockResolvedValue({ locale: "ro" });
+      const wrapper = await mountToday();
+
+      await click(wrapper.get('[data-testid="away-back"]'));
+
+      expect(patch).toHaveBeenCalledWith("/me", {
+        away: { from: AWAY.from, to: "2026-12-06" },
+      });
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(rows(wrapper)).toHaveLength(2);
+
+      get.mockResolvedValueOnce(
+        awayPlan({ from: "2026-12-07", to: "2026-12-20" }),
+      );
+      const today = await mountToday();
+      await click(today.get('[data-testid="away-back"]'));
+
+      expect(patch).toHaveBeenLastCalledWith("/me", { away: null });
+    });
+
+    it("keeps the away state with an error when I'm back fails", async () => {
+      get.mockResolvedValue(awayPlan());
+      patch.mockRejectedValue(new ApiError(500, "boom"));
+      const wrapper = await mountToday();
+
+      await click(wrapper.get('[data-testid="away-back"]'));
+
+      expect(wrapper.get('[data-testid="away-error"]').text()).toBe(
+        `${texts.error} ${roErrors.errors.server}`,
+      );
+      expect(wrapper.find('[data-testid="away-back"]').exists()).toBe(true);
+      expect(get).toHaveBeenCalledTimes(1);
     });
   });
 });

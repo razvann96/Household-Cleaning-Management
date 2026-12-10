@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { get } from "@/api/http.js";
 import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
+import AwayPeriodSettings from "@/components/AwayPeriodSettings.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import DigestSettings from "@/components/DigestSettings.vue";
@@ -211,6 +212,14 @@ onMounted(async () => {
           {{ t("pages.settings.preferences.saveError") }} {{ t(saveReason) }}
         </v-alert>
       </form>
+    </section>
+    <!-- Only with a loaded profile: no false "No away period" while loading or after a failure. -->
+    <section
+      v-if="household.state === 'loaded'"
+      class="mb-6"
+      data-testid="away"
+    >
+      <AwayPeriodSettings />
     </section>
     <section class="mb-6" data-testid="notifications">
       <DigestSettings />

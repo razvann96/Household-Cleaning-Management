@@ -1,7 +1,7 @@
 ---
 task: daily-digest
 artifact: scope
-version: 1
+version: 2
 status: confirmed        # draft | confirmed (only after the user confirms)
 branch: daily-digest
 roadmap_item: daily-digest
@@ -11,19 +11,13 @@ roadmap_item: daily-digest
 
 ## Goal
 
-The API sends each member who registered a device one calm web push a day, at their digest time (outside their quiet hours), listing what their daily plan holds. The browser side (permission, subscribe, service-worker handler, Settings switch) is the follow-up `daily-digest-ui`.
+The API sends each member who has a stored push subscription one calm web push a day, at their digest time, listing what their daily plan holds. Storing subscriptions through the API (`push-subscriptions-api`), quiet hours (`digest-quiet-hours`) and the browser side (`daily-digest-ui`) are follow-ups.
 
 ## Requirements
 
 | ID | Requirement | Acceptance criterion |
 | --- | --- | --- |
-| R1 | The API gives the VAPID public key to signed-in users | Given a valid ID token, when the client asks for the push key, then it gets the configured public key; without a token, 401. |
-| R2 | A member saves a push subscription for one of their devices | Given a valid token and a body `{ endpoint, keys: { p256dh, auth } }`, when it is saved, then it is stored under the user and saving the same endpoint again does not duplicate it. |
-| R3 | Only real push services are accepted | Given an endpoint that is not `https` or whose host is not on the push-service allow-list (FCM, Mozilla, Apple, Windows), when it is saved, then 400 and nothing is stored. |
-| R4 | A member removes a subscription | Given a stored subscription, when its owner deletes it, then it is gone; another user cannot delete it (404). |
-| R5 | A member sets quiet hours | Given `PATCH /api/me` with `quietHours: { from: "HH:MM", to: "HH:MM" }` (may cross midnight) or `null`, then the profile stores or clears it; an invalid time gives 400. |
 | R6 | The digest is due at the member's digest time in their current household's time zone | Given `digestTime` 08:00 (08:00 when unset) and household zone Europe/Bucharest, when a run happens at 07:59 local, nothing is sent; at 08:00 or later that day, one digest is sent. |
-| R7 | Quiet hours hold the digest back | Given quiet hours 22:00–09:00 and digest time 08:00, when runs happen at 08:00–08:59, nothing is sent; at 09:00 the digest is sent. |
 | R8 | At most one digest per member per day | Given a digest already sent for today (stored day key), when further runs happen that day, including after an API restart, then nothing more is sent. |
 | R9 | The content is the member's daily plan, in their language | Given a plan with 3 chores of 25 minutes (chores with `notify: "never"` left out), then the push payload has a title such as "3 treburi azi · 25 min" (or English per profile `locale`) and the chore titles, and opens `/today`. |
 | R10 | Nothing is sent on an empty or away day | Given an empty plan or the member away today, when the digest is due, then no push is sent and the day counts as handled. |
@@ -32,6 +26,8 @@ The API sends each member who registered a device one calm web push a day, at th
 
 ## Out of scope
 
+- Routes to get the VAPID key and to save or delete subscriptions, and the push-host allow-list (version 1 R1–R4, `push-subscriptions-api`).
+- Quiet hours in the profile and in the due check (version 1 R5, R7, `digest-quiet-hours`).
 - Browser side: permission prompt, `pushManager.subscribe`, service-worker `push` and `notificationclick` handlers, Settings switch and quiet-hours fields (`daily-digest-ui`).
 - Email digest; per-chore "push when due" (`notify: "push"`); snooze from the notification; weekly summary (v2).
 - Digests for households other than the current one (last of `householdIds`, D83).
@@ -60,24 +56,26 @@ Sources:
 
 - New env variables: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` or URL), `DIGEST_SCHEDULER`; documented in `api/.env.example`, keys generated with `npx web-push generate-vapid-keys`, never committed.
 - `digestTime` already exists in the profile (`member-settings-ui`, D112); the plan comes from the existing pure `buildPlan` (`api/src/plan.js`).
-- A run after a missed minute (restart) still sends that day's digest later the same day if it is not in quiet hours (R6, R8).
-- Tests use a fake sender; no real push service is called.
-- The push-host allow-list protects against the server POSTing to arbitrary URLs (SSRF).
+- A run after a missed minute (restart) still sends that day's digest later the same day (R6, R8).
+- Tests use a fake sender and write subscriptions directly in the emulator; no real push service is called.
+- Only subscriptions stored by the API reach the sender; the push-host allow-list that guards them (SSRF) comes with `push-subscriptions-api`, before anything can store one.
 
 ## Impact
 
-- Code areas touched: `api/src/db/users.js` (quiet hours, last digest day, subscriptions), the `/me` routes and validation, new `api/src/digest/` (content, run, sender), `api/src/server.js` (timer), `api/.env.example`, the API copy of the digest text (ro/en).
+- Code areas touched: `api/src/db/users.js` (last digest day, read and delete subscriptions), the Today plan loader shared with the plan route, new `api/src/digest/` (due check, content, run, sender), `api/src/config.js`, `api/src/server.js` (timer), `api/.env.example`, the API copy of the digest text (ro/en).
 - Blast radius: medium — a new background loop and outbound HTTP; off unless `DIGEST_SCHEDULER=on`.
-- Increment budget: tight (about 300 lines, 10 files, 1 dependency `web-push`); quiet hours were added by the user's choice. If the plan exceeds it, split R5 + R7 into `digest-quiet-hours`.
+- Increment budget: fits after the split (about 250–280 lines, at most 10 files, 1 dependency `web-push`); version 1 was about 380–420 lines (critique round 1, C1).
 
 ## Split and placeholders
 
-This task is the API half of roadmap item `daily-digest`; the subscriptions it stores stay unused by the web app until `daily-digest-ui`. No placeholder in code is needed: the scheduler is off by default.
+Version 2 (user's choice, 2026-12-10): this task keeps the digest run (R6, R8–R12, IDs kept from version 1); subscription routes (R1–R4) go to `push-subscriptions-api` and quiet hours (R5, R7) to `digest-quiet-hours`. Until `push-subscriptions-api`, nothing stores a subscription, so the digest sends nothing outside tests; the scheduler is off by default. The plan records both gaps as tech debt.
 
 ## Follow-ups
 
+- push-subscriptions-api: VAPID public-key route, save (idempotent, at most 10 devices) and delete a subscription, push-host allow-list (version 1 R1–R4).
+- digest-quiet-hours: `quietHours` in `PATCH /api/me` and the hold-back in the due check (version 1 R5, R7).
 - daily-digest-ui: Settings switch, permission, subscribe/unsubscribe, quiet-hours fields, service-worker push and click handlers (vite-plugin-pwa `injectManifest` or `importScripts`).
-- Roadmap order (user's choice, 2026-12-09): `daily-digest` → `daily-digest-ui` → `ui-ux-polish` → `deploy` last; task-doc-updates records it in `docs/ROADMAP.md`.
+- Roadmap order (user's choice, 2026-12-09, extended 2026-12-10): `daily-digest` → `push-subscriptions-api` → `digest-quiet-hours` → `daily-digest-ui` → `ui-ux-polish` → `deploy` last; task-doc-updates records it in `docs/ROADMAP.md`.
 
 ## Open questions
 

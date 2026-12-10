@@ -11,13 +11,13 @@ import en from "../catalog/names/en.json" with { type: "json" };
 import ro from "../catalog/names/ro.json" with { type: "json" };
 import { projectDue, withDay } from "../calendar.js";
 import { buildCompletion, buildRoomCompletions } from "../completions.js";
-import { addDays, dayKey, dueState, startOfDay } from "../dates.js";
+import { addDays, dayKey, startOfDay } from "../dates.js";
 import { ID_PATTERN } from "../db/firestore.js";
 import { MAX_CHORES, MAX_OWNED, MAX_ROOMS } from "../db/households.js";
 import { MAX_INVITES } from "../db/invites.js";
 import { createToken } from "../invites.js";
 import { requireRole } from "../middleware/roles.js";
-import { buildPlan } from "../plan.js";
+import { loadTodayPlan, withDue } from "../todayPlan.js";
 import { parseCalendarQuery } from "../validation/calendar.js";
 import {
   isDay,
@@ -81,18 +81,6 @@ const PHOTO_NOT_FOUND = {
 // reads the body (SEC-5). A body of another type is not read: req.body stays undefined and
 // parsePhoto answers 400. Over the limit: 413 from errorHandler.
 const parseImage = express.raw({ type: PHOTO_TYPES, limit: MAX_PHOTO_BYTES });
-
-// The chore as the chores list returns it. new Date(null) is the epoch, so a never-due chore
-// needs its own guard. `now` is a Date: dueState formats it in the household's zone.
-function withDue(chore, now, timezone) {
-  return {
-    ...chore,
-    due:
-      chore.nextDueAt === null
-        ? null
-        : dueState(new Date(chore.nextDueAt), now, timezone),
-  };
-}
 
 // Allow-list before any read: Express decodes %2F, and doc("a/b") would read another path (SEC-9).
 // authenticate runs before this router, so every route answers 401, then 404, then 403 (SEC-5).
@@ -518,48 +506,14 @@ export function createHouseholdsRouter({
   // The caller's plan for the household's today; a member without a profile gets the default budget.
   router.get("/:householdId/plan/today", async (req, res) => {
     const { timezone } = res.locals.household;
-    const at = now(); // once: every part of the plan sees the same instant
-    const day = dayKey(at, timezone);
-    const { householdId } = req.params;
-    const { uid } = req.user;
-    // Up to the next local midnight, not +24 h, because of summer-time days.
-    const [chores, completions, profile] = await Promise.all([
-      householdStore.listChores(householdId),
-      householdStore.listCompletionsBetween(
-        householdId,
-        startOfDay(day, timezone),
-        startOfDay(addDays(day, 1), timezone),
-      ),
-      userStore.getProfile(uid),
-    ]);
-    const dated = chores.map((chore) => withDue(chore, at, timezone));
-    // The other members whose due chores could reach the caller; a second read only when there are any.
-    const others = [
-      ...new Set(
-        dated
-          .filter(
-            ({ due, assignee }) =>
-              (due === "overdue" || due === "today") &&
-              (assignee ?? null) !== null &&
-              assignee !== uid,
-          )
-          .map(({ assignee }) => assignee),
-      ),
-    ];
-    const othersAway =
-      others.length > 0 ? await userStore.getAwayPeriods(others) : {};
     res.json(
-      buildPlan({
-        chores: dated,
-        completions,
-        uid,
-        timeBudget: profile?.timeBudget,
-        today: day,
+      await loadTodayPlan({
+        householdStore,
+        userStore,
+        householdId: req.params.householdId,
         timezone,
-        absences: {
-          ...othersAway,
-          ...(profile?.away && { [uid]: profile.away }),
-        },
+        uid: req.user.uid,
+        at: now(),
       }),
     );
   });

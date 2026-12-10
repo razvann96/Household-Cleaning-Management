@@ -231,6 +231,8 @@ describe("SettingsView", () => {
     const preferences = wrapper.get('[data-testid="preferences"]');
     expect(preferences.text()).toContain(text.loadError);
     expect(preferences.find("form").exists()).toBe(false);
+    // No away section without a profile: it would say "No away period" (vacation-mode-ui).
+    expect(wrapper.find('[data-testid="away"]').exists()).toBe(false);
     const sections = wrapper
       .findAll("section")
       .map((s) => s.attributes("data-testid"));
@@ -243,5 +245,6 @@ describe("SettingsView", () => {
 
     expect(get).toHaveBeenCalledWith("/me");
     expect(wrapper.find("form").exists()).toBe(true);
+    expect(wrapper.find('[data-testid="away"]').exists()).toBe(true);
   });
 });

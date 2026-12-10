@@ -5,6 +5,7 @@ import { get } from "@/api/http.js";
 import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import DigestSettings from "@/components/DigestSettings.vue";
 import InstallCard from "@/components/InstallCard.vue";
 import {
   DAYS,
@@ -209,6 +210,9 @@ onMounted(async () => {
           {{ t("pages.settings.preferences.saveError") }} {{ t(saveReason) }}
         </v-alert>
       </form>
+    </section>
+    <section class="mb-6" data-testid="notifications">
+      <DigestSettings />
     </section>
     <!-- No bare heading when installed or without an install path (R7). -->
     <section v-if="install.visible" class="mb-6" data-testid="app-section">

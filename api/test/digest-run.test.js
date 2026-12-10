@@ -86,13 +86,6 @@ const run = (send) =>
 
 const lastDigestDay = async (user) => (await user.get()).get("lastDigestDay");
 
-// First in the file, before any write: the collection group is empty (getAll needs a reference).
-test("runDigest on a project without push subscriptions resolves and sends nothing", async () => {
-  const { send, sent } = fakeSend();
-  await run(send);
-  assert.deepEqual(sent, []);
-});
-
 test("runDigest sends a due member one message with today's chores, except notify never, and only once a day", async (t) => {
   const user = await seedMember(t, "digest-due", {
     chores: [

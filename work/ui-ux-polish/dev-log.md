@@ -96,4 +96,6 @@ API untouched: its tests were not rerun.
 
 - Start the emulators, the API and the web app as in `README.md`; use a household with several rooms, some with overdue and due-today chores.
 - Manual pass from the plan, at 360 px: Rooms (card icons, need text and coloured start edge), a Room (title icon, chip icons, button icons), Chores, Today (row icons, Done icon, ⋮) and the room check-off dialog (checkboxes unchanged); any `v-select` (Add room, chore dialog) now shows its dropdown arrow.
+- Check a room with a long name on a 360 px card: the card title is now `d-flex` (icon + name), which may stop Vuetify's ellipsis truncation.
+- The e2e journey was not run; its only button locator (`Gata: <title>`) uses Done's unchanged `aria-label`.
 - Production code: about 258 changed lines in 10 files (locale pair counted as one) plus `package.json`.

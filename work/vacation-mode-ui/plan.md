@@ -89,7 +89,8 @@ export function createAppVuetify(i18n) {
 
 ### Step 4. `AwayPeriodSettings.vue` (VUE-1, under about 120 lines)
 
-- State (one component only, VUE-2): `range` (`Date[]`, filled from `household.profile.away` with `toDate` at setup and after each save), `error` (key), `reason` (key), `pending`, `saved`, `timezone` (`null`).
+- `SettingsView` renders the section only when `household.state === 'loaded'` (the profile is `null` while loading or after a failed load, so no false "No away period"). `range` is filled by a `watch(() => household.state, …, { immediate: true })` on `loaded`, as the preferences form does, so a profile loaded by Retry fills it too.
+- State (one component only, VUE-2): `range` (`Date[]`, from `household.profile.away` with `toDate`, and again after each save), `error` (key), `reason` (key), `pending`, `saved`, `timezone` (`null`).
 - On mount, when `household.currentId` is set: `get(\`/households/${id}\`)` for its `timezone`; a failure leaves it `null` (no fallback to the browser's zone, D29). `today` = `todayIn(timezone)` when known; the hint (R5) is shown only with a known zone; `statusOf` uses `today`, or the UTC day without a zone.
 - Shows: heading; the saved period as `formatDay(from)` – `formatDay(to)` with the status text, or "No away period" (R1).
 - `v-date-input` with `multiple="range"`, `v-model="range"`, a translated `label`, `:error-messages`, `min-height`/density giving a 44px target (VUE-6), `data-testid="away-range"`.
@@ -106,7 +107,7 @@ export function createAppVuetify(i18n) {
 
 ### Step 6. `SettingsView.vue` and texts
 
-- After the preferences section: `<section class="mb-6" data-testid="away"><AwayPeriodSettings /></section>` and its import (about 4 lines).
+- After the preferences section: `<section v-if="household.state === 'loaded'" class="mb-6" data-testid="away"><AwayPeriodSettings /></section>` and its import (about 4 lines).
 - `locales/away/{ro,en}.json`, one key `away` with `settings.{title,none,period,status.{upcoming,ongoing,ended},label,save,saved,clear,spreadHint,saveError,clearError,errors.{incomplete,tooLong,ended,tooFar,invalid}}` and `today.{message,back,error}`; Romanian is the default text.
 
 ## Interfaces and data
@@ -131,10 +132,10 @@ export function createAppVuetify(i18n) {
 | T9 | same | with the household GET giving a zone: `to` = yesterday shows the hint; a future period does not | R5 | new |
 | T10 | same | a 500 on Save → error alert with the reason, period unchanged; a second click while pending sends nothing | R8 | new |
 | T11 | `web/src/views/__tests__/TodayView.spec.js` | a plan with `away` → the message with `to` formatted, "I'm back", no chore rows and no empty text | R6 | new |
-| T12 | same | "I'm back" → PATCH `to` = the plan's yesterday, then the plan GET again; a period from today → `away: null` | R7 | new |
+| T12 | same (adds `patch` to the spec's `@/api/http.js` mock) | "I'm back" → PATCH `to` = the plan's yesterday, then the plan GET again; a period from today → `away: null` | R7 | new |
 | T13 | same | a 500 on "I'm back" → error alert, the away state stays | R8 | new |
 | T14 | `web/src/plugins/__tests__/vuetify.spec.js` | a `VDatePicker` mounted with `createAppVuetify(i18n)` shows a Romanian month name, then an English one after `i18n.global.locale` changes | R9 | new |
-| — | every existing spec, especially `SettingsView.spec.js` (its GET mock rejects the household request: no hint, nothing else changes) and `locales.spec.js` (the new `away` files) | | | existing |
+| — | every existing spec, especially `SettingsView.spec.js` (no `householdIds`, so no household GET; the section is absent in the loading and error states) and `locales.spec.js` (the new `away` files) | | | existing |
 
 Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix api test` (unchanged API, run once at the end), `npm --prefix web run lint`, `npm --prefix web run build`. Without a test: the picker at 360px in both languages and themes, and "I'm back" against the emulators (`start`), in task-testing.
 
@@ -148,6 +149,13 @@ Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix api test` (un
 
 - Production code: about 270 changed lines in 10 files (`awayPeriod.js` ~60, `AwayPeriodSettings.vue` ~110, `TodayAway.vue` ~50, `vuetify.js` ~12, `main.js` ~3, `household.js` ~2, `SettingsView.vue` ~4, `TodayView.vue` ~4, the two `away` JSON files ~25 each); new runtime dependencies: none.
 - Increment budget: fits (at the 10-file edge, counting the translation files).
+
+## Departures from the scope
+
+| Scope text | Plan | Why |
+| --- | --- | --- |
+| Constraints: the web compares with the household's day and leaves the edge cases to the API's 400 | the form's today-relative rules (R3) use the UTC day | the API checks the UTC day (D135); the same day makes the web refuse exactly what the API refuses (VUE-7), with no edge case left; the household's day is still used for "I'm back" and the hint |
+| R5: the hint while today is at most `min(7, period length)` days after `to` | while `to < today < to + k` | `heldBack` releases the last chore on `to + k`, so that day nothing is held and the hint would be wrong; R5's acceptance examples still hold |
 
 ## Risks
 

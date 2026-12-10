@@ -40,6 +40,7 @@ async function digestFor(
     at,
     timezone,
     digestTime: profile.digestTime,
+    quietHours: profile.quietHours,
     lastDigestDay,
   });
   // The claim comes before the plan read and the send: a failure then loses one day's digest, but

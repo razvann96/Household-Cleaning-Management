@@ -135,6 +135,22 @@ test("runDigest sends nothing to an away member but marks the day; a member befo
   assert.equal(await lastDigestDay(early), undefined);
 });
 
+test("runDigest holds back a member inside quiet hours and leaves the day unclaimed", async (t) => {
+  const quiet = await seedMember(t, "digest-quiet", {
+    profile: { quietHours: { from: "08:00", to: "10:00" } },
+    chores: [chore("Vase", 10, "digest")],
+  });
+  const { send, sent } = fakeSend();
+
+  await run(send);
+
+  assert.deepEqual(
+    sent.filter(({ endpoint }) => endpoint.includes("/digest-quiet/")),
+    [],
+  );
+  assert.equal(await lastDigestDay(quiet), undefined);
+});
+
 test("runDigest deletes a subscription the push service reports gone (410) and keeps one that failed otherwise (500)", async (t) => {
   t.mock.method(console, "error", () => {});
   const user = await seedMember(t, "digest-gone", {

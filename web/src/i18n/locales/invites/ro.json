@@ -1,0 +1,33 @@
+{
+  "invites": {
+    "settings": {
+      "title": "Invită oameni",
+      "memberNote": "Doar proprietarul gospodăriei poate invita oameni.",
+      "loadError": "Linkurile de invitație nu au putut fi încărcate.",
+      "empty": "Niciun link activ.",
+      "createdBy": "Creat de {name}",
+      "expires": "Expiră {date}",
+      "create": "Creează link",
+      "limit": "Ai deja 10 linkuri active. Revocă unul ca să creezi altul.",
+      "createError": "Linkul nu a putut fi creat.",
+      "shownOnce": "Linkul se afișează o singură dată: copiază-l sau trimite-l acum.",
+      "linkLabel": "Link de invitație",
+      "validUntil": "Valabil până {date}",
+      "copy": "Copiază",
+      "copied": "Link copiat.",
+      "copyError": "Nu am putut copia. Selectează linkul și copiază-l.",
+      "share": "Trimite",
+      "shareError": "Nu am putut trimite linkul.",
+      "revoke": "Revocă",
+      "revokeLabel": "Revocă linkul care expiră {date}",
+      "confirmTitle": "Revoci linkul?",
+      "confirmText": "Cine are linkul nu se mai poate alătura gospodăriei.",
+      "cancel": "Renunță",
+      "revokeError": "Linkul nu a putut fi revocat."
+    },
+    "share": {
+      "title": "Invitație în gospodărie",
+      "text": "Alătură-te gospodăriei mele în {app}:"
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { digestMessage, isDigestDue } from "../src/digest/digest.js";
+import { startDigestScheduler } from "../src/digest/run.js";
 
 const ZONE = "Europe/Bucharest"; // UTC+2 in December
 
@@ -44,4 +45,38 @@ test("digestMessage counts the chores and their minutes in the member's language
 
 test("digestMessage returns null for a day without chores", () => {
   assert.equal(digestMessage([], "ro"), null);
+});
+
+test("startDigestScheduler runs on each tick, skips a tick while a run is pending and survives a failed run", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const logged = t.mock.method(console, "error", () => {});
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  let finish;
+  let fail = false;
+  const runOnce = t.mock.fn(() =>
+    fail
+      ? Promise.reject(new Error("boom"))
+      : new Promise((resolve) => {
+          finish = resolve;
+        }),
+  );
+  const stop = startDigestScheduler(runOnce, { intervalMs: 1000 });
+  t.after(stop);
+
+  t.mock.timers.tick(1000);
+  assert.equal(runOnce.mock.callCount(), 1);
+  t.mock.timers.tick(1000); // the first run is still pending
+  assert.equal(runOnce.mock.callCount(), 1);
+
+  finish();
+  await settle();
+  fail = true;
+  t.mock.timers.tick(1000);
+  assert.equal(runOnce.mock.callCount(), 2);
+  await settle();
+  assert.match(logged.mock.calls[0].arguments[0], /boom/);
+
+  fail = false;
+  t.mock.timers.tick(1000); // the failed run did not stop the timer
+  assert.equal(runOnce.mock.callCount(), 3);
 });

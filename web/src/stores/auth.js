@@ -8,6 +8,7 @@ import {
 } from "firebase/auth";
 import { put } from "@/api/http.js";
 import { getAppAuth } from "@/firebase.js";
+import { forgetThisDevice } from "@/push.js";
 
 // A plain copy: the Firebase User would become a reactive proxy and carries the tokens (SEC-3).
 function pickUser({ uid, displayName, email }) {
@@ -33,6 +34,9 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function signOut() {
+    // Before Firebase: the DELETE needs the token (SEC-3). It never rejects and waits 3 s at most,
+    // so the sign-out always follows (R11).
+    await forgetThisDevice();
     await firebaseSignOut(getAppAuth());
     user.value = null;
   }

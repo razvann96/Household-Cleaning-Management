@@ -56,6 +56,18 @@
           "timeBudget": "Bugetul de timp nu este valid. Verifică fiecare zi."
         }
       },
+      "notifications": {
+        "title": "Notificări",
+        "deviceSwitch": "Rezumatul zilnic pe acest dispozitiv",
+        "unsupported": "Notificările au nevoie de un browser care le acceptă sau de aplicația instalată. Pe iPhone, adaugă mai întâi aplicația pe ecranul principal.",
+        "push": {
+          "denied": "Notificările sunt blocate pentru acest site. Permite-le din setările site-ului în browser, apoi încearcă din nou.",
+          "unavailable": "Notificările nu pot fi pornite acum. Încearcă mai târziu.",
+          "failed": "Notificările nu au putut fi pornite pe acest dispozitiv. Încearcă din nou.",
+          "saveError": "Acest dispozitiv nu a putut fi confirmat pentru rezumatul zilnic. Se va încerca din nou la următoarea vizită.",
+          "removeError": "Notificările nu au putut fi oprite. Încearcă din nou."
+        }
+      },
       "status": {
         "title": "Starea sistemului",
         "checking": "Se verifică API-ul…",

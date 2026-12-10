@@ -6,6 +6,7 @@ import {
   signOut as firebaseSignOut,
 } from "firebase/auth";
 import { ApiError, put } from "@/api/http.js";
+import { forgetThisDevice } from "@/push.js";
 import { useAuthStore } from "../auth.js";
 
 const fakeAuth = { currentUser: null };
@@ -28,6 +29,7 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   put: vi.fn(),
 }));
+vi.mock("@/push.js", () => ({ forgetThisDevice: vi.fn() }));
 
 function reportUser(userOnStart) {
   onAuthStateChanged.mockImplementation((_, callback) => {
@@ -66,6 +68,17 @@ describe("auth store", () => {
 
     expect(firebaseSignOut).toHaveBeenCalledWith(fakeAuth);
     expect(auth.user).toBeNull();
+  });
+
+  it("signOut removes this device's push subscription before the Firebase sign-out", async () => {
+    const auth = useAuthStore();
+
+    await auth.signOut();
+
+    expect(forgetThisDevice).toHaveBeenCalledOnce();
+    expect(forgetThisDevice.mock.invocationCallOrder[0]).toBeLessThan(
+      firebaseSignOut.mock.invocationCallOrder[0],
+    );
   });
 
   it("signIn opens the Google popup, then creates or refreshes the profile with the UI language", async () => {

@@ -56,6 +56,18 @@
           "timeBudget": "The time budget is not valid. Check every day."
         }
       },
+      "notifications": {
+        "title": "Notifications",
+        "deviceSwitch": "Daily digest on this device",
+        "unsupported": "Notifications need a browser that supports them, or the installed app. On an iPhone, add the app to the Home Screen first.",
+        "push": {
+          "denied": "Notifications are blocked for this site. Allow them in the browser's site settings, then try again.",
+          "unavailable": "Notifications cannot be turned on right now. Try again later.",
+          "failed": "Notifications could not be turned on on this device. Try again.",
+          "saveError": "This device could not be confirmed for the daily digest. It will be tried again on your next visit.",
+          "removeError": "Notifications could not be turned off. Try again."
+        }
+      },
       "status": {
         "title": "System status",
         "checking": "Checking the API…",

@@ -1,9 +1,9 @@
 ---
 task: invites-ui
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Invite links in Settings and a join page
@@ -15,7 +15,7 @@ Settings gains an "Invite people" section (`InviteLinks.vue`, backed by a new `i
 ## Context
 
 - `web/src/router/index.js`: `authGuard` sends a loaded profile without households to onboarding unless `to.name === "onboarding"`; `SignInView` already returns to `safeRedirect(route.query.redirect)`, so R8 needs only the route.
-- `web/src/stores/household.js`: `currentId` is the last of `householdIds` (D83); `create` appends. The accept action goes beside it (VUE-2).
+- `web/src/stores/household.js`: `currentId` is the last of `householdIds` (D83); `create` appends. The accept action goes beside it (VUE-2). The API adds the ID with `FieldValue.arrayUnion` (`api/src/db/users.js:56`): a new ID goes to the end, an existing one stays in place, so the web store must never reorder.
 - `web/src/views/OnboardingView.vue:80`: after a household change it calls `rooms.reset()` and `chores.reset()`; the join page does the same. Today and History reload on mount; `livePlan.js` watches `currentId`.
 - `web/src/apiErrors.js`: no 410 (reads as `server`), 409 is the generic `conflict`; this task maps its own statuses before falling back to `failureMessage`/`reasonOf`.
 - API (household-invites): create 201 `{ id, token, expiresAt }` (no `createdBy`); list `[{ id, createdBy: { uid, name }, createdAt, expiresAt }]` newest first; revoke 204 / 404; preview `{ householdName, invitedBy, expiresAt, alreadyMember }` or 404/410; accept `{ householdId }` or 404/410/409 (D129: a member gets 200 without a write). `GET /api/households/:id` returns `members` (uid → `{ name, role }`).
@@ -55,16 +55,15 @@ if (
 ### Step 2. Household store: `join(token)`
 
 ```javascript
-// Accepting twice is harmless (D129): a member gets 200 without a write. The joined household
-// becomes current (D83); an ID already in the list moves to the end. An ApiError propagates.
+// Mirrors the API's arrayUnion: a new ID is appended and becomes current (D83); an ID
+// already present stays where it is (D129: no write for a member). An ApiError propagates.
 async function join(token) {
   const { householdId } = await post(
     `/invites/${encodeURIComponent(token)}/accept`,
   );
-  householdIds.value = [
-    ...householdIds.value.filter((id) => id !== householdId),
-    householdId,
-  ];
+  if (!householdIds.value.includes(householdId)) {
+    householdIds.value = [...householdIds.value, householdId];
+  }
   return householdId;
 }
 ```
@@ -113,7 +112,8 @@ const messageOf = (error) =>
 - `onMounted`: `get(/invites/${encodeURIComponent(route.params.token)})` → `ready`; failure → `failed` with `messageOf` (R13). A link-specific key renders alone with no action buttons except "Go to Today" when the user has a household; a generic failure renders through `BaseState` error with its reason and a Retry.
 - `ready` (R10): household name (`h2`), "Invited by {name}", "Valid until {date}" (formatted as in step 4).
   - `alreadyMember` false: Join button (R11). `alreadyMember` true: "You are already a member" and an "Open Today" button, no Join (R12).
-  - Both buttons run `enter()`: ignore while pending; `await household.join(token)`; `rooms.reset()`; `chores.reset()`; `router.push({ name: "today" })`. "Open Today" also calls `join` so the invited household becomes current (no write for a member, D129). A failure shows `messageOf(error)` under the buttons, Join stays for a generic failure, hidden for 404/410/409.
+  - Join runs `enter()`: ignore while pending; `await household.join(token)`; `rooms.reset()`; `chores.reset()`; `router.push({ name: "today" })`. A failure shows `messageOf(error)` under the button; Join stays for a generic failure, hidden for 404/410/409.
+  - "Open Today" only runs `router.push({ name: "today" })`: no POST, no reset. An existing member sees their current household, which may differ from the invited one; switching households is `household-switcher`.
 
 ### Step 6. Settings and locales
 
@@ -129,7 +129,7 @@ UI only.
 | Settings › Invite people (owner) | Create link | URL shown once, list gains the row; 409 → cap message |
 | Settings › Invite people (owner) | Copy / Share / Revoke (confirm) | clipboard + confirmation / share sheet / row removed |
 | Settings › Invite people (member) | — | note only |
-| `/join/:token` (`requiresAuth`, `withoutHousehold`) | Join / Open Today | `POST /api/invites/:token/accept`, joined household current, Today |
+| `/join/:token` (`requiresAuth`, `withoutHousehold`) | Join / Open Today | Join: `POST /api/invites/:token/accept`, joined household current, Today; Open Today: Today, no request |
 
 Store APIs: `useInvitesStore()` → `{ invites, isOwner, state, errorStatus, load, create, revoke }`; `useHouseholdStore().join(token)` → `householdId`. Route meta `withoutHousehold`. No data model change, no configuration, no new dependency.
 
@@ -142,13 +142,13 @@ Store APIs: `useInvitesStore()` → `{ invites, isOwner, state, errorStatus, loa
 | T3 | `web/src/stores/__tests__/invites.spec.js` | owner: two GETs, `invites` as answered; member: only the household GET, `isOwner` false; no current household: no request | R1, R2 | new |
 | T4 | same | `create` prepends the row with the own name; a 409 rejects and leaves the list | R3, R7 | new |
 | T5 | same | `revoke` removes the row; a 404 also removes it | R6 | new |
-| T6 | `web/src/stores/__tests__/household.spec.js` | `join` posts to `/invites/<token>/accept` and the answered ID becomes `currentId` | R11 | new |
+| T6 | `web/src/stores/__tests__/household.spec.js` | `join` posts to `/invites/<token>/accept` and a new answered ID becomes `currentId`; an ID already in `householdIds` stays in place (order unchanged) | R11 | new |
 | T7 | `web/src/components/__tests__/InviteLinks.spec.js` | owner with 2 links: both rows with creator and expiry, newest first; member: the note and no Create button | R1, R2, R14 | new |
 | T8 | same | Create shows `<origin>/join/<token>`; Copy calls a stubbed `navigator.clipboard.writeText` with it and shows "Link copied"; Share hidden without `navigator.share`, with a stub it is called with the URL | R3, R4, R5 | new |
 | T9 | same | Create answered 409 shows the cap message, the list unchanged | R7 | new |
 | T10 | same | Revoke, then confirm: `del` called, the row gone | R6 | new |
 | T11 | `web/src/views/__tests__/JoinView.spec.js` | preview shows name, inviter, expiry and Join; Join → route `today`, `household.currentId` is the joined ID, rooms/chores reset | R10, R11 | new |
-| T12 | same | `alreadyMember: true`: no Join, "Open Today" shown | R12 | new |
+| T12 | same | `alreadyMember: true`: no Join; "Open Today" goes to route `today` without a POST | R12 | new |
 | T13 | same | preview 410 → expired text, 404 → not-found text, no Join (one `it.each`) | R13 | new |
 | T14 | same | accept answered 409 → "full" text | R13 | new |
 | T15 | `web/src/i18n/__tests__/locales.spec.js` | the `invites` feature has the same keys in `ro` and `en` | R14 | existing |
@@ -174,10 +174,12 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`, `n
 ## Risks
 
 - Accept also answers 409 when the user has no profile ("profile" conflict), shown as "household is full": sign-in always sends `PUT /me` and the guard loads the profile first, so it is practically unreachable.
-- `InviteLinks.vue` near 200 lines: if it grows past, the shown-link block (URL, Copy, Share) moves to `NewInviteLink.vue`.
+- `InviteLinks.vue` near 200 lines: if it passes about 165 lines during development, move the shown-link block (URL, Copy, Share) to `NewInviteLink.vue` at once, not after review.
+- An existing member who opens a link of a household that is not their current one lands on Today of the current one: accepted (no reorder, C1); `household-switcher` adds the choice.
 - Clipboard needs a secure context: localhost and HTTPS qualify; a failure shows the manual-copy message.
 - The token is in the page URL: it is meant to be shared, the API log redacts it (D130); the web app never stores it.
 
 ## Changes since the previous version
 
-—
+- C1: `join` appends the ID only when absent and never reorders, as the API's `arrayUnion` (step 2); "Open Today" for `alreadyMember` only navigates, with no POST and no reset (step 5); T6 adds the "already present stays in place" case, T12 checks no POST; a risk records that a member sees their current household.
+- Suggestions: early split of `InviteLinks.vue` at about 165 lines (risks); the retry keys are per feature in this codebase (`history`, `onboarding`, `today`), so `invites.join.retry` stays.

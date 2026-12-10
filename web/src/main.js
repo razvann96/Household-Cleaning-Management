@@ -6,9 +6,12 @@ import { createAppI18n } from "./i18n";
 import { createAppVuetify } from "./plugins/vuetify";
 import router from "./router";
 
+// One i18n instance for the app's texts and Vuetify's (R9).
+const i18n = createAppI18n();
+
 createApp(App)
   .use(createPinia())
-  .use(createAppI18n())
+  .use(i18n)
   .use(router)
-  .use(createAppVuetify())
+  .use(createAppVuetify(i18n))
   .mount("#app");

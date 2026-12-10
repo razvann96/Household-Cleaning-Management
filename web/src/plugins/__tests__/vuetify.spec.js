@@ -1,4 +1,8 @@
+import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { VDatePicker } from "vuetify/components";
+import { createAppI18n } from "@/i18n";
 import { createAppVuetify } from "@/plugins/vuetify";
 
 // WCAG 2 contrast. Accepts "#RGB" and "#RRGGBB": Vuetify's computed on-* colours are "#FFF" and "#000".
@@ -68,5 +72,32 @@ describe("Vuetify theme", () => {
 
       expect(fresh().theme.global.name.value).toBe("dark");
     });
+  });
+});
+
+describe("Vuetify locale", () => {
+  // The weekday initials, in the order the month grid shows them.
+  const weekdays = (wrapper) =>
+    wrapper
+      .findAll(".v-date-picker-month__weekday")
+      .map((day) => day.text())
+      .join("");
+
+  it("gives the date picker its texts and first weekday in the app language, also after a switch", async () => {
+    const i18n = createAppI18n("ro");
+    const wrapper = mount(VDatePicker, {
+      props: { modelValue: new Date(2026, 11, 10) },
+      global: { plugins: [i18n, createAppVuetify(i18n)] },
+    });
+
+    expect(wrapper.text()).toContain("Selectați data");
+    expect(weekdays(wrapper).toLowerCase()).toBe("lmmjvsd");
+
+    i18n.global.locale.value = "en";
+    await nextTick();
+
+    expect(wrapper.text()).toContain("Select date");
+    expect(weekdays(wrapper).toLowerCase()).toBe("smtwtfs");
+    wrapper.unmount();
   });
 });

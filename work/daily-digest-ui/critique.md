@@ -1,43 +1,42 @@
 ---
 task: daily-digest-ui
 artifact: critique
-round: 1
-plan_version: 1
+round: 2
+plan_version: 2
 verdict: changes-requested   # approved | changes-requested
 ---
 
-# Plan critique: daily-digest-ui, round 1
+# Plan critique: daily-digest-ui, round 2
 
 ## Checklist
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Every requirement in `scope.md` is covered | pass | R1–R12 map to steps and tests; R9, R10 manual (scope accepts it); R12 rests on the existing `web/src/i18n/__tests__/locales.spec.js` |
-| One logical increment; existing behavior keeps working | pass | moving the digest time out of the preferences form is covered by T14 (TEST-7); `PATCH /api/me` accepts any non-empty subset (`validation/users.js:86`), so `{ timeBudget }` alone is valid |
-| Within the increment budget (files, lines, dependencies) | fail | files: 9 code files + the locale pair counted as one = 10, as in `work/done/pwa-install/plan.md:176`; no dependency. Lines: the plan itself says about 330, over by ~10%; own estimate about 360 (`push-sw.js` ~30 once formatted, `push.js` ~75, `digestPreferences.js` ~50, `DigestSettings.vue` ~170, removals in `memberPreferences.js`/`SettingsView.vue` ~35, rest ~10), which reaches the plan's own 350-line split trigger. See C1 |
-| Testable: essential tests mapped to requirements, commands given | pass | every test row names a requirement; commands and a repeatable manual check for R9/R10 (TEST-8) given; `auth.spec.js` already mocks `firebase/auth`, so T12's order check fits |
-| Concise: under about 200 lines, snippets only for critical parts | pass | 198 lines; snippets only for the worker, `enablePush` and `forgetThisDevice` |
-| Follows `docs/standards/` (rule IDs) | pass | VUE-1 (component split; ~170 lines planned, under 200), VUE-3 (`push.js` calls `@/api/http.js`, not `fetch`), VUE-7, JS-8 (pure `digestPreferences.js`), SEC-3, SEC-9 (same-origin URL), SEC-10 (endpoint and keys never logged) |
-| Consistent with `docs/ARCHITECTURE.md` | pass | D140 (`generateSW`, worker only in build/preview), D157 (VAPID, no FCM), D163 (ID = base64url SHA-256 of the endpoint) all match `api/src/routes/push.js` and `api/src/digest/digest.js` (`url: "/today"`, `tag: "daily-digest"`) |
-| No over-engineering | pass | no option or layer beyond the requirements; T6 overlaps T10 (suggestion) |
-| Placeholders recorded, with what removes them | pass | none needed; the first-load uncontrolled window (Risks) is a limitation, not a placeholder (suggestion) |
-| Snippets correct and secure | pass | `forgetThisDevice` optional chain short-circuits correctly on a `null` registration; `enablePush` keeps permission as the first await and unsubscribes on a failed save; `del` resolves 204 to `null` and throws `ApiError` with `status` for the 404 check; `pwa-192x192.png` exists in `web/dist`; `push-sw.js` is matched by `globPatterns`, so its revision changes `sw.js` and triggers an update. Small gaps under Suggestions |
-| Risks identified | pass | worker failure, uncontrolled window, Safari gesture, VUE-1, failed unsubscribe after DELETE, first visit before registration |
+| Every requirement in `scope.md` is covered | pass | R1–R12 map to steps and tests T1–T13; R9, R10 manual (scope accepts it); R12 rests on `web/src/i18n/__tests__/locales.spec.js` (exists) |
+| One logical increment; existing behavior keeps working | pass | the digest time leaves the preferences form (T13, TEST-7); `PATCH /api/me` accepts `{ timeBudget }` alone |
+| Within the increment budget (files, lines, dependencies) | fail | files: 8 code files plus the locale pair, no dependency: fits. Lines: the plan says about 307; own estimate about 390 once formatted (see C1), above the plan's own 330 stop. The previous estimate by the same method, `member-settings-ui`, planned about 270 and landed at 444 (`work/done/member-settings-ui`) |
+| Testable: essential tests mapped to requirements, commands given | pass | every test names a requirement; the spec files named in T6–T13 exist (`memberPreferences.spec.js`, `auth.spec.js`, `household.spec.js`, `SettingsView.spec.js`); build check and a repeatable manual check given |
+| Concise: under about 200 lines, snippets only for critical parts | pass | 209 lines (about 200); snippets only for the worker, `enablePush`, `forgetThisDevice` |
+| Follows `docs/standards/` (rule IDs) | pass | VUE-1, VUE-3 (`del`, `get`, `post` in `http.js`), VUE-6, VUE-7, JS-8, SEC-3, SEC-9, SEC-10. The snippets break `curly: all` (JS-10) in four places; lint catches it, but it adds lines (C1) |
+| Consistent with `docs/ARCHITECTURE.md` | pass | D140, D157, D163 as in round 1 |
+| No over-engineering | pass | T6 dropped; no layer beyond the requirements |
+| Placeholders recorded, with what removes them | pass | none needed |
+| Snippets correct and secure | pass, with gaps | same-origin check kept (SEC-9); `forgetThisDevice` never rejects and is bounded. Gaps: C2 and Suggestions |
+| Risks identified | partly | the uncontrolled-window case is called rare but happens every time (C2) |
 
 ## Required changes
 
 | ID | Plan section | Problem | Required change |
 | --- | --- | --- | --- |
-| C1 | Size | Production code is estimated at about 330 lines by the plan and about 360 by this review, over the budget of about 300 lines (`AGENTS.md`, Increment budget). The scope keeps the budget at about 300; the user kept the task whole, they did not raise the limit, and the plan's own 350-line trigger is reached by this estimate. | Bring the plan to about 300 lines with a per-file estimate (for example: `enablePush` returns the subscription instead of a second `getSubscription`; merge `activeRegistration` into `enablePush`; shorter template by reusing one error-text helper; no duplicate comments). If it cannot reach about 300, take the split the scope offered (digest time and quiet hours to a follow-up, digest time stays in the preferences form, placeholder and TD recorded) or ask the user for an explicit waiver and record it in the plan. |
+| C1 | Size | Round 1's C1 is not resolved. The per-file figures are below what the listed contents give once Prettier and `curly: all` (JS-10) format them: `push-sw.js` about 40 (plan 30; the one-line `try`/`catch`, three brace-less `if`s and long calls expand), `push.js` about 80 (plan 60; six exports plus `keyBytes`, and the snippets alone are about 40 formatted), `memberPreferences.js` about 65 (plan 45; four new functions plus removals), `DigestSettings.vue` about 180 (plan 150; `save()` alone is 27 lines in `SettingsView.vue:51`, plus `onMounted`, `toggle`, about ten refs, a switch, hint, two alerts, three time fields and a button), rest about 25. Total about 390, over the budget of about 300 (`AGENTS.md`) and over the plan's own 330 stop, so development would stop midway. A third trimmed estimate would not be credible. | Choose one, as round 1 offered: (a) take the split the scope offered: digest time and quiet hours to a follow-up task, the digest time stays in the preferences form, the follow-up recorded as a placeholder and TD; or (b) ask the user for an explicit waiver of the line budget and record it, with the user's reason and date, in the plan (as `member-settings-ui` did on 2026-12-08). Do not decide the waiver on the user's behalf. |
+| C2 | Step 1, Risks | With `includeUncontrolled: true`, the first window is often uncontrolled; `WindowClient.navigate()` rejects with a `TypeError` for a client this worker does not control (Service Worker spec), so the `catch` runs `openWindow` and a second window opens every time for that case, not "rarely". | Either focus an uncontrolled window and skip `navigate` (for example, only call `navigate` on a window whose URL is not already the target, and accept staying on the current page), or keep the code and state the behavior accurately in Risks and as a known limitation for `dev-log.md`. |
 
 ## Suggestions
 
-- `push-sw.js`: put the `new URL(...)` resolution inside the `waitUntil` async body, in a `try` that falls back to `/today`; a malformed `url` now throws after `close()` and nothing opens (R10).
-- R10 says an open window is focused; with `matchAll` on controlled windows only, the first-load (uncontrolled) window gets a duplicate. `includeUncontrolled: true` plus focus-then-navigate in the existing `try` would cover it; otherwise record it as a known issue in `dev-log.md`.
-- `forgetThisDevice` awaits a `DELETE` with no time limit; a hung request delays sign-out, which R11 wants never blocked. Consider racing it against a short timeout.
-- T6 repeats T10's no-registration case at a lower level; drop it or T10's hint case (TEST-3).
-- The `"unavailable"` message is shown for any key-route failure (also a network error); word it so it is true for both.
+- `push-sw.js`: `new URL(undefined, origin)` does not throw; it gives `/undefined` (checked with Node). Use `event.notification.data?.url ?? "/today"` so the fallback promised in Step 1 holds when `url` is missing.
+- Write the snippets with braces (`curly: all`, JS-10) so they can be copied as written.
+- `forgetThisDevice`: clear the 3 s timer once the race settles, so no timer stays pending in tests.
 
 ## Decision
 
-Changes requested: run task-planning again (C1).
+Changes requested: run task-planning again (C1, C2). For C1, task-planning asks the user to choose the split or a waiver.

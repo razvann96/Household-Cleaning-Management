@@ -1,24 +1,24 @@
 ---
 task: completion-photo-ui
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Completion photo in the web app
 
 ## Summary
 
-Today's snackbar gets Add photo after Done, Partly done and Did it yesterday. The picked image is shrunk to at most 1600 px and re-encoded as JPEG in the browser, which drops EXIF, then sent with `PUT .../photo`. A History row with a photo shows a thumbnail, loaded through the API when the row comes into view, and opens it full size in a dialog. The API's GET labels the bytes with the object's own content type (TD-completion-photo-F1). Budget split, as the user decided: the History ⋮ menu with Add photo, Replace and Remove (R7, R8, R9) moves to the follow-up `history-photo-actions`.
+Today's snackbar moves into its own component, `TodayNotice.vue` (TD-today-room-checkoff-F1, VUE-1), and gets Add photo after Done, Partly done and Did it yesterday. The picked image is shrunk to at most 1600 px and re-encoded as JPEG in the browser, which drops EXIF, then sent with `PUT .../photo`. A History row with a photo shows a thumbnail, loaded through the API when the row comes into view, and opens it full size in a dialog. The API's GET labels the bytes with the object's own content type (TD-completion-photo-F1). Budget split, as the user decided: the History ⋮ menu with Add photo, Replace and Remove (R7, R8, R9) moves to the follow-up `history-photo-actions`.
 
 ## Context
 
 - `api/src/db/photos.js`: `read` returns the bytes only; `routes/households.js:807` labels them with `completion.photo.contentType`. No test fakes `photoStore` (`grep -rn photoStore api/test`).
 - `web/src/api/http.js`: JSON only (`request`); token, network and error handling are inline in `request`.
-- `TodayView.vue` (238 lines, already over VUE-1's ~200): `done` = `{ completion, action, until }` or a room answer; the snackbar remounts on `noticeKey`; `message` is the page alert.
+- `TodayView.vue` (238 lines, over VUE-1's ~200; TD-today-room-checkoff-F1 asks the next task that grows it to move the snackbar out): `done` = `{ completion, action, until }` or a room answer; the snackbar remounts on `noticeKey`; `message` is the page alert; `notice`, `undoable`, `undoing`, `onUndo` and the `v-snackbar` (lines 25, 40–57, 98–110, 218–236) serve only the snackbar.
 - `HistoryRow.vue` renders one completion; the API's list rows already carry `photo` (completion-photo, R10). History rows are keyed by `completion.id`, so a reload reuses a row with a new object.
-- Components may import `http.js` directly (dialogs, Settings), but list state changes only through stores (VUE-2). Nothing here changes store state: Today's upload changes no shown data, and the thumbnail is read-only.
+- VUE-2: nothing here changes store state (Today's upload changes no shown data; the thumbnail is read-only).
 - jsdom has no `createImageBitmap`, canvas `getContext`/`toBlob`, `URL.createObjectURL` or `IntersectionObserver`; `HistoryView.spec` and `TodayView.spec` mock `http.js` by spreading the real module.
 - Locales: one folder per feature with one top-level key (`i18n/index.js`); `i18n/__tests__/locales.spec.js` checks the languages.
 
@@ -30,11 +30,12 @@ Today's snackbar gets Add photo after Done, Partly done and Did it yesterday. Th
 | 2 | `api/src/routes/households.js` | modify | GET uses the object's type; import order (TD-F2); PUT comment instead of TODO(TD-completion-photo-1) |
 | 3 | `web/src/api/http.js` | modify | shared `send`; Blob bodies in `request`; `getBlob` |
 | 4 | `web/src/photos.js` | create | `fitWithin`, `shrinkPhoto`, `pickImage`, `uploadPhoto`, `loadPhoto`, `photoFailure` |
-| 5 | `web/src/views/TodayView.vue` | modify | Add photo in the snackbar (R1, R2, R4) |
-| 6 | `web/src/components/HistoryPhoto.vue` | create | thumbnail loaded on view, full view dialog, blob URL lifecycle (R5, R6, R10) |
-| 7 | `web/src/components/HistoryRow.vue` | modify | shows `HistoryPhoto` when the completion has `photo` |
-| 8 | `web/src/i18n/locales/photo/ro.json` | create | `photo.*` texts (R12) |
-| 9 | `web/src/i18n/locales/photo/en.json` | create | same keys in English |
+| 5 | `web/src/views/TodayView.vue` | modify | snackbar code moved out; renders `TodayNotice` |
+| 6 | `web/src/components/TodayNotice.vue` | create | the snackbar: notice text, Undo (moved), Add photo (R1, R2, R4) |
+| 7 | `web/src/components/HistoryPhoto.vue` | create | thumbnail loaded on view, full view dialog, blob URL lifecycle (R5, R6, R10) |
+| 8 | `web/src/components/HistoryRow.vue` | modify | shows `HistoryPhoto` when the completion has `photo` |
+| 9 | `web/src/i18n/locales/photo/ro.json` | create | `photo.*` texts (R12) |
+| 10 | `web/src/i18n/locales/photo/en.json` | create | same keys in English |
 
 ## Steps
 
@@ -111,38 +112,46 @@ export async function shrinkPhoto(file) {
 }
 ```
 
-- `pickImage()` → `Promise<File | null>`: removes an earlier picker input (fixed `id`), appends a hidden `<input type="file" accept="image/*">` to `document.body` (a detached input is unreliable on iOS Safari), resolves on `change` with `files[0] ?? null` or on `cancel` with `null`, then removes the input. It calls `input.click()` before any `await`, so it must be called synchronously in the tap handler (user activation).
+- `pickImage()` → `Promise<File | null>`: removes an earlier picker input (fixed `id`), appends a hidden `<input type="file" accept="image/*">` to `document.body` (detached inputs are unreliable on iOS Safari), resolves on `change` (`files[0] ?? null`) or `cancel` (`null`), then removes it. `input.click()` runs before any `await`: call it synchronously in the tap handler.
 - Private `photoPath(householdId, completion)` = `` `/households/${householdId}/chores/${completion.chore.id}/completions/${completion.id}/photo` ``.
 - `uploadPhoto(householdId, completion, file)`: `put(photoPath(...), await shrinkPhoto(file))`, resolves with the updated completion.
 - `loadPhoto(householdId, completion)`: `getBlob(photoPath(...))`.
 - `photoFailure(error)`: an `ApiError` → `failureMessage("photo.error.upload", error)` (a 413 reads as `errors.server`, enough for R4); anything else (decode, encode) → `{ type: "error", key: "photo.error.read" }`.
 
-### Step 4. Today: Add photo in the snackbar (R1, R2, R4)
+### Step 4. Today: `TodayNotice.vue` with Add photo (R1, R2, R4, TD-today-room-checkoff-F1)
 
-- `PHOTO_ACTIONS = ["done", "partial", "yesterday"]`; `photoable = computed(() => PHOTO_ACTIONS.includes(done.value?.action))`. A room answer has no `action`, Skip and Postpone are not listed (R1).
-- In the snackbar's `#actions`, before Undo: `v-btn v-if="photoable"`, `min-height="44"`, `data-testid="add-photo"`, text `photo.add`, `@click="onAddPhoto"`.
-- `onAddPhoto` captures the completion at tap time (a later notice may replace `done`), opens the picker in the same tick, closes the snackbar, and reports through `message`, since the snackbar is gone:
+Move, unchanged in behaviour, from `TodayView.vue` into the new component: the `notice` and `undoable` computeds, `undoing`, `onUndo` and the `v-snackbar` with its test IDs (`undo-snackbar`, `undo`), and the `noticeOf`/`roomNotice` imports. `TodayView.vue` keeps `done`, `snackbar`, `noticeKey`, `showNotice` and `message`, and renders, where the snackbar was:
+
+`<TodayNotice v-model="snackbar" :done="done" :notice-key="noticeKey" @message="(next) => (message = next)" />`, always mounted, so an upload or undo still reports after its snackbar closed.
+
+`TodayNotice.vue`:
+
+- `const open = defineModel({ type: Boolean, required: true })`; props `done` (`Object`, default `null`) and `noticeKey` (`Number`, required); `emit("message", value)` with a page alert or `null`. The inner `v-snackbar` gets `:key="noticeKey"` and `v-model="open"`. The key stays on the inner snackbar, not on the component: a remounted component would drop the late `message` emit of an upload still running (Vue ignores emits from an unmounted instance).
+- `onUndo` uses `usePlanStore()` directly (`plan.undoAll` / `plan.undo`, as today) and reports through `emit("message", …)` where it set `message` (`null` first, then `failureMessage("today.error.undo", error)`).
+- `PHOTO_ACTIONS = ["done", "partial", "yesterday"]`; `photoable = computed(() => PHOTO_ACTIONS.includes(props.done?.action))`. A room answer has no `action`, Skip and Postpone are not listed (R1).
+- In `#actions`, before Undo: `v-btn v-if="photoable"`, `min-height="44"`, `data-testid="add-photo"`, text `photo.add`, `@click="onAddPhoto"`.
+- `onAddPhoto` captures the completion at tap time (a later notice may replace `done`), opens the picker in the same tick, closes the snackbar and reports through the page alert, since the snackbar is gone:
 
 ```javascript
 async function onAddPhoto() {
-  const { completion } = done.value;
+  const { completion } = props.done;
   const picking = pickImage(); // before any await: the tap's user activation opens the picker
-  snackbar.value = false;
-  message.value = null;
+  open.value = false;
+  emit("message", null);
   const file = await picking;
   if (!file) {
     return; // cancelled: nothing sent
   }
   try {
     await uploadPhoto(household.currentId, completion, file);
-    message.value = { type: "success", key: "photo.added" };
+    emit("message", { type: "success", key: "photo.added" });
   } catch (error) {
-    message.value = photoFailure(error); // the completion keeps its photo state (R4)
+    emit("message", photoFailure(error)); // the completion keeps its photo state (R4)
   }
 }
 ```
 
-`household` is `useHouseholdStore()`. TodayView grows by about 25 lines; the flow lives in `photos.js`, so the follow-up reuses it.
+`household` is `useHouseholdStore()`. `TodayView.vue` goes from 238 to about 193 lines (VUE-1); the upload flow lives in `photos.js` for the follow-up to reuse.
 
 ### Step 5. `HistoryPhoto.vue` (R5, R6, R10)
 
@@ -150,7 +159,7 @@ async function onAddPhoto() {
 - Template: a root `<div ref="root">`; a `<button type="button">` of 56×56 px (VUE-6), `:aria-label="t('photo.open', { title })"`, `data-testid="photo-thumb"`, disabled until a URL exists, holding `<img :src="url" alt="">` (`object-fit: cover`, scoped CSS); a `v-dialog` (`max-width="720"`) with `<img :alt="t('photo.alt', { title })" data-testid="photo-full">` (`max-width: 100%`, `max-height: 80vh`, `object-fit: contain`) and a Close `v-btn` (`min-height="44"`).
 - Loading: on mount, when `"IntersectionObserver" in window`, observe `root` and call `load()` on the first intersecting entry, then disconnect; without it (old browser, jsdom), `load()` at once. `load()` keeps a counter so a late answer from an older load is dropped, then `setUrl(URL.createObjectURL(blob))`. A failed load leaves the disabled placeholder (no retry; the next visit loads again).
 - `setUrl(next)` revokes the current URL before keeping `next` (R10); `onBeforeUnmount` disconnects the observer and calls `setUrl(null)`.
-- `watch(() => props.completion.photo?.uploadedAt, ...)` reloads when the row is reused with a newer photo after `history.load()` (only once the first load happened).
+- `watch(() => props.completion.photo?.uploadedAt, ...)` reloads when the row is reused with a newer photo after `history.load()` (only once the first load happened). `uploadedAt` is the API's JSON string: the watch compares strings, no `Date`.
 - `// TODO(TD-completion-photo-ui-1): the ⋮ menu with Add photo, Replace and Remove (R7–R9) comes in history-photo-actions.`
 
 ### Step 6. `HistoryRow.vue`
@@ -172,18 +181,18 @@ Wrap the two text lines in a `flex-grow-1` div inside a `d-flex align-center ga-
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `api/test/photos-api.test.js` | after a PNG PUT, the record is set to `image/jpeg` directly in Firestore; GET answers `Content-Type: image/png` | R11 | new |
+| T1 | `api/test/photos-api.test.js` | after a PNG PUT, the record is set to `image/jpeg` directly in Firestore with the file's `completionRef(id).update(...)` (no new fake); GET answers `Content-Type: image/png` | R11 | new |
 | T2 | `web/src/api/__tests__/http.spec.js` | `put` with a Blob sends it unchanged with `Content-Type` = its type and the Bearer token; `getBlob` resolves a Blob and turns a JSON 404 into `ApiError` | R2, R5 | new |
 | T3 | `web/src/__tests__/photos.spec.js` | `fitWithin(4000, 3000)` → 1600×1200; `fitWithin(800, 600)` keeps 800×600 | R3 | new |
 | T4 | `web/src/__tests__/photos.spec.js` | with `createImageBitmap`, `getContext` and `toBlob` stubbed: canvas 1600×1200, `toBlob(_, "image/jpeg", 0.8)`, `bitmap.close()` called; `uploadPhoto` sends one `put` to the photo path with the JPEG blob | R2, R3 | new |
 | T5 | `web/src/__tests__/photos.spec.js` | `createImageBitmap` rejects → `shrinkPhoto` rejects and `photoFailure` gives `photo.error.read`; an `ApiError(413)` gives `photo.error.upload` with `errors.server` | R4 | new |
-| T6 | `web/src/views/__tests__/TodayView.spec.js` | after Done the snackbar has Add photo next to Undo (Romanian text); after Skip it has none | R1, R12 | new |
+| T6 | `web/src/views/__tests__/TodayView.spec.js` (through the page, so `TodayNotice` is covered with its parent) | after Done the snackbar has Add photo next to Undo (Romanian text); after Skip it has none | R1, R12 | new |
 | T7 | `web/src/views/__tests__/TodayView.spec.js` | Add photo (`pickImage`, `uploadPhoto` mocked, rest of `photos.js` real): `uploadPhoto("h1", completion, file)` once, success alert; a cancelled pick sends nothing | R2 | new |
 | T8 | `web/src/views/__tests__/TodayView.spec.js` | `uploadPhoto` rejects with `ApiError(413)` → upload error with reason; with a plain `Error` → read error | R4 | new |
 | T9 | `web/src/views/__tests__/HistoryView.spec.js` | `getBlob` mocked; `IntersectionObserver` stubbed with a fake that keeps its callback: no `getBlob` before the row intersects, then one for the photo path and the thumbnail's `src` is the blob URL; a row without `photo` causes no `getBlob` | R5 | new |
 | T10 | `web/src/views/__tests__/HistoryView.spec.js` | tapping the thumbnail opens the dialog with the full image and Close (English texts) | R6, R12 | new |
 | T11 | `web/src/views/__tests__/HistoryView.spec.js` | `URL.createObjectURL`/`revokeObjectURL` assigned `vi.fn` in the test (jsdom has neither), removed after; unmounting the view revokes the thumbnail's URL | R10 | new |
-| — | all existing API and web suites | unchanged behaviour (TEST-7), locale key parity | all | existing |
+| — | all existing API and web suites; `TodayView.spec.js` Undo tests keep their `undo-snackbar` / `undo` test IDs and prove the move kept the behaviour | unchanged behaviour (TEST-7), locale key parity | all | existing |
 
 Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`, `npm --prefix api run lint && npm --prefix web run lint`, `npm --prefix web run build`.
 
@@ -201,13 +210,20 @@ Manual checks for task-testing (no automated test can decode or encode in jsdom)
 
 ## Size
 
-- Production code: about 260 changed lines in 9 files (`photos.js` ~80, `HistoryPhoto.vue` ~85, `TodayView.vue` ~25, `http.js` ~20, `HistoryRow.vue` ~8, `db/photos.js` ~8, `routes/households.js` ~8, the two `photo` JSON files ~13 each); new runtime dependencies: none
-- Increment budget: fits (after moving R7, R8, R9 to `history-photo-actions`)
+- Counting as in chores-crud-ui: added and changed lines; lines moved verbatim from `TodayView.vue` count once, in `TodayNotice.vue`.
+- Production code: about 340 changed lines in 10 files (`photos.js` ~80, `HistoryPhoto.vue` ~85, `TodayNotice.vue` ~100 (≈50 moved), `TodayView.vue` ~8, `http.js` ~20, `HistoryRow.vue` ~8, `db/photos.js` ~8, `routes/households.js` ~8, the two `photo` JSON files ~13 each); new runtime dependencies: none
+- Increment budget: within 10 files and no dependency; about 13 % over "about 300" lines, because of the snackbar move that TD-today-room-checkoff-F1 asks for. The user chose the move and accepted the overage on 2026-12-10 (R7, R8, R9 already moved to `history-photo-actions`).
 
 ## Risks
 
 - `download()` and `getMetadata()` are two reads: a PUT of another type between them can still mislabel one answer. The window is far smaller than the old one, the web app now sends only JPEG, and a reload fixes it; noted for task-doc-updates as the remaining part of KI-completion-photo-3.
 - HEIC from an iPhone decodes only where the browser supports it (Safari yes, Chrome on Windows no): there the read error shows (R4); iOS usually hands Safari a JPEG from the picker anyway.
-- A very large image (for example 50 MP) needs a large bitmap in memory on a phone: `createImageBitmap` or `getContext` may fail, which shows the read error, not a crash.
+- A very large image (e.g. 50 MP) may fail in `createImageBitmap`/`getContext` on a phone: the read error shows, no crash.
 - Tapping Add photo closes the snackbar, so Undo is gone for that completion (its notice is replaced by the upload result); History keeps the record.
+- Moving the snackbar can change Undo by mistake: the existing Undo tests run unchanged against the same test IDs.
 - `pickImage` relies on the `cancel` event to clean up (Chrome 113+, Safari 16.4+, Firefox 91+); without it the hidden input stays until the next pick removes it.
+
+## Changes since the previous version
+
+- C1: the snackbar moves into `TodayNotice.vue` (user decision, 2026-12-10): new file 6, Step 4 rewritten, `TodayView.vue` down to about 193 lines; TD-today-room-checkoff-F1 is fixed for `TodayView.vue` (task-doc-updates narrows the entry to `RoomCheckoffDialog.vue`). Size recounted: about 340 lines, 10 files, overage accepted.
+- Suggestions: Step 5 notes the string comparison of `uploadedAt`; T1 names `completionRef(id).update(...)`. The closing note on TD-completion-photo-1 (another client can still store EXIF) stays in Step 1's comment for task-doc-updates.

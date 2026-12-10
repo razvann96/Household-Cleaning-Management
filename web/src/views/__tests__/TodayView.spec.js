@@ -20,6 +20,8 @@ import roRooms from "@/i18n/locales/rooms/ro.json";
 import en from "@/i18n/locales/today/en.json";
 import ro from "@/i18n/locales/today/ro.json";
 import { watchHousehold } from "@/householdListener.js";
+import roPhoto from "@/i18n/locales/photo/ro.json";
+import { pickImage, uploadPhoto } from "@/photos.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
@@ -31,6 +33,12 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   post: vi.fn(),
   del: vi.fn(),
   patch: vi.fn(),
+}));
+// jsdom has no picker or canvas: the pick and the upload are mocked, the rest of photos.js is real.
+vi.mock("@/photos.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  pickImage: vi.fn(),
+  uploadPhoto: vi.fn(),
 }));
 // No real Firestore (TEST-5): the tests call the listener callbacks themselves.
 vi.mock("@/householdListener.js");
@@ -580,6 +588,85 @@ describe("TodayView", () => {
           "Wipe the hob postponed to Tue, Dec 8",
         ),
       );
+    });
+
+    describe("a photo after recording", () => {
+      const addPhoto = () => inBody('[data-testid="add-photo"]');
+      const FILE = new File(["x"], "hob.jpg", { type: "image/jpeg" });
+
+      async function recordDone() {
+        get.mockResolvedValue(PLAN);
+        post.mockResolvedValue(completionOf(HOB));
+        const wrapper = await mountToday();
+        await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+        await vi.waitFor(() => expect(addPhoto().exists()).toBe(true));
+        return wrapper;
+      }
+
+      it("offers Add photo next to Undo after Done, and none after Skip (R1)", async () => {
+        const first = await recordDone();
+
+        expect(addPhoto().text()).toBe(roPhoto.photo.add);
+        expect(inBody('[data-testid="undo"]').exists()).toBe(true);
+
+        first.unmount();
+        document.body.innerHTML = "";
+        const wrapper = await mountToday();
+        await pick(rows(wrapper).at(0), "skipped");
+        await vi.waitFor(() =>
+          expect(snackbarText()).toContain(
+            notice(ro, "skipped", { title: HOB.title }),
+          ),
+        );
+        expect(addPhoto().exists()).toBe(false);
+      });
+
+      it("uploads the picked image for the completion and says so; a cancelled pick sends nothing (R2)", async () => {
+        const wrapper = await recordDone();
+        pickImage.mockResolvedValue(FILE);
+        uploadPhoto.mockResolvedValue({});
+
+        await click(addPhoto());
+
+        expect(uploadPhoto).toHaveBeenCalledExactlyOnceWith(
+          "h1",
+          completionOf(HOB).completion,
+          FILE,
+        );
+        expect(messageText(wrapper)).toBe(roPhoto.photo.added);
+
+        uploadPhoto.mockClear();
+        post.mockResolvedValue(completionOf(PLANTS));
+        await click(rows(wrapper).at(1).get('[data-testid="done"]'));
+        await vi.waitFor(() => expect(addPhoto().exists()).toBe(true));
+        pickImage.mockResolvedValue(null);
+
+        await click(addPhoto());
+
+        expect(uploadPhoto).not.toHaveBeenCalled();
+        expect(messageText(wrapper)).toBeNull();
+      });
+
+      it("shows the upload error with its reason, and the read error for a file that is not an image (R4)", async () => {
+        const wrapper = await recordDone();
+        pickImage.mockResolvedValue(FILE);
+        uploadPhoto.mockRejectedValueOnce(new ApiError(413, "too large"));
+
+        await click(addPhoto());
+
+        expect(messageText(wrapper)).toBe(
+          `${roPhoto.photo.error.upload} ${roErrors.errors.server}`,
+        );
+
+        post.mockResolvedValue(completionOf(PLANTS));
+        await click(rows(wrapper).at(1).get('[data-testid="done"]'));
+        await vi.waitFor(() => expect(addPhoto().exists()).toBe(true));
+        uploadPhoto.mockRejectedValueOnce(new Error("decode"));
+
+        await click(addPhoto());
+
+        expect(messageText(wrapper)).toBe(roPhoto.photo.error.read);
+      });
     });
   });
 

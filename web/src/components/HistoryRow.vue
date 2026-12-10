@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import HistoryPhoto from "@/components/HistoryPhoto.vue";
 
 const props = defineProps({
   completion: { type: Object, required: true },
@@ -35,10 +36,14 @@ const details = computed(() => {
     color="surface-light"
     rounded="lg"
     border
-    class="pa-3 mb-2"
+    class="d-flex align-center ga-3 pa-3 mb-2"
     data-testid="history-row"
   >
-    <div class="text-body-1">{{ completion.chore.title }}</div>
-    <div class="text-body-2 text-medium-emphasis">{{ details }}</div>
+    <div class="flex-grow-1">
+      <div class="text-body-1">{{ completion.chore.title }}</div>
+      <div class="text-body-2 text-medium-emphasis">{{ details }}</div>
+    </div>
+    <!-- Only a completion with a photo asks for one (R5). -->
+    <HistoryPhoto v-if="completion.photo" :completion="completion" />
   </v-card>
 </template>

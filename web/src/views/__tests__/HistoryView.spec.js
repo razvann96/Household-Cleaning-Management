@@ -1,7 +1,12 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import {
+  DOMWrapper,
+  enableAutoUnmount,
+  flushPromises,
+  mount,
+} from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, get } from "@/api/http.js";
+import { ApiError, get, getBlob } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import { formatDay } from "@/planActions.js";
 import roErrors from "@/i18n/locales/errors/ro.json";
@@ -14,6 +19,7 @@ import HistoryView from "../HistoryView.vue";
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  getBlob: vi.fn(),
 }));
 
 const FIRST = "/households/h1/completions";
@@ -50,11 +56,12 @@ function answer(first, more = async () => PAGE_2) {
   });
 }
 
-async function mountHistory() {
+async function mountHistory(locale = "ro") {
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
   const wrapper = mount(HistoryView, {
-    global: { plugins: [createAppI18n("ro"), createAppVuetify(), pinia] },
+    attachTo: document.body,
+    global: { plugins: [createAppI18n(locale), createAppVuetify(), pinia] },
   });
   await flushPromises();
   return wrapper;
@@ -174,5 +181,108 @@ describe("HistoryView", () => {
 
     expect(wrapper.text()).toContain(ro.history.empty);
     expect(wrapper.find('[data-testid="history-row"]').exists()).toBe(false);
+  });
+
+  describe("a completion photo", () => {
+    const PHOTO = {
+      contentType: "image/jpeg",
+      size: 1000,
+      uploadedAt: "2026-12-02T10:05:00.000Z",
+    };
+    const WITH_PHOTO = {
+      completions: [
+        completion("a", "2026-12-02T10:00:00.000Z", { photo: PHOTO }),
+        completion("b", "2026-12-01T10:00:00.000Z"),
+      ],
+      next: null,
+    };
+    const PHOTO_PATH = "/households/h1/chores/a/completions/a/photo";
+    const thumb = (wrapper) => wrapper.get('[data-testid="photo-thumb"]');
+
+    // jsdom has neither IntersectionObserver nor blob URLs: a fake observer keeps its callback,
+    // so a test says when the row comes into view.
+    let observers;
+    class FakeObserver {
+      constructor(callback) {
+        this.callback = callback;
+        this.targets = [];
+        observers.push(this);
+      }
+      observe(target) {
+        this.targets.push(target);
+      }
+      disconnect() {
+        this.targets = [];
+      }
+    }
+    async function intoView() {
+      for (const observer of observers) {
+        observer.callback(
+          observer.targets.map((target) => ({ target, isIntersecting: true })),
+        );
+      }
+      await flushPromises();
+    }
+
+    beforeEach(() => {
+      observers = [];
+      // Assigned, not stubbed: vi.unstubAllGlobals would also drop vitest.setup.js's stubs.
+      window.IntersectionObserver = FakeObserver;
+      URL.createObjectURL = vi.fn(() => "blob:photo-a");
+      URL.revokeObjectURL = vi.fn();
+      getBlob.mockResolvedValue(new Blob(["jpeg"], { type: "image/jpeg" }));
+    });
+    afterEach(() => {
+      delete window.IntersectionObserver;
+      delete URL.createObjectURL;
+      delete URL.revokeObjectURL;
+      document.body.innerHTML = "";
+    });
+
+    it("loads the thumbnail only once its row is in view, and a row without a photo asks for none (R5)", async () => {
+      answer(WITH_PHOTO);
+      const wrapper = await mountHistory();
+
+      expect(wrapper.findAll('[data-testid="photo-thumb"]')).toHaveLength(1);
+      expect(getBlob).not.toHaveBeenCalled();
+
+      await intoView();
+
+      expect(getBlob).toHaveBeenCalledExactlyOnceWith(PHOTO_PATH);
+      expect(thumb(wrapper).get("img").attributes("src")).toBe("blob:photo-a");
+    });
+
+    it("opens the photo full size in a dialog with Close, in English (R6)", async () => {
+      answer(WITH_PHOTO);
+      const wrapper = await mountHistory("en");
+      await intoView();
+
+      expect(thumb(wrapper).attributes("aria-label")).toBe(
+        "Show the photo: Chore a",
+      );
+      await thumb(wrapper).trigger("click");
+      await flushPromises();
+
+      const full = new DOMWrapper(
+        document.body.querySelector('[data-testid="photo-full"]'),
+      );
+      expect(full.attributes("src")).toBe("blob:photo-a");
+      expect(full.attributes("alt")).toBe("Photo for Chore a");
+      expect(
+        document.body.querySelector('[data-testid="photo-close"]').textContent,
+      ).toContain("Close");
+    });
+
+    it("revokes the thumbnail's blob URL when the view unmounts (R10)", async () => {
+      answer(WITH_PHOTO);
+      const wrapper = await mountHistory();
+      await intoView();
+
+      wrapper.unmount();
+
+      expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
+        "blob:photo-a",
+      );
+    });
   });
 });

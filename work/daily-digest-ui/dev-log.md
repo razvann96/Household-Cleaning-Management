@@ -16,7 +16,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/public/push-sw.js`: new classic script, `push` (title, body, tag, icon, `data.url`) and `notificationclick` (close, same-origin target, focus or open); `web/vite.config.js`: `workbox.importScripts: ["push-sw.js"]` with a comment
 - Decisions: the URL check is a function of its own, `targetUrl(path)` (JS-4), instead of the `let url` block of the snippet; same behavior
 - Tests: none (classic worker script, R9, R10 by hand). `npm run build`: `dist/sw.js` contains `importScripts("push-sw.js")`, `dist/push-sw.js` exists
-- Review focus: `targetUrl` (SEC-9: a foreign or malformed URL gives `/today`); `navigate` only when the URL differs, its rejection caught (uncontrolled window, TD-daily-digest-ui-2); a worker error would stop app updates
+- Review focus: `targetUrl` (SEC-9: a foreign or malformed URL gives `/today`); `navigate` only when the URL differs, its rejection caught (uncontrolled window: known limitation, plan Risks, C2); a worker error would stop app updates
 - Deviation from the plan: none
 
 ## Increment 2: plan step "2. `push.js`"
@@ -41,7 +41,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `fea694f` feat(web): add the notifications section with the device switch
 - Changes: `web/src/components/DigestSettings.vue`: new, 96 lines; `web/src/components/__tests__/DigestSettings.spec.js`: new (`@/push.js` mocked)
-- Decisions: the results `denied`, `unavailable`, `failed` are the message keys themselves (`dismissed` → none), so no lookup table; the `h2` is in the component, the `section` in the view
+- Decisions: the results `denied`, `unavailable`, `failed` are the message keys themselves (`dismissed` → none), so no lookup table; the `h2` is in the component, the `section` in the view; `min-height="44"` is a real `VSwitch` prop (VInput dimension props), VUE-6
 - Tests: T6 subscribed → switch on and `saveSubscription` called with the subscription; a failed re-save shows `saveError` with the switch on. T7 switch on → `enablePush`; `"denied"` → switch off and the denied text; no registration → hint, no switch
 - Review focus: `toggle` keeps `enablePush()` the first await (only sync code before it); `busy` guard; on a failed `disablePush` the subscription and the switch stay; `checked` is set after the re-save, so the switch cannot be tapped while the `POST` is in flight
 - Deviation from the plan: none
@@ -68,16 +68,17 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test` | 234 passed, 0 failed (API unchanged; run once at the start of the task) |
+| test: `npm --prefix api test` | 234 passed, 0 failed (API unchanged; run once, after step 1) |
 | test: `npm --prefix web run test:unit -- --run` | 260 passed, 0 failed (36 files) |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | web: no problems; API: not run (no API file changed) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built; `dist/sw.js` has `importScripts("push-sw.js")`, `dist/push-sw.js` exists |
 
-Size: 281 changed lines of production code in 6 files (`push-sw.js` 61, `push.js` 114, `DigestSettings.vue` 96, `auth.js` 4, `SettingsView.vue` 4, `vite.config.js` 2), plus 24 locale lines; no new dependency.
+Size: 281 changed lines of production code in 6 files (`push-sw.js` 61, `push.js` 114, `DigestSettings.vue` 96, `auth.js` 4, `SettingsView.vue` 4, `vite.config.js` 2), plus 24 locale lines; no new dependency. Above the plan estimate (about 225) and the critique estimate (240–260), inside the 300-line budget: prettier spreads the worker and `push.js` calls over more lines.
 
 ## Notes for testing
 
 - Push works only on the build (`npm --prefix web run build && npm --prefix web run preview`), not on the dev server (D140), where the section shows the hint.
 - `api/.env` needs the `VAPID_*` values and `DIGEST_SCHEDULER=on`; set the digest time (still in the preferences form) one minute ahead.
 - R9, R10 by hand in Chromium: switch on, wait for the notification (title, body, icon), tap it with the app open after a reload (focused, on `/today`) and closed (new window on `/today`); sign out and check the subscription document is gone in the emulator UI.
-- Known limitation: on the first visit, before a reload, a tap focuses the open window but does not move it to `/today` (TD-daily-digest-ui-2). Opening Settings straight on the first visit may show the hint once; a reload shows the switch.
+- Check by hand that the switch visibly returns to off after `denied`, a dismissed prompt and `failed` (the unit test sets the value, it does not tap).
+- Known limitation: on the first visit, before a reload, a tap focuses the open window but does not move it to `/today` (known limitation, plan Risks, C2). Opening Settings straight on the first visit may show the hint once; a reload shows the switch.

@@ -24,12 +24,30 @@ export function localTime(at, timeZone) {
   return timeFormatters.get(timeZone).format(at);
 }
 
-// TODO(TD-daily-digest-1): quiet hours (version 1 R5, R7) come with digest-quiet-hours.
-export function isDigestDue({ at, timezone, digestTime, lastDigestDay }) {
+// "HH:MM" compares as text; from is inclusive, to exclusive, and from after to crosses midnight.
+function inQuietHours(time, quietHours) {
+  if (!quietHours) {
+    return false;
+  }
+  const { from, to } = quietHours;
+  return from < to ? time >= from && time < to : time >= from || time < to;
+}
+
+// Due from the digest time, held back while the local time is inside quiet hours, so the digest
+// goes out when they end. A window from before the digest time past midnight skips that day (scope).
+export function isDigestDue({
+  at,
+  timezone,
+  digestTime,
+  quietHours,
+  lastDigestDay,
+}) {
   const day = dayKey(at, timezone);
+  const time = localTime(at, timezone);
   const due =
     lastDigestDay !== day &&
-    localTime(at, timezone) >= (digestTime ?? DEFAULT_DIGEST_TIME); // "HH:MM" compares as text
+    time >= (digestTime ?? DEFAULT_DIGEST_TIME) &&
+    !inQuietHours(time, quietHours);
   return { due, day };
 }
 

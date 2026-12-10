@@ -27,6 +27,27 @@ test("isDigestDue is false one minute before the member's digest time and true a
   assert.equal(due("2026-12-10T06:00:00Z", undefined).due, true);
 });
 
+test("isDigestDue holds the digest back while the local time is inside quiet hours, until they end", () => {
+  const due = (at, quietHours) =>
+    isDigestDue({
+      at: new Date(at),
+      timezone: ZONE,
+      digestTime: "08:00",
+      quietHours,
+      lastDigestDay: "2026-12-09",
+    }).due;
+  const overnight = { from: "22:00", to: "09:00" };
+
+  assert.equal(due("2026-12-10T06:00:00Z", overnight), false); // 08:00 local
+  assert.equal(due("2026-12-10T06:59:00Z", overnight), false); // 08:59 local
+  assert.equal(due("2026-12-10T07:00:00Z", overnight), true); // 09:00 local
+  // A window later in the day does not hold an 08:00 digest.
+  assert.equal(
+    due("2026-12-10T06:00:00Z", { from: "12:00", to: "14:00" }),
+    true,
+  );
+});
+
 const chores = [
   { title: "Vase", minutes: 10 },
   { title: "Gunoi", minutes: 10 },

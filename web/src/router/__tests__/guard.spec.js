@@ -82,4 +82,23 @@ describe("authGuard", () => {
 
     expect(router.currentRoute.value.fullPath).toBe("/rooms");
   });
+
+  it("sends a signed-out visitor of a join link to the sign-in page, which returns to the link", async () => {
+    const router = startAs(null);
+
+    await router.push("/join/abc");
+
+    expect(router.currentRoute.value.fullPath).toBe(
+      "/sign-in?redirect=/join/abc",
+    );
+  });
+
+  it("keeps a signed-in user without a household on the join page, not onboarding", async () => {
+    get.mockResolvedValue({ householdIds: [] });
+    const router = startAs(ANA);
+
+    await router.push("/join/abc");
+
+    expect(router.currentRoute.value.fullPath).toBe("/join/abc");
+  });
 });

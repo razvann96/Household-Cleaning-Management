@@ -28,6 +28,21 @@
     "share": {
       "title": "Invitație în gospodărie",
       "text": "Alătură-te gospodăriei mele în {app}:"
+    },
+    "join": {
+      "title": "Alătură-te unei gospodării",
+      "invitedBy": "Invitat de {name}",
+      "validUntil": "Valabil până {date}",
+      "join": "Alătură-te",
+      "alreadyMember": "Faci deja parte din această gospodărie.",
+      "openToday": "Deschide Azi",
+      "goToday": "Mergi la Azi",
+      "notFound": "Linkul de invitație nu există sau a fost revocat.",
+      "expired": "Această invitație a expirat.",
+      "full": "Gospodăria este plină.",
+      "error": "Invitația nu a putut fi încărcată.",
+      "joinError": "Nu te-ai putut alătura gospodăriei.",
+      "retry": "Încearcă din nou"
     }
   }
 }

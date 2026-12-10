@@ -47,6 +47,12 @@ export const routes = [
     meta: { requiresAuth: true, withoutHousehold: true },
   },
   {
+    path: "/join/:token",
+    name: "join",
+    component: () => import("../views/JoinView.vue"),
+    meta: { requiresAuth: true, withoutHousehold: true },
+  },
+  {
     path: "/sign-in",
     name: "sign-in",
     component: () => import("../views/SignInView.vue"),

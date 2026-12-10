@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAppVuetify } from "@/plugins/vuetify";
+
+// WCAG 2 contrast. Accepts "#RGB" and "#RRGGBB": Vuetify's computed on-* colours are "#FFF" and "#000".
+function rgbOf(hex) {
+  const h = hex.slice(1);
+  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+}
+function luminance(rgb) {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+// A colour at the given opacity over a background: Vuetify's tonal chips, buttons and active nav items.
+const over = (fg, bg, alpha) =>
+  fg.map((v, i) => alpha * v + (1 - alpha) * bg[i]);
+
+const ROLES = ["primary", "secondary", "error", "warning", "success", "info"];
+const SURFACES = ["background", "surface", "surface-light"];
+
+describe("Vuetify theme", () => {
+  describe.each(["light", "dark"])("%s", (name) => {
+    const { colors } = createAppVuetify().theme.computedThemes.value[name];
+
+    it("gives every colour an on-colour with AA contrast", () => {
+      const low = [...ROLES, ...SURFACES].filter(
+        (role) =>
+          contrast(rgbOf(colors[role]), rgbOf(colors[`on-${role}`])) < 4.5,
+      );
+
+      expect(low).toEqual([]);
+    });
+
+    it("keeps each role colour readable as text on its tonal tint over a row card", () => {
+      const card = rgbOf(colors["surface-light"]);
+      const low = ROLES.filter((role) => {
+        const fg = rgbOf(colors[role]);
+        return contrast(fg, over(fg, card, 0.12)) < 4.5;
+      });
+
+      expect(low).toEqual([]);
+    });
+  });
+
+  describe("on a device in dark mode", () => {
+    // Only matchMedia is restored: vi.unstubAllGlobals() would also drop the setup file's stubs.
+    afterEach(() => {
+      delete globalThis.matchMedia;
+      vi.resetModules();
+    });
+
+    it("starts with the dark theme", async () => {
+      // Vuetify reads matchMedia when its module loads, so the plugin is imported afresh.
+      globalThis.matchMedia = () => ({
+        matches: true,
+        addEventListener() {},
+        removeEventListener() {},
+      });
+      vi.resetModules();
+      const { createAppVuetify: fresh } = await import("@/plugins/vuetify.js");
+
+      expect(fresh().theme.global.name.value).toBe("dark");
+    });
+  });
+});

@@ -15,12 +15,11 @@ Today's snackbar moves into its own component, `TodayNotice.vue` (TD-today-room-
 ## Context
 
 - `api/src/db/photos.js`: `read` returns the bytes only; `routes/households.js:807` labels them with `completion.photo.contentType`. No test fakes `photoStore` (`grep -rn photoStore api/test`).
-- `web/src/api/http.js`: JSON only (`request`); token, network and error handling are inline in `request`.
+- `web/src/api/http.js`: JSON only; token, network and error handling inline in `request`.
 - `TodayView.vue` (238 lines, over VUE-1's ~200; TD-today-room-checkoff-F1 asks the next task that grows it to move the snackbar out): `done` = `{ completion, action, until }` or a room answer; the snackbar remounts on `noticeKey`; `message` is the page alert; `notice`, `undoable`, `undoing`, `onUndo` and the `v-snackbar` (lines 25, 40–57, 98–110, 218–236) serve only the snackbar.
 - `HistoryRow.vue` renders one completion; the API's list rows already carry `photo` (completion-photo, R10). History rows are keyed by `completion.id`, so a reload reuses a row with a new object.
 - VUE-2: nothing here changes store state (Today's upload changes no shown data; the thumbnail is read-only).
-- jsdom has no `createImageBitmap`, canvas `getContext`/`toBlob`, `URL.createObjectURL` or `IntersectionObserver`; `HistoryView.spec` and `TodayView.spec` mock `http.js` by spreading the real module.
-- Locales: one folder per feature with one top-level key (`i18n/index.js`); `i18n/__tests__/locales.spec.js` checks the languages.
+- jsdom lacks `createImageBitmap`, canvas, `URL.createObjectURL`, `IntersectionObserver`; `HistoryView.spec`/`TodayView.spec` mock `http.js` by spreading the real module. Locales: one folder per feature (`i18n/index.js`), parity in `locales.spec.js`.
 
 ## Files
 
@@ -120,7 +119,7 @@ export async function shrinkPhoto(file) {
 
 ### Step 4. Today: `TodayNotice.vue` with Add photo (R1, R2, R4, TD-today-room-checkoff-F1)
 
-Move, unchanged in behaviour, from `TodayView.vue` into the new component: the `notice` and `undoable` computeds, `undoing`, `onUndo` and the `v-snackbar` with its test IDs (`undo-snackbar`, `undo`), and the `noticeOf`/`roomNotice` imports. `TodayView.vue` keeps `done`, `snackbar`, `noticeKey`, `showNotice` and `message`, and renders, where the snackbar was:
+Move, unchanged in behaviour, from `TodayView.vue` into the new component: the `notice` and `undoable` computeds, `undoing`, `onUndo` and the `v-snackbar` with its test IDs (`undo-snackbar`, `undo`), and the `noticeOf`/`roomNotice` imports. `TodayView.vue` drops `locale` from `useI18n()`, `noticeOf` (keeps `completionBody` on that import) and `roomNotice`; it keeps `failureMessage`, `done`, `snackbar`, `noticeKey`, `showNotice` and `message`, and renders, where the snackbar was:
 
 `<TodayNotice v-model="snackbar" :done="done" :notice-key="noticeKey" @message="(next) => (message = next)" />`, always mounted, so an upload or undo still reports after its snackbar closed.
 
@@ -173,9 +172,7 @@ Wrap the two text lines in a `flex-grow-1` div inside a `d-flex align-center ga-
 ## Interfaces and data
 
 - API: `GET .../chores/:choreId/completions/:completionId/photo` answers `Content-Type` from the Storage object's metadata instead of the Firestore copy. No other endpoint, body or status changes. `photoStore.read` returns `{ bytes, contentType }` or `null`.
-- Web: `http.js` `request`/`put` accept a `Blob` body (sent raw with `blob.type`); new `getBlob(path)`. New module `photos.js` (Step 3).
-- UI: Today snackbar Add photo (Done, Partly done, Did it yesterday); History thumbnail (56 px) and full view dialog.
-- No data model change, no configuration, no new dependency.
+- Web: `request`/`put` accept a `Blob` body (sent raw with `blob.type`); new `getBlob(path)`; new `photos.js`, `TodayNotice.vue`, `HistoryPhoto.vue`. No data model, configuration or dependency change.
 
 ## Tests
 
@@ -196,11 +193,10 @@ Wrap the two text lines in a `flex-grow-1` div inside a `d-flex align-center ga-
 
 Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`, `npm --prefix api run lint && npm --prefix web run lint`, `npm --prefix web run build`.
 
-Manual checks for task-testing (no automated test can decode or encode in jsdom):
+Manual checks for task-testing (jsdom cannot decode or encode):
 
-- Upload a phone photo with GPS EXIF (≥ 3000 px) from Today in Chrome: the stored object (Emulator UI, Storage) is `image/jpeg`, its longest side is 1600 px, and `exiftool` on the downloaded object shows no GPS or camera tags; a portrait photo stays upright.
-- Pick a non-image file (rename a `.txt` to `.jpg`): the read error shows and nothing is sent (Network tab).
-- History: the thumbnail loads only when scrolled into view (Network tab), opens full size, and on a 360 px wide screen the row stays on one line with a 56 px thumbnail.
+- Today, Chrome, a ≥ 3000 px phone photo with GPS EXIF: the stored object is `image/jpeg`, 1600 px on its longest side, `exiftool` shows no GPS/camera tags, portrait stays upright. A `.txt` renamed `.jpg`: read error, nothing sent.
+- History: the thumbnail loads only when in view, opens full size; at 360 px wide the row stays on one line.
 
 ## Placeholders and tech debt
 
@@ -217,13 +213,11 @@ Manual checks for task-testing (no automated test can decode or encode in jsdom)
 ## Risks
 
 - `download()` and `getMetadata()` are two reads: a PUT of another type between them can still mislabel one answer. The window is far smaller than the old one, the web app now sends only JPEG, and a reload fixes it; noted for task-doc-updates as the remaining part of KI-completion-photo-3.
-- HEIC from an iPhone decodes only where the browser supports it (Safari yes, Chrome on Windows no): there the read error shows (R4); iOS usually hands Safari a JPEG from the picker anyway.
-- A very large image (e.g. 50 MP) may fail in `createImageBitmap`/`getContext` on a phone: the read error shows, no crash.
-- Tapping Add photo closes the snackbar, so Undo is gone for that completion (its notice is replaced by the upload result); History keeps the record.
-- Moving the snackbar can change Undo by mistake: the existing Undo tests run unchanged against the same test IDs.
+- HEIC decodes only where the browser supports it (Safari yes, Chrome on Windows no): the read error shows (R4). A huge image (e.g. 50 MP) may fail in `createImageBitmap` on a phone: same error, no crash.
+- Add photo closes the snackbar, so Undo is gone for that completion (History keeps it). The snackbar move could change Undo: the existing Undo tests run unchanged on the same test IDs.
 - `pickImage` relies on the `cancel` event to clean up (Chrome 113+, Safari 16.4+, Firefox 91+); without it the hidden input stays until the next pick removes it.
 
 ## Changes since the previous version
 
-- C1: the snackbar moves into `TodayNotice.vue` (user decision, 2026-12-10): new file 6, Step 4 rewritten, `TodayView.vue` down to about 193 lines; TD-today-room-checkoff-F1 is fixed for `TodayView.vue` (task-doc-updates narrows the entry to `RoomCheckoffDialog.vue`). Size recounted: about 340 lines, 10 files, overage accepted.
-- Suggestions: Step 5 notes the string comparison of `uploadedAt`; T1 names `completionRef(id).update(...)`. The closing note on TD-completion-photo-1 (another client can still store EXIF) stays in Step 1's comment for task-doc-updates.
+- C1: the snackbar moves into `TodayNotice.vue` (new file 6, Step 4). `TodayView.vue` drops to ~193 lines; TD-today-room-checkoff-F1 closes for `TodayView.vue` only. C1's "≤ ~300" is not met: ~340 lines in 10 files (moved lines counted once, as in chores-crud-ui), accepted by the user on 2026-12-10.
+- Suggestions: `uploadedAt` string comparison (Step 5); `completionRef(id).update(...)` in T1; the TD-completion-photo-1 closing note stays in Step 1.

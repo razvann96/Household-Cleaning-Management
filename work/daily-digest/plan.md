@@ -1,9 +1,9 @@
 ---
 task: daily-digest
 artifact: plan
-version: 2               # +1 for every revision
+version: 3               # +1 for every revision
 scope_version: 2
-answers_critique_round: 1   # the critique round this version answers; 0 for the first version
+answers_critique_round: 2   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Daily digest by web push (API)
@@ -45,7 +45,7 @@ Move `withDue` unchanged (with its comment) and export it; `households.js` impor
 
 Read only here: `users/{uid}/pushSubscriptions/{id}` `{ endpoint, keys: { p256dh, auth }, createdAt }` (the shape `push-subscriptions-api` will write); new field `users/{uid}.lastDigestDay` `"YYYY-MM-DD"`, the household-local day of the last handled digest, not in `toProfile` (API-9).
 
-- `listPushTargets()` → `[{ uid, profile, lastDigestDay, subscriptions: [{ id, endpoint, keys }] }]`: one `getDb(projectId).collectionGroup("pushSubscriptions").get()` (no filter, so no extra index), grouped by `doc.ref.parent.parent.id`; one `getAll` of those users; `profile = toProfile(...)`; users without a profile skipped. Only `runDigest` calls it.
+- `listPushTargets()` → `[{ uid, profile, lastDigestDay, subscriptions: [{ id, endpoint, keys }] }]`: one `getDb(projectId).collectionGroup("pushSubscriptions").get()` (no filter, so no extra index), an empty result returns `[]` at once (`getAll` throws with no references, as the existing guard at `db/users.js:97` notes, and no subscription exists until `push-subscriptions-api`); otherwise grouped by `doc.ref.parent.parent.id`; one `getAll` of those users; `profile = toProfile(...)`; users without a profile skipped. Only `runDigest` calls it.
 - `deletePushSubscription(uid, id)`: `delete()` (deleting a missing document is a no-op).
 - `claimDigestDay(uid, day)` → `true` when it wrote, `false` when already `day` or no profile; one transaction (DATA-5), so two runs or two instances cannot both send (R8):
 
@@ -98,7 +98,7 @@ export function isDigestDue({ at, timezone, digestTime, lastDigestDay }) {
 
 ### Step 5. Configuration and start-up (`config.js`, `server.js`, `.env.example`)
 
-`loadConfig` adds `push`: `{ publicKey, privateKey, subject }` from the trimmed `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` when all three are set (reusing `parseOptional`), `null` when none, else an error naming the three; and `digestScheduler`: `"on"` → `true`; unset, empty or `"off"` → `false`; anything else → error; `true` with `push === null` → `"DIGEST_SCHEDULER=on needs VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT"`.
+`loadConfig` adds `push`: `{ publicKey, privateKey, subject }` from the trimmed `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` when all three are set (reusing `parseOptional`), `null` when none, else an error naming the three; and `digestScheduler`: `"on"` → `true`; unset, empty or `"off"` → `false`; anything else → error; `true` with `push === null` → `"DIGEST_SCHEDULER=on needs VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT"`; `true` with no `firebaseProjectId` → `"DIGEST_SCHEDULER=on needs FIREBASE_PROJECT_ID"` (otherwise every run would fail on `getDb` and log each minute).
 
 `server.js`: when `config.digestScheduler`, inside a `try` like the config one (a key error exits 1 without a stack), build the sender, `createUserStore(config.firebaseProjectId)`, `createHouseholdStore(...)` and `stop = startDigestScheduler(() => runDigest({ userStore, householdStore, send, now: () => new Date() }))`; log `Daily digest scheduler on`; the signal handler calls `stop?.()` before `server.close`. No timer starts in tests.
 
@@ -119,14 +119,14 @@ New runtime dependency: `web-push` 4.0.0.
 | T2 | same | `digestMessage` of 3 chores (10+10+5 min): ro title `"3 treburi azi · 25 min"`, the titles in the body, `url "/today"`; `en` → `"3 chores today · 25 min"`; `[]` → `null` | R9, R10 | new |
 | T3 | same | `startDigestScheduler` with `mock.timers`: ticks call the run; a tick during a pending run does not call it again; a rejected run does not throw | R12 | new |
 | T4 | `api/test/digest-run.test.js` | emulator, fake `send`: a due member with 3 chores (one `notify: "never"`) gets one message with 2 titles; a second `runDigest` the same day sends nothing; `lastDigestDay` stored | R6, R8, R9 | new |
-| T5 | same | an away member → no send, `lastDigestDay` set; another member before their digest time → no send, no `lastDigestDay` | R10, R6 | new |
+| T5 | same | first test of the file, before it writes anything: `runDigest` on the empty project resolves and `send` is never called (no `getAll` error); then an away member → no send, `lastDigestDay` set; another member before their digest time → no send, no `lastDigestDay` | R10, R6 | new |
 | T6 | same | `send` rejects with `statusCode` 410 for one subscription and 500 for another → the first deleted, the second kept | R11 | new |
-| T7 | `api/test/config.test.js` | `DIGEST_SCHEDULER=on` without keys throws; with the three → `digestScheduler: true`, `push` set; unset → `false`, `push: null`; one key only → throws | R12 | existing file, new tests |
+| T7 | `api/test/config.test.js` | `DIGEST_SCHEDULER=on` without keys throws; on with the keys but no `FIREBASE_PROJECT_ID` throws; with the three and the project ID → `digestScheduler: true`, `push` set; unset → `false`, `push: null`; one key only → throws | R12 | existing file, new tests |
 | — | `plan-api`, `plan-away-api`, `households`, `chores-write`, `me`, `me-export` tests | unchanged behavior after the move | — | existing |
 
 Isolation (TEST-4): `runDigest` reads every subscription of its project, so `digest-run.test.js` uses its own project ID `demo-digest-run` (as `catalog-empty.test.js` does) and needs no Auth user; each test writes its own profiles, household (through the store), chores and subscriptions with the Admin SDK, asserts only on its own uids, and deletes its subscriptions at its end. Times are fixed through `now`.
 
-Commands: `npm --prefix api ci` after the dependency change, then test and lint from `AGENTS.md`. Manual, with the emulators: `DIGEST_SCHEDULER=on` plus generated keys in `api/.env` → `npm --prefix api run dev` logs `Daily digest scheduler on` and keeps running; without the keys it exits 1 with the R12 message; unset → no log, as today.
+Commands: `npm --prefix api ci` after the dependency change, then test and lint from `AGENTS.md`. Manual, with the emulators: `DIGEST_SCHEDULER=on` plus generated keys in `api/.env` → `npm --prefix api run dev` logs `Daily digest scheduler on` and keeps running with no subscriptions stored and no error logged over two or three minutes; without the keys it exits 1 with the R12 message; unset → no log, as today.
 
 ## Placeholders and tech debt
 
@@ -138,7 +138,7 @@ Commands: `npm --prefix api ci` after the dependency change, then test and lint 
 
 ## Size
 
-- Production code: about 290 changed lines in 7 code files, moved lines counted on both sides: `todayPlan.js` ~55 (≈50 moved), `households.js` ~5 added / ~50 removed, `db/users.js` ~40, `digest/digest.js` ~45, `digest/run.js` ~65, `config.js` ~22, `server.js` ~14; plus 2 configuration files (`package.json` 1, `.env.example` ~6). New code ≈ 240 lines.
+- Production code: about 300 changed lines in 7 code files, moved lines counted on both sides: `todayPlan.js` ~55 (≈50 moved), `households.js` ~5 added / ~50 removed, `db/users.js` ~45, `digest/digest.js` ~45, `digest/run.js` ~70, `config.js` ~25, `server.js` ~14; plus 2 configuration files (`package.json` 1, `.env.example` ~6). New code ≈ 250 lines; comments in `run.js` and `db/users.js` kept short, and `dev-log.md` counts the moved lines on both sides again.
 - New runtime dependencies: `web-push` 4.0.0 (the one allowed).
 - Increment budget: within ~300 lines and 10 files after the scope v2 split; no development-time fallback.
 
@@ -151,6 +151,13 @@ Commands: `npm --prefix api ci` after the dependency change, then test and lint 
 - The unfiltered collection-group query is expected to need no composite index; the emulator does not enforce indexes, so `deploy` confirms it on the real project.
 
 ## Changes since the previous version
+
+Version 3 (critique round 2):
+
+- C1: `listPushTargets` returns `[]` for an empty collection-group result, before `getAll` (Step 2); T5 starts with `runDigest` on the empty project; the manual check watches for no error log with no subscriptions.
+- Suggestions: `loadConfig` rejects `DIGEST_SCHEDULER=on` without `FIREBASE_PROJECT_ID` (Step 5, T7); size re-estimated at ≈300 lines (the critique's ≈300–320), comments kept short.
+
+Version 2 (critique round 1):
 
 - C1 / scope v2: R1–R4 removed (`validation/push.js`, `routes/push.js`, the `app.js` mount, `savePushSubscription`, T1–T5 of v1); size rebuilt at ≈290 changed lines in 7 code files; the development-time fallback removed.
 - `loadTodayPlan` always reads the profile itself (no optional `profile` branch).

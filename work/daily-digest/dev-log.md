@@ -3,7 +3,7 @@ task: daily-digest
 artifact: dev-log
 plan_version: 3
 round: 1                 # +1 for each fix round after a review or a test report
-status: in-progress      # in-progress | done
+status: done             # in-progress | done
 ---
 
 # Development log: daily-digest
@@ -80,6 +80,8 @@ Production code, `api/src` and configuration, against the base `4433f83`:
 | `package.json`, `.env.example` | 9 | 1 | ~7 |
 
 7 code files, 9 files with the configuration. Moved lines (≈50) counted on both sides: ≈415 lines with comments and blanks, ≈365 without; counting the move once: ≈365 and ≈315. The plan estimated ≈300 on the both-sides count.
+
+Deviation from the plan: about 100 lines over the estimate, mostly comments, Prettier line breaks and the per-member `digestFor` helper in `run.js`. The user accepted it as a deviation (2026-12-10); no code was trimmed.
 
 ## Commands
 

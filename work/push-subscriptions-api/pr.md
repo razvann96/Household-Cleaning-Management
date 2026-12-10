@@ -4,7 +4,7 @@ artifact: pr
 branch: push-subscriptions-api
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/45
 ---
 
 # feat(push): store and remove push subscriptions through the API

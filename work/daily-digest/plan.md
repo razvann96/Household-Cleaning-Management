@@ -75,7 +75,7 @@ return getDb(projectId).runTransaction(async (tx) => {
 
 ### Step 3. Validation (`validation/push.js`)
 
-`PUSH_HOSTS = ["fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"]` (FCM; Mozilla autopush `updates.push.services.mozilla.com`; Apple `web.push.apple.com`; WNS `*.notify.windows.com`; per the scope's sources). `SUBSCRIPTION_ID = /^[0-9a-f]{64}$/`.
+`PUSH_HOSTS = ["fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"]` (the scope's four services: Chrome/Edge via FCM, Firefox `updates.push.services.mozilla.com`, Safari `web.push.apple.com`, WNS `*.notify.windows.com`; development checks one real endpoint per browser it can, see Risks). `SUBSCRIPTION_ID = /^[0-9a-f]{64}$/`.
 
 ```javascript
 // Exact host or a dot-prefixed suffix: "evilfcm.googleapis.com" and "fcm.googleapis.com.evil.net" fail (SEC-9).
@@ -170,6 +170,8 @@ New runtime dependency: `web-push` 4.0.0.
 | T12 | `api/test/config.test.js` | `DIGEST_SCHEDULER=on` without keys throws; with the three → `digestScheduler: true`, `push` set; unset → `false`, `push: null`; only one key set → throws | R12 | existing file, new tests |
 | — | `plan-api`, `plan-away-api`, `me`, `me-export`, `app` tests | unchanged behavior after the move and the new mount | — | existing |
 
+Isolation (TEST-4): `runDigest` reads every subscription of its project, so `digest-run.test.js` uses its own project ID `demo-digest-run` (as `catalog-empty.test.js` does) and needs no Auth user; each test creates its own members, households and subscriptions, asserts only on its own uids, and deletes its subscriptions at its end, so no later run sees them. `config.test.js` checks single fields only, so the new keys change no existing test.
+
 Commands: `npm --prefix api ci` (after the dependency change), test and lint from `AGENTS.md`. Manual, with the emulators and `DIGEST_SCHEDULER=on` plus generated keys in `api/.env`: `npm --prefix api run dev` logs `Daily digest scheduler on` and keeps running; without the keys it exits 1 with the R12 message.
 
 ## Placeholders and tech debt
@@ -184,15 +186,16 @@ Commands: `npm --prefix api ci` (after the dependency change), test and lint fro
 
 - Production code: about 335 changed lines in 10 code files: `todayPlan.js` ~50 (≈45 moved from the route), `households.js` ~5 added / ~45 removed, `db/users.js` ~65, `validation/push.js` ~32, `routes/push.js` ~40, `app.js` ~4, `digest/digest.js` ~45, `digest/run.js` ~60, `config.js` ~22, `server.js` ~14; plus 2 configuration files (`package.json` 1, `.env.example` ~8). New code ≈ 290 lines.
 - New runtime dependencies: `web-push` 4.0.0 (the one allowed).
-- Increment budget: fits after the R5 + R7 split (≈290 new lines, 10 code files). If development passes ~320 new lines, R1 (`GET /key`) moves to `daily-digest-ui`.
+- Increment budget: about 10% over the ~300 lines when the ≈45 moved lines count; ≈290 new lines and 10 code files after the R5 + R7 split. If development passes ~350 changed lines, the subscription routes (R1–R4: `routes/push.js`, `validation/push.js`, the save/delete store methods, ≈130 lines) move to `daily-digest-ui`, and the digest is tested with subscriptions written by the test.
 
 ## Risks
 
 - A send that fails after the claim loses that day's digest: accepted, at most one calm message a day; the error is logged.
 - A digest time inside quiet hours that end the next morning would never fire: belongs to `digest-quiet-hours`, recorded there.
 - A host that sleeps (free tiers) misses minutes: a later run the same day still sends (R6); a sleeping host is `deploy`'s concern.
-- Push services or hosts outside the allow-list (another browser's service) are rejected: the list is the four of the scope; adding one is a one-line change.
+- A browser whose push host is not on the list gets 400: `daily-digest-ui` tests real subscriptions; adding a host is a one-line change.
 - Endpoints are capability URLs: never logged, never returned (only the hash ID).
+- The unfiltered collection-group query is expected to need no composite index; the emulator does not enforce indexes, so `deploy` confirms it on the real project and adds one to `firestore.indexes.json` if asked.
 
 ## Changes since the previous version
 

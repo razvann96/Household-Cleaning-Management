@@ -1,3 +1,4 @@
+import { mdiFridgeOutline, mdiSilverwareForkKnife } from "@mdi/js";
 import {
   DOMWrapper,
   enableAutoUnmount,
@@ -119,6 +120,31 @@ describe("RoomView", () => {
     expect(row).toContain("Every 7 days");
     expect(row).toContain("Dec 1, 2026");
     expect(wrapper.get('[data-testid="due-badge"]').text()).toBe("Overdue");
+  });
+
+  it("shows the room-type and appliance icons, and an icon on each action button with its text", async () => {
+    mockApi();
+
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    expect(wrapper.get("h1 svg path").attributes("d")).toBe(
+      mdiSilverwareForkKnife,
+    );
+    expect(wrapper.get("h1").text()).toBe("Cooking corner");
+    expect(
+      wrapper.get('[data-testid="appliance-fridge"] svg path').attributes("d"),
+    ).toBe(mdiFridgeOutline);
+    for (const [id, text] of [
+      ["rename-room", "Rename"],
+      ["delete-room", "Delete"],
+      ["add-appliance", "Add appliance"],
+      ["add-chore", "Add chore"],
+    ]) {
+      const button = wrapper.get(`[data-testid="${id}"]`);
+      expect(button.find("svg").exists()).toBe(true);
+      expect(button.text()).toBe(text);
+    }
   });
 
   it("shows loading, not the not-found heading, on the first render and while pending", async () => {

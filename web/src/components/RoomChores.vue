@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
+import { UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 
 // The chores section of the Room page: the list, Add chore, the add/edit dialog and the delete dialog.
@@ -46,6 +47,7 @@ function openDelete(chore) {
     variant="tonal"
     min-height="44"
     class="mt-2"
+    :prepend-icon="UI_ICONS.add"
     data-testid="add-chore"
     @click="openForm()"
   >

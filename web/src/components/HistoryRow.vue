@@ -29,8 +29,16 @@ const details = computed(() => {
 </script>
 
 <template>
-  <li class="py-2" data-testid="history-row">
+  <v-card
+    tag="li"
+    variant="flat"
+    color="surface-light"
+    rounded="lg"
+    border
+    class="pa-3 mb-2"
+    data-testid="history-row"
+  >
     <div class="text-body-1">{{ completion.chore.title }}</div>
     <div class="text-body-2 text-medium-emphasis">{{ details }}</div>
-  </li>
+  </v-card>
 </template>

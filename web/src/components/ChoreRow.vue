@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { DUE_ICONS, iconOf, UI_ICONS } from "@/icons.js";
+import { DUE_ICONS, iconOf, META_ICONS, UI_ICONS } from "@/icons.js";
 // Imported, not global: ChoreRow.spec.js mounts the row without a router.
 import { RouterLink } from "vue-router";
 
@@ -57,10 +57,35 @@ const lastDone = computed(() => {
   }).format(new Date(props.chore.lastDoneAt));
   return t("rooms.chore.lastDone", { date });
 });
+
+// Each detail is its own item after an icon (R6); the key names the icon in META_ICONS.
+const meta = computed(() =>
+  [
+    {
+      key: "minutes",
+      text: t("rooms.chore.minutes", { n: props.chore.minutes }),
+    },
+    { key: "effort", text: t("rooms.chore.effort", { n: props.chore.effort }) },
+    recurrence.value && {
+      key: props.chore.recurrence.type === "once" ? "once" : "repeat",
+      text: recurrence.value,
+    },
+    { key: "lastDone", text: lastDone.value },
+    props.overview &&
+      importance.value && { key: "importance", text: importance.value },
+  ].filter(Boolean),
+);
 </script>
 
 <template>
-  <li class="py-2">
+  <v-card
+    tag="li"
+    variant="flat"
+    color="surface-light"
+    rounded="lg"
+    border
+    class="pa-3 mb-2"
+  >
     <div class="d-flex flex-wrap align-center ga-2">
       <v-icon
         :icon="iconOf('action', chore.action)"
@@ -111,22 +136,38 @@ const lastDone = computed(() => {
         </v-list>
       </v-menu>
     </div>
-    <div class="text-body-2 text-medium-emphasis">
-      {{ t("rooms.chore.minutes", { n: chore.minutes }) }} ·
-      {{ t("rooms.chore.effort", { n: chore.effort }) }}
-      <template v-if="recurrence"> · {{ recurrence }}</template>
-      · {{ lastDone }}
-      <template v-if="overview">
-        <template v-if="importance"> · {{ importance }}</template>
-        <template v-if="chore.room?.id">
-          ·
-          <RouterLink
-            :to="{ name: 'room', params: { roomId: chore.room.id } }"
-            data-testid="chore-room"
-            >{{ chore.room.name }}</RouterLink
-          >
-        </template>
-      </template>
+    <div
+      class="d-flex flex-wrap align-center gc-4 gr-1 mt-1 text-body-2 text-medium-emphasis"
+    >
+      <!-- The icons are decorative (VIcon without a click is aria-hidden); the text carries the detail. -->
+      <span
+        v-for="item in meta"
+        :key="item.key"
+        class="d-inline-flex align-center ga-1"
+        data-testid="chore-meta"
+      >
+        <v-icon :icon="META_ICONS[item.key]" size="16" />{{ item.text }}
+      </span>
+      <!-- The link is the 44px target (VUE-6); the chip inside is not a control, so none is nested (R7). -->
+      <RouterLink
+        v-if="overview && chore.room?.id"
+        :to="{ name: 'room', params: { roomId: chore.room.id } }"
+        class="room-link"
+        data-testid="chore-room"
+      >
+        <v-chip size="small" color="secondary" :prepend-icon="META_ICONS.room">
+          {{ chore.room.name }}
+        </v-chip>
+      </RouterLink>
     </div>
-  </li>
+  </v-card>
 </template>
+
+<style scoped>
+.room-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+</style>

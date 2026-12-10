@@ -72,10 +72,10 @@ button {
   cursor: pointer;
 }
 
-/* Bold text and a filled background: the active language does not rely on colour alone. */
+/* Bold text and a filled background in theme colours (R8): the active language does not rely on colour alone. */
 button[aria-pressed="true"] {
   font-weight: bold;
-  background: #1f2937;
-  color: #ffffff;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
 }
 </style>

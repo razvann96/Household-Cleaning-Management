@@ -10,8 +10,10 @@ import {
   mdiBottleTonicPlusOutline,
   mdiBroom,
   mdiBucketOutline,
+  mdiCalendarCheckOutline,
   mdiCalendarToday,
   mdiCheck,
+  mdiClockOutline,
   mdiCoffeeMakerOutline,
   mdiCupboardOutline,
   mdiCurtains,
@@ -22,15 +24,19 @@ import {
   mdiDotsVertical,
   mdiFan,
   mdiFeather,
+  mdiFlagOutline,
   mdiFridgeOutline,
   mdiHomeOutline,
   mdiInboxOutline,
   mdiKettleOutline,
+  mdiLightningBoltOutline,
   mdiMicrowave,
   mdiPencilOutline,
   mdiPlus,
   mdiPowerPlugOutline,
   mdiRadiator,
+  mdiRepeat,
+  mdiRepeatOnce,
   mdiShower,
   mdiSilverwareForkKnife,
   mdiSnowflake,
@@ -102,6 +108,17 @@ export const UI_ICONS = {
   today: mdiCalendarToday,
   empty: mdiInboxOutline,
   error: mdiAlertCircleOutline,
+};
+
+// The details of a chore row, each a short text after its icon (R6, R7).
+export const META_ICONS = {
+  minutes: mdiClockOutline,
+  effort: mdiLightningBoltOutline,
+  repeat: mdiRepeat,
+  once: mdiRepeatOnce,
+  lastDone: mdiCalendarCheckOutline,
+  importance: mdiFlagOutline,
+  room: mdiHomeOutline,
 };
 
 const MAPS = {

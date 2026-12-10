@@ -83,10 +83,12 @@ const items = [
       >
       <LanguageSwitcher class="mr-2" />
     </v-app-bar>
+    <!-- The bar's colour goes to every button, so the active one takes primary through active-color (R3). -->
     <v-bottom-navigation
       tag="nav"
       grow
       height="64"
+      bg-color="surface-light"
       data-testid="bottom-nav"
       :aria-label="t('nav.main')"
     >
@@ -94,6 +96,7 @@ const items = [
         v-for="item in items"
         :key="item.to"
         :to="item.to"
+        active-color="primary"
         class="nav-link"
       >
         <v-icon :icon="item.icon" />
@@ -105,11 +108,13 @@ const items = [
     v-else
     permanent
     width="240"
+    color="surface-light"
     tag="nav"
     data-testid="sidebar"
     :aria-label="t('nav.main')"
   >
-    <v-list nav>
+    <!-- A list item uses its colour only when active: the current page in primary (R3). -->
+    <v-list nav color="primary">
       <v-list-item
         v-for="item in items"
         :key="item.to"

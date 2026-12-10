@@ -60,7 +60,14 @@ const lastDone = computed(() => {
 </script>
 
 <template>
-  <li class="py-2">
+  <v-card
+    tag="li"
+    variant="flat"
+    color="surface-light"
+    rounded="lg"
+    border
+    class="pa-3 mb-2"
+  >
     <div class="d-flex flex-wrap align-center ga-2">
       <v-icon
         :icon="iconOf('action', chore.action)"
@@ -128,5 +135,5 @@ const lastDone = computed(() => {
         </template>
       </template>
     </div>
-  </li>
+  </v-card>
 </template>

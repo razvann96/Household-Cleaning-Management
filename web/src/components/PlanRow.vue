@@ -19,7 +19,14 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
 </script>
 
 <template>
-  <li class="py-2">
+  <v-card
+    tag="li"
+    variant="flat"
+    color="surface-light"
+    rounded="lg"
+    border
+    class="pa-3 mb-2"
+  >
     <div class="d-flex flex-wrap align-center ga-2">
       <v-icon
         :icon="iconOf('action', chore.action)"
@@ -81,5 +88,5 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
       {{ chore.room?.name }} ·
       {{ t("rooms.chore.minutes", { n: chore.minutes }) }}
     </div>
-  </li>
+  </v-card>
 </template>

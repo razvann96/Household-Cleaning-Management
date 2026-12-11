@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, get, patch } from "@/api/http.js";
 import enErrors from "@/i18n/locales/errors/en.json";
+import enMembers from "@/i18n/locales/members/en.json";
 import en from "@/i18n/locales/pages/en.json";
 import { createAppI18n } from "@/i18n";
 import { createAppVuetify } from "@/plugins/vuetify";
@@ -26,7 +27,7 @@ const text = en.pages.settings.preferences;
 // store starts as the guard leaves it: loaded, with the given profile, or in the given state.
 function mountWithLocale(
   locale,
-  { profile = { locale: "ro" }, state = "loaded" } = {},
+  { profile = { locale: "ro" }, state = "loaded", householdIds = [] } = {},
 ) {
   const empty = { render: () => null };
   const router = createRouter({
@@ -41,6 +42,7 @@ function mountWithLocale(
   const household = useHouseholdStore(pinia);
   household.profile = state === "loaded" ? profile : null;
   household.state = state;
+  household.householdIds = householdIds;
   const wrapper = mount(SettingsView, {
     global: {
       plugins: [createAppI18n(locale), createAppVuetify(), router, pinia],
@@ -112,6 +114,26 @@ describe("SettingsView", () => {
         .find('[data-testid="install-card"]')
         .exists(),
     ).toBe(true);
+  });
+
+  it("shows the members of the current household before the invites", async () => {
+    get.mockImplementation((path) =>
+      path === "/households/h1"
+        ? Promise.resolve({ members: { u1: { name: "Ana", role: "owner" } } })
+        : healthOk(path),
+    );
+    const { wrapper } = mountWithLocale("en", { householdIds: ["h1"] });
+    await flushPromises();
+
+    const members = wrapper.get('[data-testid="members"]');
+    expect(members.text()).toContain(enMembers.members.title);
+    expect(members.get('[data-testid="member-u1"]').text()).toContain("Ana");
+    const sections = wrapper
+      .findAll("section")
+      .map((s) => s.attributes("data-testid"));
+    expect(sections.indexOf("members")).toBeLessThan(
+      sections.indexOf("invites"),
+    );
   });
 
   it("shows seven available days with 30 minutes without a budget, and saves Sunday off with 07:30 in one PATCH", async () => {

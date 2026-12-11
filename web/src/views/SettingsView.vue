@@ -10,6 +10,7 @@ import BaseState from "@/components/BaseState.vue";
 import DigestSettings from "@/components/DigestSettings.vue";
 import InstallCard from "@/components/InstallCard.vue";
 import InviteLinks from "@/components/InviteLinks.vue";
+import MembersSettings from "@/components/MembersSettings.vue";
 import {
   DAYS,
   apiFieldErrors,
@@ -232,6 +233,9 @@ onMounted(async () => {
     </section>
     <section class="mb-6" data-testid="notifications">
       <DigestSettings />
+    </section>
+    <section class="mb-6" data-testid="members">
+      <MembersSettings />
     </section>
     <section class="mb-6" data-testid="invites">
       <InviteLinks />

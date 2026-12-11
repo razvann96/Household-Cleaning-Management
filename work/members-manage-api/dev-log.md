@@ -68,7 +68,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test` | 251 passed, 0 failed (5 runs; one earlier run had a file-level failure of `history-api.test.js` with no failing subtest, see Notes) |
+| test: `npm --prefix api test` | 251 passed, 0 failed in 4 of 5 runs after the new test file; the first of them failed `history-api.test.js` (see Notes) |
 | test: `npm --prefix web run test:unit -- --run` | 364 passed, 0 failed |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 
@@ -78,4 +78,5 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - The heir of a leaving owner is the first remaining ID in `memberIds`.
 - KI-household-switcher-1 is closed by this task. TD-digest-quiet-hours-F1 (the 119-character comment in `api/src/db/users.js`) was already fixed by household-switcher; task-doc-updates should close it.
 - Known limitations for task-doc-updates (plan Risks): an heir or new owner can exceed `MAX_OWNED`; a chore edit racing a removal can assign a chore to the removed uid; invites survive a transfer or leave (`createdBy` may name a former owner).
-- One full run reported `test\history-api.test.js` as failed at file level, with every subtest passing and no error printed; the next four runs passed. That file uses its own uids and households, so this looks like an emulator timing flake unrelated to the change.
+- The first full run after adding `members-api.test.js` reported `test\history-api.test.js` as failed at file level (244 tests, 243 passed): none of its 8 tests reported, so the file most likely failed in `before` or at load; no error was printed. The cause is not identified; it did not recur in the next 4 runs. The file uses its own uids and households.
+- Size: production code is 180 added and 14 removed lines in 4 files, against the plan's estimate of about 135; within the budget of 300.

@@ -75,6 +75,24 @@
         "title": "Notificări",
         "deviceSwitch": "Rezumatul zilnic pe acest dispozitiv",
         "unsupported": "Notificările au nevoie de un browser care le acceptă sau de aplicația instalată. Pe iPhone, adaugă mai întâi aplicația pe ecranul principal.",
+        "schedule": {
+          "title": "Rezumatul zilnic",
+          "digestTime": "Ora rezumatului",
+          "digestHint": "Când primești rezumatul treburilor zilei.",
+          "quietHours": "Ore de liniște",
+          "from": "De la",
+          "to": "Până la",
+          "hintLater": "Orele de liniște amână rezumatul: sosește la {time}.",
+          "hintNever": "Ora rezumatului cade în orele de liniște de după miezul nopții, așa că nu se trimite niciun rezumat. Alege o oră în afara lor.",
+          "save": "Salvează",
+          "saved": "Salvat.",
+          "saveError": "Setările rezumatului nu au putut fi salvate.",
+          "errors": {
+            "time": "Introdu o oră în forma HH:MM.",
+            "same": "„De la” și „Până la” trebuie să difere.",
+            "quietHours": "Orele de liniște nu sunt valide. Verifică „De la” și „Până la”."
+          }
+        },
         "push": {
           "denied": "Notificările sunt blocate pentru acest site. Permite-le din setările site-ului în browser, apoi încearcă din nou.",
           "unavailable": "Notificările nu pot fi pornite acum. Încearcă mai târziu.",

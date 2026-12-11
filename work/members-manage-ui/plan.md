@@ -41,8 +41,8 @@ A new Members section in Settings lists the current household's members from `GE
 A setup store shaped like `invites.js`, with `members` (`[{ uid, name, role }]`), `state` (`idle | loading | loaded | error`), `errorStatus` and `isOwner` (computed from the own row).
 
 - `load()`: with no `currentId`, the state is `idle` and nothing is sent. Otherwise it reads `GET /households/:id` and sets `members = toMemberList(answer.members)`. A failure sets `error` and the status.
-- `toMemberList` (module-private, pure, JS-8): `Object.entries` mapped to `{ uid, name, role }`, sorted owner first, then by `name.localeCompare`.
-- `remove(uid)`: `del` on the member path, then filters the row out. An `ApiError` propagates and the list stays unchanged (R7).
+- `toMemberList` (module-private, pure, JS-8): `Object.entries` mapped to `{ uid, name, role }`, sorted owner first, then by `(name ?? "").localeCompare` (a name may be null, KI-auth-web-google-1; the row then shows it empty, like the assignee list in `ChoreFormDialog`).
+- `remove(uid)`: `del` on the member path, then filters the row out and calls `useChoresStore().reset()`. The API moved B's chores to the pool, and the chores store keeps its list and assignee choices across visits; `reset()` sets `state` to `idle`, so the next visit reloads, as after a switch. An `ApiError` propagates and the list stays unchanged (R7).
 - `transfer(uid)`: `patch` with `{ ownerId: uid }`, then takes `members` from the answer. It then calls `useInvitesStore().load()` and `useHouseholdStore().loadHouseholds()`, so the invites section and the switcher's role labels stop showing A as owner (R3).
 - `leave()`: `del` on the member path with the own uid, and nothing else. The caller then runs `exitHousehold`.
 
@@ -82,29 +82,26 @@ async function dropHousehold(id) {
 
 ```javascript
 // After the user leaves the current household: the same steps as a switch (HouseholdSwitcher).
-// TODO(TD-members-manage-ui-1): also run when the API answers 403 "Not a member…" (scope R8).
+// TODO(TD-members-manage-ui-1): also run on the API's 403 "Not a member…" (scope R8); that
+// caller may already be on Today, so it adds plan.load() there and a forced replace.
 export async function exitHousehold(router, householdId) {
-  const household = useHouseholdStore();
-  await household.dropHousehold(householdId);
+  await useHouseholdStore().dropHousehold(householdId);
   useRoomsStore().reset();
   useChoresStore().reset();
-  // On Today with a household left, the page stays mounted, so its plan is loaded here.
-  if (router.currentRoute.value.name === "today" && household.currentId) {
-    await usePlanStore().load();
-    return;
-  }
-  // force: from Today with none left, the guard must still run and send the user to onboarding.
-  await router.replace({ name: "today", force: true });
+  // The guard sends a user with no household left to onboarding.
+  await router.replace({ name: "today" });
 }
 ```
 
-Leave starts from Settings, so the second branch is the one that runs today. The first branch is there for the follow-up. `HouseholdSwitcher` is not refactored to use this function: that is outside this task's budget.
+Leave starts from Settings, so a plain replace runs the guard. `HouseholdSwitcher` is not refactored to use this function: that is outside this task's budget.
 
 ### Step 4. `MembersSettings.vue`
 
 - `onMounted(members.load)`. While loading: `BaseState type="loading"`. On error: `BaseState` with `reasonOfStatus(members.errorStatus)` and a retry button (R7), as in `InviteLinks`.
 - A `v-list` with one row per member. Each row shows the name, a chip `members.role.owner` or `members.role.member`, and a `members.you` chip on the own row (R1). `data-testid="member-<uid>"`.
 - On other members' rows, when `members.isOwner`: the buttons Make owner (`transfer-<uid>`) and Remove (`remove-<uid>`, `color="error"`). Both are tonal, at least 44 px (VUE-6). A member gets no row actions (R2).
+- Row layout (VUE-6): a flex row with `flex-wrap`. The name and the chips sit on the first line, and the actions wrap to their own line below on a 360 px screen. From 600 px everything stays on one line, with the actions at the end.
+- With `members.state === "idle"` (no current household) the section shows nothing, as `InviteLinks` does.
 - Below the list: Leave (`leave`). It is `disabled` when `members.members.length === 1`, with the note `members.leave.soleNote` (R6).
 - `action = ref(null)` holds `{ kind, member }`. A click sets it and opens `MemberActionDialog`. A row's action uses that row's member; Leave uses the own row.
 
@@ -115,8 +112,8 @@ Leave starts from Settings, so the second branch is the one that runs today. The
 - For an owner's Leave, the text comes from `leaveMessageOf` (see Interfaces).
 - `confirm()`: guard on `pending`. Then:
   - remove or transfer: await the store action, then close (R2, R3);
-  - leave: `const id = household.currentId; await members.leave(); await exitHousehold(router, id);` (R4).
-- A failure sets `message = failureMessage("members.<kind>.error", error)`, shown with `BaseState` inside the dialog. The dialog stays open and the list stays unchanged (R7).
+  - leave: `const id = household.currentId; await members.leave();` inside the `try`. Then, outside the `catch`, `await exitHousehold(router, id)` (R4). After a 204 the user has left, so a failed navigation is never reported as a failed Leave.
+- A failure of the request sets `message = failureMessage("members.<kind>.error", error)`, shown with `BaseState` inside the dialog. The dialog stays open and the list stays unchanged (R7).
 
 ### Step 6. Settings and translations
 
@@ -133,10 +130,10 @@ UI: Settings → Members.
 | Make owner | owner, another row | `PATCH /api/households/:id { ownerId }` | the roles swap; A's actions disappear; invites and switcher reload |
 | Leave | anyone, 2+ members | `DELETE …/members/<own uid>` | `exitHousehold`: Today of the remaining household, or onboarding |
 
-Heir text (R5, fallback): Firestore returns `members` as a protobuf map, whose key order is undefined (https://protobuf.dev/programming-guides/proto3/#maps), and `memberIds` is not exposed (API-9). So the dialog names the heir only when exactly one other member exists. Otherwise it says the ownership passes to "the member who has been in the household the longest" (true by construction: the heir is the first other entry of `memberIds`, which is in join order).
+Heir text (R5, fallback): Firestore returns `members` as a protobuf map, whose key order is undefined (https://protobuf.dev/programming-guides/proto3/#maps), and `memberIds` is not exposed (API-9). So the dialog names the heir only when exactly one other member exists. Otherwise it says the ownership passes to "the member who has been in the household the longest". That holds because the heir is the first other entry of `memberIds`, and creating a household and accepting an invite both add the uid with `arrayUnion` (`addMemberInTransaction`), so the array is in join order.
 
 ```javascript
-// Pure; exported from the dialog's <script> module block for the test, or from members.js.
+// A private computed in the dialog over members.members and the own uid; T10 covers it.
 function leaveMessageOf(members, ownUid) {
   const own = members.find((m) => m.uid === ownUid);
   if (own?.role !== "owner") return { key: "members.leave.message" };
@@ -159,9 +156,9 @@ No data model or API change, and no new dependency.
 | T2 | same | `remove` sends `DELETE` with an encoded uid and drops the row; a rejected `del` keeps the list and rejects | R2, R7 | new |
 | T3 | same | `transfer` sends `PATCH { ownerId }`, takes the answered roles and reloads invites and households | R3 | new |
 | T4 | `web/src/stores/__tests__/household.spec.js` | `dropHousehold` applies `GET /me` and `currentId` changes; a failed `GET /me` still drops the ID, and `state` stays `loaded` | R4 | new cases |
-| T5 | `web/src/__tests__/householdExit.spec.js` | resets rooms and chores, replaces to Today (forced); with no household left it lands on onboarding through the real `authGuard` | R4 | new |
+| T5 | `web/src/__tests__/householdExit.spec.js` | resets rooms and chores and lands on Today; with no household left it lands on onboarding through the real `authGuard` (the store loaded through `ensureLoaded` with a mocked `GET /me`, not by setting `state`) | R4 | new |
 | T6 | `web/src/components/__tests__/MembersSettings.spec.js` | owner A sees both rows with Owner and You; member B sees no Remove or Make owner | R1, R2 | new |
-| T7 | same | owner confirms Remove on B: `del` called, row gone; a 409 or network failure shows the reason in the dialog and keeps the row | R2, R7 | new |
+| T7 | same | owner confirms Remove on B: `del` called, row gone, chores store reset; a 409 or network failure shows the reason in the dialog and keeps the row | R2, R7 | new |
 | T8 | same | owner confirms Make owner: B shows Owner, A's row actions disappear | R3 | new |
 | T9 | same | member confirms Leave: `del` with own uid, then `exitHousehold` called with the household ID (mocked) | R4 | new |
 | T10 | same | owner with one other member: the dialog names them; with two others: the "longest" text | R5 | new |
@@ -179,7 +176,7 @@ Commands: `npm --prefix web run test:unit -- --run`, then `npm --prefix web run 
 
 ## Size
 
-- Production code: about 315 changed lines in 6 files (store 70, `dropHousehold` 20, `householdExit.js` 25, `MembersSettings.vue` 105, `MemberActionDialog.vue` 90, Settings 5), plus about 35 lines of translations per language. New runtime dependencies: none.
+- Production code: about 310 changed lines in 6 files (store 72, `dropHousehold` 20, `householdExit.js` 18, `MembersSettings.vue` 105, `MemberActionDialog.vue` 90, Settings 5), plus about 35 lines of translations per language. New runtime dependencies: none.
 - Increment budget: fits "about 300" at its upper edge, like invites-ui (320). With R8 it would not fit (about 360 lines, 8 files), so R8 is split off, as the scope foresees.
 
 ## Risks

@@ -319,6 +319,40 @@ describe("TodayView", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("shows no Done error when the household changed during the request, as in a removal exit (F3)", async () => {
+    get.mockResolvedValue(PLAN);
+    const wrapper = await mountToday();
+    const household = useHouseholdStore();
+    household.householdIds = ["h2", "h1"];
+    // The real order: the error hook's dropHousehold changes currentId inside send(), before the throw.
+    post.mockImplementation(async () => {
+      household.householdIds = household.householdIds.filter(
+        (id) => id !== "h1",
+      );
+      throw new ApiError(403, "Not a member of this household");
+    });
+
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+
+    expect(household.currentId).toBe("h2");
+    expect(messageText(wrapper)).toBeNull();
+  });
+
+  it("drops a shown Done error when the current household changes later, as after a switch", async () => {
+    get.mockResolvedValue(PLAN);
+    post.mockRejectedValue(new ApiError(500, "Internal Server Error"));
+    const wrapper = await mountToday();
+    const household = useHouseholdStore();
+
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+    expect(messageText(wrapper)).not.toBeNull();
+
+    household.householdIds = ["h1", "h2"]; // currentId falls back to the newest, h2
+    await flushPromises();
+
+    expect(messageText(wrapper)).toBeNull();
+  });
+
   it("says why a Done failed: no response shows the network reason", async () => {
     get.mockResolvedValue(PLAN);
     post.mockRejectedValue(new ApiError(0, "Network request failed"));

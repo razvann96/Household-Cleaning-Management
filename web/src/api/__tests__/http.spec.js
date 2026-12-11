@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, del, getBlob, patch, put, request } from "../http.js";
+import {
+  ApiError,
+  del,
+  getBlob,
+  onApiError,
+  patch,
+  put,
+  request,
+} from "../http.js";
 
 // No real Firebase (TEST-5): each test sets the signed-in user, or none.
 const fakeAuth = { currentUser: null };
@@ -153,5 +161,21 @@ describe("photo bytes", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(404);
     expect(error.message).toBe("Photo not found");
+  });
+
+  it("passes an error answer and its path to a listener, then rejects with the same error; not after the unsubscribe", async () => {
+    stubFetch(async () =>
+      Response.json({ error: "Not a member" }, { status: 403 }),
+    );
+    const listener = vi.fn();
+    const unsubscribe = onApiError(listener);
+
+    const error = await request("GET", "/households/h1").catch((c) => c);
+    unsubscribe();
+    await request("GET", "/households/h1").catch(() => {});
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(403);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(error, "/households/h1");
   });
 });

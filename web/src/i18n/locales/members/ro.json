@@ -8,21 +8,22 @@
     },
     "loadError": "Membrii nu au putut fi încărcați.",
     "retry": "Încearcă din nou",
+    "removedNotice": "Nu mai faci parte din gospodăria pe care o vedeai.",
     "cancel": "Renunță",
     "remove": {
       "action": "Elimină",
-      "label": "Elimină pe {name}",
-      "title": "Elimini pe {name}?",
+      "label": "Elimină membrul {name}",
+      "title": "Elimini membrul {name}?",
       "message": "{name} nu va mai vedea această gospodărie. Treburile sale devin treburi comune.",
       "confirm": "Elimină",
       "error": "Membrul nu a putut fi eliminat."
     },
     "transfer": {
-      "action": "Fă-l proprietar",
-      "label": "Fă-l pe {name} proprietar",
-      "title": "Îl faci pe {name} proprietar?",
+      "action": "Predă proprietatea",
+      "label": "Predă proprietatea lui {name}",
+      "title": "Predai proprietatea lui {name}?",
       "message": "{name} devine proprietar, iar tu devii membru. Doar proprietarul poate invita, elimina membri și preda proprietatea.",
-      "confirm": "Fă-l proprietar",
+      "confirm": "Predă proprietatea",
       "error": "Proprietatea nu a putut fi predată."
     },
     "leave": {

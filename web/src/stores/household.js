@@ -21,6 +21,7 @@ export const useHouseholdStore = defineStore("household", () => {
   const profile = ref(null); // { locale, timeBudget?, digestTime?, away?, theme? } of the loaded profile
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null); // the ApiError status of a failed load; null for any other failure
+  const removedNotice = ref(false); // the user was removed from the household they were viewing
   let loadedFor = null; // the uid whose profile is loaded; stores outlive sign-out (KI-auth-web-google-3)
   let pending = null; // a switch to another uid mid-load reuses it; unlikely, and the next call reloads
 
@@ -132,6 +133,15 @@ export const useHouseholdStore = defineStore("household", () => {
     }
   }
 
+  // The app-level notice after a removal (removed-member-redirect R3); closed by the snackbar.
+  function showRemovedNotice() {
+    removedNotice.value = true;
+  }
+
+  function clearRemovedNotice() {
+    removedNotice.value = false;
+  }
+
   // At sign-out: the next ensureLoaded reloads even for the same uid, so each sign-in reads the
   // current profile and applies its language. The data stays until then (no flash).
   function forget() {
@@ -152,6 +162,9 @@ export const useHouseholdStore = defineStore("household", () => {
     select,
     updateProfile,
     dropHousehold,
+    removedNotice,
+    showRemovedNotice,
+    clearRemovedNotice,
     forget,
   };
 });

@@ -8,7 +8,7 @@ import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { ApiError, del, get, patch } from "@/api/http.js";
-import { exitHousehold } from "@/householdExit.js";
+import { exitHousehold, exitRemoved } from "@/householdExit.js";
 import { createAppI18n } from "@/i18n";
 import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/members/en.json";
@@ -24,7 +24,10 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   patch: vi.fn(),
   del: vi.fn(),
 }));
-vi.mock("@/householdExit.js", () => ({ exitHousehold: vi.fn() }));
+vi.mock("@/householdExit.js", () => ({
+  exitHousehold: vi.fn(),
+  exitRemoved: vi.fn(),
+}));
 
 const text = en.members;
 const OWNER_AND_MEMBER = {
@@ -163,6 +166,47 @@ describe("MembersSettings", () => {
 
     expect(del).toHaveBeenCalledWith("/households/h1/members/u2");
     expect(exitHousehold).toHaveBeenCalledWith(expect.anything(), "h1");
+  });
+
+  it.each([
+    [403, "Not a member of this household"],
+    [404, "Member not found"],
+  ])(
+    "on a Leave answering %i, closes without an error and joins the removal exit",
+    async (status, error) => {
+      del.mockRejectedValue(new ApiError(status, error));
+      const { wrapper } = await mountAs("u2");
+
+      await confirmAction(wrapper, "leave");
+
+      expect(
+        document.body.querySelector('[data-testid="member-action-error"]'),
+      ).toBeNull();
+      expect(exitRemoved).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        "h1",
+      );
+      expect(exitHousehold).not.toHaveBeenCalled();
+      expect(inBody('[data-testid="confirm-member-action"]').isVisible()).toBe(
+        false,
+      );
+    },
+  );
+
+  it("on a Leave that fails otherwise, shows the reason and stays in the household", async () => {
+    del.mockRejectedValue(new ApiError(500, "Internal error"));
+    const { wrapper } = await mountAs("u2");
+
+    await confirmAction(wrapper, "leave");
+
+    expect(inBody('[data-testid="member-action-error"]').text()).toBe(
+      `${text.leave.error} ${enErrors.errors.server}`,
+    );
+    expect(inBody('[data-testid="confirm-member-action"]').isVisible()).toBe(
+      true,
+    );
+    expect(exitHousehold).not.toHaveBeenCalled();
+    expect(exitRemoved).not.toHaveBeenCalled();
   });
 
   it("names the heir to an owner with one other member, else the longest-standing member", async () => {

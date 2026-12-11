@@ -65,11 +65,16 @@ const events = computed(() => {
   return eventsOf(mine.value ? mineOnly(answer, auth.user?.uid) : answer);
 });
 
-// A clamped month still draws its whole first and last weeks: a day outside the window opens the
-// window's nearest day, so the day view never asks for a range the API refuses (R3).
-function openDay(day) {
+// Every focus change goes through here. A month step lands on the 1st and a clamped month still
+// draws whole weeks, so the day can be outside the window; a later switch to the week or the day
+// would then ask for a range the API refuses (R3). The window's nearest day is used instead.
+function moveTo(day) {
   const { min, max } = limits.value;
   focus.value = day < min ? min : day > max ? max : day;
+}
+
+function openDay(day) {
+  moveTo(day);
   view.value = "day";
 }
 
@@ -90,9 +95,9 @@ const KIND_ICONS = {
       :title="title"
       :at-start="atStart"
       :at-end="atEnd"
-      @prev="focus = stepFocus(view, focus, -1)"
-      @today="focus = today"
-      @next="focus = stepFocus(view, focus, 1)"
+      @prev="moveTo(stepFocus(view, focus, -1))"
+      @today="moveTo(today)"
+      @next="moveTo(stepFocus(view, focus, 1))"
     />
     <BaseState v-if="loading" type="loading" />
     <template v-else-if="calendar.state === 'error'">
@@ -113,7 +118,8 @@ const KIND_ICONS = {
       />
       <!-- interval-count as a static string: a bound 0 falls back to 24 hourly rows (R2). -->
       <v-calendar
-        v-model="focus"
+        :model-value="focus"
+        @update:model-value="moveTo"
         :type="view"
         :events="events"
         :first-day-of-week="firstWeekday"

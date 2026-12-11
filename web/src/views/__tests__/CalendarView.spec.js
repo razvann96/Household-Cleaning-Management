@@ -161,6 +161,19 @@ describe("CalendarView", () => {
     ).toBeDefined();
   });
 
+  it("keeps the focused day inside the window, so a view switch at the start never asks for an empty range (R3)", async () => {
+    answerWith();
+    const wrapper = await mountCalendar();
+    for (let step = 0; step < 12; step += 1) {
+      await click(wrapper, "calendar-prev");
+    }
+
+    await click(wrapper, "calendar-view-week");
+
+    // Monday first; the window starts at today - 364 = 2025-12-12.
+    expect(requested()).toBe("from=2025-12-12&to=2025-12-14");
+  });
+
   it("marks each entry's kind and gives the done one its check icon (T9)", async () => {
     answerWith();
 

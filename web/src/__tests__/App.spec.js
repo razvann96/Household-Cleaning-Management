@@ -291,6 +291,9 @@ describe("App shell", () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="sidebar"]').exists()).toBe(false);
     expect(wrapper.get("h1").text()).toBe(roAuth.auth.title);
+    // A sign-out the user asked for: no page to return to and no ended-session notice (R6).
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(wrapper.find('[data-testid="session-ended"]').exists()).toBe(false);
   });
 
   it("keeps the user on the page and shows a translated message when signing out fails", async () => {

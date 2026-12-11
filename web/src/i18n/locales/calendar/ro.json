@@ -1,0 +1,20 @@
+{
+  "calendar": {
+    "title": "Calendar",
+    "open": "Calendar",
+    "views": {
+      "label": "Vizualizare",
+      "month": "Lună",
+      "week": "Săptămână",
+      "day": "Zi"
+    },
+    "prev": "Perioada anterioară",
+    "next": "Perioada următoare",
+    "today": "Azi",
+    "openDay": "Deschide ziua {day}",
+    "mine": "Doar ale mele",
+    "empty": "Nimic de făcut sau notat în această perioadă.",
+    "error": "Calendarul nu a putut fi încărcat.",
+    "retry": "Încearcă din nou"
+  }
+}

@@ -6,9 +6,11 @@ import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { get } from "@/api/http.js";
 import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
+import enCalendar from "@/i18n/locales/calendar/en.json";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
 import roErrors from "@/i18n/locales/errors/ro.json";
+import roCalendar from "@/i18n/locales/calendar/ro.json";
 import roNav from "@/i18n/locales/nav/ro.json";
 import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
@@ -101,10 +103,10 @@ describe("App shell", () => {
     expect(wrapper.find("main").exists()).toBe(true);
   });
 
-  it("shows a sidebar with the five links on a wide screen, and no bottom navigation", async () => {
+  it("shows a sidebar with the six links on a wide screen, and no bottom navigation", async () => {
     const wrapper = await mountApp("/", 1280);
 
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(6);
     expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(false);
   });
 
@@ -155,7 +157,7 @@ describe("App shell", () => {
     expect(wrapper.get("h1").text()).toBe(roPages.pages.notFound.title);
     expect(wrapper.text()).toContain(roPages.pages.notFound.message);
     expect(wrapper.find('main a[href="/"]').exists()).toBe(true);
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(6);
   });
 
   it("switches the navigation, the page title and the html lang between Romanian and English", async () => {
@@ -166,6 +168,7 @@ describe("App shell", () => {
       roNav.nav.today,
       roNav.nav.rooms,
       roNav.nav.chores,
+      roCalendar.calendar.title,
       roNav.nav.history,
       roNav.nav.settings,
     ]);
@@ -176,6 +179,7 @@ describe("App shell", () => {
       enNav.nav.today,
       enNav.nav.rooms,
       enNav.nav.chores,
+      enCalendar.calendar.title,
       enNav.nav.history,
       enNav.nav.settings,
     ]);
@@ -201,6 +205,7 @@ describe("App shell", () => {
       enNav.nav.today,
       enNav.nav.rooms,
       enNav.nav.chores,
+      enCalendar.calendar.title,
       enNav.nav.history,
       enNav.nav.settings,
     ]);
@@ -299,7 +304,7 @@ describe("App shell", () => {
       `${roOnboarding.onboarding.profileError} ${roErrors.errors.server}`,
     );
     expect(wrapper.find("h1").exists()).toBe(false);
-    expect(navLinks(wrapper, "sidebar")).toHaveLength(5);
+    expect(navLinks(wrapper, "sidebar")).toHaveLength(6);
 
     await wrapper.get('[data-testid="profile-retry"]').trigger("click");
     await flushPromises();

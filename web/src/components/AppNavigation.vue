@@ -52,6 +52,13 @@ const items = [
     label: "nav.chores",
     icon: svgIcon("M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"),
   },
+  // calendar; desktop only: the bottom navigation keeps five items on a phone (R8)
+  {
+    to: "/calendar",
+    label: "calendar.title",
+    icon: svgIcon("M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"),
+    desktopOnly: true,
+  },
   // clock
   {
     to: "/history",
@@ -67,6 +74,7 @@ const items = [
     ),
   },
 ];
+const phoneItems = items.filter((item) => !item.desktopOnly);
 </script>
 
 <template>
@@ -93,7 +101,7 @@ const items = [
       :aria-label="t('nav.main')"
     >
       <v-btn
-        v-for="item in items"
+        v-for="item in phoneItems"
         :key="item.to"
         :to="item.to"
         active-color="primary"

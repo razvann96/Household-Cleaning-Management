@@ -2,7 +2,7 @@
 task: removed-member-redirect
 artifact: dev-log
 plan_version: 1
-round: 2                 # +1 for each fix round after a review or a test report
+round: 3                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -68,21 +68,30 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `7c9eca7` fix(removed-member-redirect): clear the Today message when the household changes
 - Changes: `web/src/views/TodayView.vue`: a `watch` on `household.currentId` sets `message` to `null`. `web/src/views/__tests__/TodayView.spec.js`: one test.
-- Decisions: clear on the household change rather than skip the 403 in `onRecord`'s `catch`: it also covers the other sources of `message` (the room check-off, the Undo error of `TodayNotice`) and a household switch, where an action's error belongs to the household left. The `catch` sets the message as soon as the request fails; `currentId` changes only after `dropHousehold`'s `GET /me`, so the watcher runs after it.
+- Decisions: clear on the household change: it also covers the other sources of `message` (the room check-off, the Undo error of `TodayNotice`) and a household switch, where an action's error belongs to the household left. Correction (round 3, review F3): the claim "`currentId` changes only after `dropHousehold`'s `GET /me`" was wrong. `dropHousehold`'s synchronous `filter` changes `currentId` inside `send()`, before the `throw`, so the watcher ran before the `catch` and F1 was not fixed; see Increment 8.
 - Tests: a Done answering the `NOT_MEMBER` 403 shows the error; after `householdIds` becomes `["h2"]` (what `dropHousehold` leaves) the alert is gone. The test fails without the fix.
 - Review focus: the order of the `catch` and the `currentId` change (above); the watcher also clears an error on a plain switch from the switcher, which is wanted.
 - Deviation from the plan: one more production file (`TodayView.vue`, 11 lines); 6 code files in all, within the budget.
+
+## Increment 8: review finding F3 (round 3)
+
+- Commit: `ef0cc30` fix(removed-member-redirect): skip a Done error when the household changed during the request
+- Changes: `web/src/views/TodayView.vue`: `onRecord` notes `household.currentId` before the request; the `catch` returns without a message when it changed; the watcher's comment now names only messages already shown. `web/src/views/__tests__/TodayView.spec.js`: Increment 7's test rewritten in the real order, plus one test for the watcher.
+- Decisions: keep the watcher: it still clears a message shown before a later change (a switch from the switcher, or the room check-off and Undo messages), which the `catch` check does not cover. The check skips every error of a request whose household changed meanwhile, including a 409 or a 500 during a plain switch: those also belong to the household left.
+- Tests: F3: with `["h2", "h1"]`, the `post` mock filters `h1` out and then rejects with the `NOT_MEMBER` 403, as the hook does; `currentId` is `h2` and no alert is shown. It failed before the fix. Watcher: a Done 500 shows the error; after `householdIds` becomes `["h1", "h2"]` the alert is gone.
+- Review focus: the order: the `catch` reads `currentId` after `dropHousehold`'s synchronous `filter`, so the check holds even though `GET /me` is still running.
+- Deviation from the plan: none beyond Increment 7's (the same file).
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 251 passed, 0 failed; web 389 passed, 0 failed (round 2) |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (round 2) |
-| build: `npm --prefix web run build` | built (round 2) |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | web 390 passed, 0 failed (round 3); api not rerun: no change in `api/` since round 2 (251 passed) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (round 3) |
+| build: `npm --prefix web run build` | built (round 3) |
 
 ## Notes for testing
 
-- Production code: 94 insertions and 7 deletions in 5 code files, plus about 8 lines in the two locale files; no dependency.
+- Production code: 111 insertions and 8 deletions in 6 code files, plus about 8 lines in the two locale files; no dependency.
 - Manual check as in the plan (emulators, two browsers; A owner, B member of H, B also in H2). The live Leave of a removed member answers 403, so the 404 branch is unit-tested only (T7).
 - TD-members-manage-ui-1, -F1 and -F2 are closed in code and tests; `docs/TECH_DEBT.md` is left to task-doc-updates.

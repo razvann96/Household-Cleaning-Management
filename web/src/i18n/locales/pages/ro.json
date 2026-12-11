@@ -56,6 +56,21 @@
           "timeBudget": "Bugetul de timp nu este valid. Verifică fiecare zi."
         }
       },
+      "appearance": {
+        "title": "Aspect",
+        "palette": "Paletă de culori",
+        "mode": "Mod",
+        "palettes": {
+          "teal": "Turcoaz",
+          "sage": "Salvie",
+          "lavender": "Lavandă"
+        },
+        "modes": {
+          "light": "Luminos",
+          "dark": "Întunecat",
+          "system": "Ca dispozitivul"
+        }
+      },
       "notifications": {
         "title": "Notificări",
         "deviceSwitch": "Rezumatul zilnic pe acest dispozitiv",

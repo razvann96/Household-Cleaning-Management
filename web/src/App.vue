@@ -2,18 +2,22 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterView, useRoute, useRouter } from "vue-router";
+import { useTheme } from "vuetify";
 import { reasonOfStatus } from "@/apiErrors.js";
 import AppNavigation from "@/components/AppNavigation.vue";
 import BaseState from "@/components/BaseState.vue";
 import UpdateSnackbar from "@/components/UpdateSnackbar.vue";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
+import { applyTheme } from "@/plugins/vuetify.js";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useInstallStore } from "@/stores/install.js";
+import { DEFAULT_THEME } from "@/theme.js";
 
 const { t, locale } = useI18n();
 const auth = useAuthStore();
 const household = useHouseholdStore();
+const vuetifyTheme = useTheme();
 const route = useRoute();
 const router = useRouter();
 // At app start: the browser fires beforeinstallprompt once, often before a page shows the card.
@@ -26,13 +30,15 @@ const profileFailed = ref(false);
 
 // The profile's language wins at every sign-in (R8). A sign-out (the button, an expired session,
 // another tab) makes the next sign-in reload the profile, even as the same user, and each load
-// that ends "loaded" applies its language. A save never changes state, so it never lands here.
+// that ends "loaded" applies its language and its theme (ui-themes R4); a sign-out brings back the
+// default theme for the sign-in page. A save never changes state, so it never lands here.
 // sync: forget() has run before any sign-in that follows; not immediate, as nothing is loaded yet.
 watch(
   () => auth.user?.uid,
   (uid) => {
     if (!uid) {
       household.forget();
+      applyTheme(vuetifyTheme, DEFAULT_THEME);
     }
   },
   { flush: "sync" },
@@ -48,6 +54,7 @@ watch(
       if (SUPPORTED_LOCALES.includes(code) && code !== locale.value) {
         setLocale(locale, code); // over this browser's saved choice
       }
+      applyTheme(vuetifyTheme, household.profile?.theme); // none: the default
     }
   },
   { immediate: true },

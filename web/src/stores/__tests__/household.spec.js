@@ -69,12 +69,17 @@ describe("household store", () => {
       householdIds: ["h1"],
       locale: "ro",
       timeBudget: budget,
+      theme: { palette: "sage", mode: "dark" },
       email: "ana@example.com",
     });
     const store = useHouseholdStore();
     await store.ensureLoaded("u1");
 
-    expect(store.profile).toEqual({ locale: "ro", timeBudget: budget });
+    expect(store.profile).toEqual({
+      locale: "ro",
+      timeBudget: budget,
+      theme: { palette: "sage", mode: "dark" },
+    });
 
     patch.mockResolvedValue({
       id: "u1",
@@ -82,6 +87,7 @@ describe("household store", () => {
       locale: "ro",
       timeBudget: budget,
       digestTime: "07:30",
+      theme: { palette: "lavender", mode: "light" },
     });
     await store.updateProfile({ digestTime: "07:30" });
 
@@ -90,6 +96,7 @@ describe("household store", () => {
       locale: "ro",
       timeBudget: budget,
       digestTime: "07:30",
+      theme: { palette: "lavender", mode: "light" },
     });
 
     patch.mockRejectedValue(new ApiError(500, "boom"));

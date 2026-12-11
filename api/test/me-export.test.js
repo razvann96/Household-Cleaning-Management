@@ -77,6 +77,7 @@ async function seed() {
     },
     digestTime: "08:00",
     away: { from: "2026-12-20", to: "2026-12-27" },
+    theme: { palette: "sage", mode: "dark" },
     createdAt: new Date("2026-11-01T10:00:00Z"),
   });
   for (const uid of [B, C]) {
@@ -201,6 +202,7 @@ test("GET /api/me/export answers the caller's data as a JSON download (R1)", asy
   assert.ok(body.profile.timeBudget);
   assert.equal(body.profile.digestTime, "08:00");
   assert.ok(body.profile.away);
+  assert.deepEqual(body.profile.theme, { palette: "sage", mode: "dark" });
   assert.deepEqual(
     body.households.map(({ id, name, timezone, role }) => ({
       id,

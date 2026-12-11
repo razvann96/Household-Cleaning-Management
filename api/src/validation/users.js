@@ -8,6 +8,9 @@ const MAX_MINUTES = 600;
 const DIGEST_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_AWAY_DAYS = 90; // the longest period, both ends included
 const MAX_AWAY_AHEAD = 365; // days from today to the latest start
+// The names of web/src/theme.js; the API cannot import the web module.
+const PALETTES = ["teal", "sage", "lavender"];
+const MODES = ["light", "dark", "system"];
 
 // All seven days, whole minutes in range; a rebuilt object in fixed key order, never the input (SEC-9).
 function checkTimeBudget(input) {
@@ -83,22 +86,41 @@ function checkQuietHours(input) {
   return valid ? { value: { from, to } } : { error };
 }
 
+// Exactly { palette, mode }, both known names; a rebuilt object, never the input (SEC-9).
+function checkTheme(input) {
+  const error = `Give palette (${PALETTES.join(", ")}) and mode (${MODES.join(", ")})`;
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    return { error };
+  }
+  const { palette, mode } = input;
+  // includes on a non-string is false, so no type check is needed before it.
+  const valid =
+    Object.keys(input).length === 2 &&
+    Object.hasOwn(input, "palette") &&
+    Object.hasOwn(input, "mode") &&
+    PALETTES.includes(palette) &&
+    MODES.includes(mode);
+  return valid ? { value: { palette, mode } } : { error };
+}
+
 // The patchable profile fields, any non-empty subset; unknown fields are dropped (API-5).
-// null is an error on every field except away and quietHours, where it clears them.
+// null is an error on every field except away and quietHours, where it clears them; the theme is not clearable.
 export function parsePatchMeBody(body, { today }) {
-  const { timeBudget, locale, digestTime, away, quietHours } = body ?? {};
+  const { timeBudget, locale, digestTime, away, quietHours, theme } =
+    body ?? {};
   const parsed = collect({
     timeBudget: timeBudget === undefined ? {} : checkTimeBudget(timeBudget),
     locale: checkLocale(locale), // undefined passes and is dropped by collect
     digestTime: digestTime === undefined ? {} : checkDigestTime(digestTime),
     away: away === undefined ? {} : checkAway(away, today),
     quietHours: quietHours === undefined ? {} : checkQuietHours(quietHours),
+    theme: theme === undefined ? {} : checkTheme(theme),
   });
   // Nothing valid left (an empty body or only unknown fields): nothing to write (API-5).
   if (parsed.value && Object.keys(parsed.value).length === 0) {
     return {
       fields: {
-        body: "Give timeBudget, locale, digestTime, away or quietHours",
+        body: "Give timeBudget, locale, digestTime, away, quietHours or theme",
       },
     };
   }

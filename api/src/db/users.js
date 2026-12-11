@@ -12,9 +12,10 @@ const CLEARABLE = ["away", "quietHours"];
 
 const pickAway = ({ from, to }) => ({ from, to });
 const pickQuietHours = ({ from, to }) => ({ from, to });
+const pickTheme = ({ palette, mode }) => ({ palette, mode });
 
 // Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget, digestTime,
-// away and quietHours are optional and left out when unset.
+// away, quietHours and theme are optional and left out when unset.
 function toProfile(
   id,
   {
@@ -26,6 +27,7 @@ function toProfile(
     digestTime,
     away,
     quietHours,
+    theme,
   },
 ) {
   return {
@@ -38,6 +40,7 @@ function toProfile(
     ...(digestTime && { digestTime }),
     ...(away && { away: pickAway(away) }),
     ...(quietHours && { quietHours: pickQuietHours(quietHours) }),
+    ...(theme && { theme: pickTheme(theme) }),
   };
 }
 

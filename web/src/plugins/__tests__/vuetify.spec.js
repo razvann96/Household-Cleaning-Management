@@ -3,7 +3,8 @@ import { nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VDatePicker } from "vuetify/components";
 import { createAppI18n } from "@/i18n";
-import { createAppVuetify } from "@/plugins/vuetify";
+import { applyTheme, createAppVuetify } from "@/plugins/vuetify";
+import { PALETTES } from "@/theme.js";
 
 // WCAG 2 contrast. Accepts "#RGB" and "#RRGGBB": Vuetify's computed on-* colours are "#FFF" and "#000".
 function rgbOf(hex) {
@@ -29,9 +30,15 @@ const over = (fg, bg, alpha) =>
 const ROLES = ["primary", "secondary", "error", "warning", "success", "info"];
 const SURFACES = ["background", "surface", "surface-light"];
 
+const CHOICES = Object.keys(PALETTES).flatMap((palette) =>
+  ["light", "dark"].map((mode) => ({ palette, mode })),
+);
+
 describe("Vuetify theme", () => {
-  describe.each(["light", "dark"])("%s", (name) => {
-    const { colors } = createAppVuetify().theme.computedThemes.value[name];
+  describe.each(CHOICES)("$palette $mode", (choice) => {
+    const { theme } = createAppVuetify();
+    applyTheme(theme, choice);
+    const { colors } = theme.computedThemes.value[choice.mode];
 
     it("gives every colour an on-colour with AA contrast", () => {
       const low = [...ROLES, ...SURFACES].filter(
@@ -51,6 +58,23 @@ describe("Vuetify theme", () => {
 
       expect(low).toEqual([]);
     });
+  });
+
+  it("applies a chosen palette and mode, and the default for unknown names", () => {
+    const { theme } = createAppVuetify();
+
+    applyTheme(theme, { palette: "sage", mode: "dark" });
+    expect(theme.name.value).toBe("dark");
+    expect(theme.current.value.colors.primary).toBe(
+      PALETTES.sage.dark.colors.primary,
+    );
+
+    applyTheme(theme, { palette: "toString", mode: "x" });
+    expect(theme.global.name.value).toBe("light"); // the test device is light
+    expect(theme.current.value.colors.primary).toBe(
+      PALETTES.teal.light.colors.primary,
+    );
+    expect(theme.isSystem.value).toBe(true);
   });
 
   describe("on a device in dark mode", () => {

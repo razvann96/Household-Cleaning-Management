@@ -51,6 +51,12 @@ const QUIETER = {
   displayName: "Mihai Pop",
   email: "me-quieter@example.com",
 };
+// With a profile for the theme tests.
+const DECORATOR = {
+  uid: "me-decorator",
+  displayName: "Sorina Pop",
+  email: "me-decorator@example.com",
+};
 const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 // The fixed clock: late on 8 December in UTC (already the 9th in Bucharest), so "yesterday" is the 7th.
 const NOW = new Date("2026-12-08T23:30:00Z");
@@ -70,6 +76,7 @@ before(async () => {
     LOCALIZER,
     TRAVELER,
     QUIETER,
+    DECORATOR,
   ]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
@@ -353,6 +360,42 @@ test("PATCH /api/me rejects invalid quiet hours with 400 and changes nothing", a
     assert.ok(invalid.body.fields.quietHours);
   }
   assert.deepEqual((await profileDoc(QUIETER.uid).get()).data(), before);
+});
+
+test("PATCH /api/me stores the theme and GET returns only palette and mode (R2)", async () => {
+  const token = await idTokenFor(DECORATOR.uid);
+  await call("PUT", token);
+  const theme = { palette: "lavender", mode: "dark" };
+
+  const patched = await call("PATCH", token, { theme, unknown: "x" });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(patched.body.theme, theme);
+  assert.equal(patched.body.unknown, undefined);
+  const found = await call("GET", token);
+  assert.deepEqual(found.body.theme, theme);
+});
+
+test("PATCH /api/me rejects an invalid theme with 400 and changes nothing (R2)", async () => {
+  await profileDoc(DECORATOR.uid).delete();
+  const token = await idTokenFor(DECORATOR.uid);
+  await call("PUT", token);
+  const before = (await profileDoc(DECORATOR.uid).get()).data();
+
+  for (const theme of [
+    { palette: "pink", mode: "dark" }, // unknown palette
+    { palette: "sage", mode: "dim" }, // unknown mode
+    { palette: "sage", mode: "dark", extra: 1 }, // extra key
+    { palette: "sage" }, // missing key
+    null, // not clearable
+    "sage-dark", // not an object
+  ]) {
+    const invalid = await call("PATCH", token, { theme });
+    assert.equal(invalid.status, 400, JSON.stringify(theme));
+    assert.ok(invalid.body.fields.theme);
+  }
+  assert.deepEqual((await profileDoc(DECORATOR.uid).get()).data(), before);
+  const found = await call("GET", token);
+  assert.equal(found.body.theme, undefined);
 });
 
 test("PUT /api/me takes the locale for a new profile only, and falls back to ro for an unsupported one", async () => {

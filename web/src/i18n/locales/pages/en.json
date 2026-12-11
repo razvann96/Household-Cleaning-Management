@@ -56,6 +56,21 @@
           "timeBudget": "The time budget is not valid. Check every day."
         }
       },
+      "appearance": {
+        "title": "Appearance",
+        "palette": "Colour palette",
+        "mode": "Mode",
+        "palettes": {
+          "teal": "Teal",
+          "sage": "Sage",
+          "lavender": "Lavender"
+        },
+        "modes": {
+          "light": "Light",
+          "dark": "Dark",
+          "system": "Same as device"
+        }
+      },
       "notifications": {
         "title": "Notifications",
         "deviceSwitch": "Daily digest on this device",

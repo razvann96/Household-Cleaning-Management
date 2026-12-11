@@ -7,7 +7,14 @@
     "close": "Close",
     "error": {
       "read": "The file could not be read as an image.",
-      "upload": "The photo could not be saved."
-    }
+      "upload": "The photo could not be saved.",
+      "remove": "The photo could not be removed."
+    },
+    "actions": "Photo actions: {title}",
+    "replace": "Replace photo",
+    "remove": "Remove photo",
+    "removeTitle": "Remove the photo of {title}?",
+    "cancel": "Cancel",
+    "removed": "Photo removed."
   }
 }

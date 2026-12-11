@@ -1,4 +1,4 @@
-import { ApiError, getBlob, put } from "@/api/http.js";
+import { ApiError, del, getBlob, put } from "@/api/http.js";
 import { failureMessage } from "@/apiErrors.js";
 
 // A completion photo (D144–D148): shrunk and re-encoded in the browser, then sent through the API.
@@ -68,6 +68,16 @@ export const uploadPhoto = async (householdId, completion, file) =>
 
 export const loadPhoto = (householdId, completion) =>
   getBlob(photoPath(householdId, completion));
+
+// Resolves with null: the API answers 204.
+export const removePhoto = (householdId, completion) =>
+  del(photoPath(householdId, completion));
+
+// A photo belongs to a completion that was done (R1 of completion-photo-ui); one that already has
+// a photo keeps its menu, so it can still be replaced or removed.
+const PHOTO_STATUSES = ["done", "partial"];
+export const canHavePhoto = (completion) =>
+  Boolean(completion.photo) || PHOTO_STATUSES.includes(completion.status);
 
 // An upload failure names its reason; a file that cannot be decoded or encoded has none (R4).
 export const photoFailure = (error) =>

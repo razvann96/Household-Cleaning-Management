@@ -2,11 +2,15 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import HistoryPhoto from "@/components/HistoryPhoto.vue";
+import HistoryPhotoMenu from "@/components/HistoryPhotoMenu.vue";
+import { canHavePhoto } from "@/photos.js";
 
 const props = defineProps({
   completion: { type: Object, required: true },
   timezone: { type: String, required: true },
 });
+// A photo outcome ({ type, key, reason? }) for the page snackbar.
+const emit = defineEmits(["message"]);
 
 const { t, locale } = useI18n();
 
@@ -43,7 +47,12 @@ const details = computed(() => {
       <div class="text-body-1">{{ completion.chore.title }}</div>
       <div class="text-body-2 text-medium-emphasis">{{ details }}</div>
     </div>
-    <!-- Only a completion with a photo asks for one (R5). -->
+    <!-- Only a completion with a photo asks for one; the menu adds, replaces or removes it. -->
     <HistoryPhoto v-if="completion.photo" :completion="completion" />
+    <HistoryPhotoMenu
+      v-if="canHavePhoto(completion)"
+      :completion="completion"
+      @message="emit('message', $event)"
+    />
   </v-card>
 </template>

@@ -61,6 +61,14 @@ export const useHistoryStore = defineStore("history", () => {
     }
   }
 
+  // After a photo change from History (R4, R5): a new array with a new object, so `days` and the
+  // row's prop change. A completion no longer listed (a reload in between) is left alone.
+  function setPhoto(completionId, photo) {
+    completions.value = completions.value.map((completion) =>
+      completion.id === completionId ? { ...completion, photo } : completion,
+    );
+  }
+
   // Consecutive groups by the day in the household's zone; the API order is newest first, so one
   // pass that starts a group when the day changes is enough.
   const days = computed(() => {
@@ -84,5 +92,6 @@ export const useHistoryStore = defineStore("history", () => {
     days,
     load,
     loadMore,
+    setPhoto,
   };
 });

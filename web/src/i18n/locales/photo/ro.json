@@ -7,7 +7,14 @@
     "close": "Închide",
     "error": {
       "read": "Fișierul nu a putut fi citit ca imagine.",
-      "upload": "Poza nu a putut fi salvată."
-    }
+      "upload": "Poza nu a putut fi salvată.",
+      "remove": "Poza nu a putut fi ștearsă."
+    },
+    "actions": "Acțiuni pentru poză: {title}",
+    "replace": "Înlocuiește poza",
+    "remove": "Șterge poza",
+    "removeTitle": "Ștergi poza pentru {title}?",
+    "cancel": "Anulează",
+    "removed": "Poza a fost ștearsă."
   }
 }

@@ -4,7 +4,7 @@ import { createVuetify } from "vuetify";
 import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
 import { en, ro } from "vuetify/locale";
 import { createVueI18nAdapter } from "vuetify/locale/adapters/vue-i18n";
-import { THEMES } from "@/theme.js";
+import { DEFAULT_THEME, PALETTES, THEMES, THEME_MODES } from "@/theme.js";
 
 // A factory, not a singleton: each test builds its own instance (TEST-4). With the app's i18n,
 // Vuetify's own texts and date formats come from vue-i18n and follow its language (R9); without it
@@ -19,8 +19,26 @@ export function createAppVuetify(i18n) {
     display: { mobileBreakpoint: 960 },
     // Built-in icons (select arrows, checkboxes) as inline SVG paths; content icons come from icons.js.
     icons: { defaultSet: "mdi", aliases, sets: { mdi } },
-    // The device's colour scheme chooses light or dark (R2); a manual choice comes with theme-switcher.
+    // Teal, with the device's colour scheme choosing light or dark (R2), until applyTheme sets the
+    // member's choice.
     theme: { defaultTheme: "system", themes: THEMES },
     ...(locale && { locale }),
   });
+}
+
+// The member's choice (ui-themes): the palette's colours go into Vuetify's light and dark themes, so
+// "system" keeps resolving through Vuetify's own prefers-color-scheme listener. Only the colour keys are
+// overwritten: the parsed themes also hold Vuetify's variables. Unknown or missing parts give the default.
+// `theme` is useTheme() in a component, or vuetify.theme.
+export function applyTheme(theme, choice) {
+  // hasOwn, so a key such as "toString" never resolves (as iconOf).
+  const name = Object.hasOwn(PALETTES, choice?.palette)
+    ? choice.palette
+    : DEFAULT_THEME.palette;
+  const mode = THEME_MODES.includes(choice?.mode)
+    ? choice.mode
+    : DEFAULT_THEME.mode;
+  Object.assign(theme.themes.value.light.colors, PALETTES[name].light.colors);
+  Object.assign(theme.themes.value.dark.colors, PALETTES[name].dark.colors);
+  theme.change(mode);
 }

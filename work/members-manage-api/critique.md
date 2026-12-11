@@ -16,7 +16,7 @@ verdict: approved   # approved | changes-requested
 | One logical increment; existing behavior keeps working | pass | `updateHousehold` has one caller (`routes/households.js:209`), changed in step 5; name and time zone PATCH unchanged |
 | Within the increment budget (files, lines, dependencies) | pass | own estimate ~120–150 lines in 4 production files; no dependency |
 | Testable: essential tests mapped to requirements, commands given | pass | T7 covers the post-transfer 403 |
-| Concise: under about 200 lines, snippets only for critical parts | pass | 172 lines; two snippets |
+| Concise: under about 200 lines, snippets only for critical parts | pass | 170 lines; two snippets |
 | Follows `docs/standards/` (rule IDs) | pass | DATA-5: the transfer's owner check now runs on the snapshot (step 3.2) |
 | Consistent with `docs/ARCHITECTURE.md` | pass | D44 order kept: `router.param("householdId", requireMember)` (`routes/households.js:112`) runs first, no param for `memberId` |
 | No over-engineering | pass | |

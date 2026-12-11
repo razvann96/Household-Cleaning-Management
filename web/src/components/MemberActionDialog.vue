@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { failureMessage } from "@/apiErrors.js";
 import BaseState from "@/components/BaseState.vue";
-import { exitHousehold } from "@/householdExit.js";
+import { exitHousehold, exitRemoved } from "@/householdExit.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useMembersStore } from "@/stores/members.js";
 
@@ -78,6 +78,13 @@ async function confirm() {
       close();
     }
   } catch (error) {
+    // The user's own Leave answers 403 (membership check) or 404 once someone removed them: they
+    // are out already, so the dialog joins the removal exit (removed-member-redirect R4).
+    if (current === "leave" && [403, 404].includes(error.status)) {
+      close();
+      await exitRemoved(router, householdId);
+      return;
+    }
     // 403, 404, 409, network: the dialog stays open and the list as it was (R7).
     message.value = failureMessage(`members.${current}.error`, error);
     return;

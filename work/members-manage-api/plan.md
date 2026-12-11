@@ -1,16 +1,16 @@
 ---
 task: members-manage-api
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Leave a household, remove a member, transfer ownership (API)
 
 ## Summary
 
-A new route, `DELETE /api/households/:householdId/members/:memberId`, lets a member leave a household or lets the owner remove another member. One new store method, `removeMember`, does all of it in one Firestore transaction: it removes the member from the household, makes the first remaining member owner when the owner leaves, sends their chores to the shared pool and unlinks the household from their profile. `PATCH /api/households/:householdId` also accepts `ownerId`: `updateHousehold` checks membership inside its transaction and swaps the two roles. This closes KI-household-switcher-1.
+A new route, `DELETE /api/households/:householdId/members/:memberId`, lets a member leave a household or lets the owner remove another member. One new store method, `removeMember`, does all of it in one Firestore transaction: it removes the member from the household, makes the first remaining member owner when the owner leaves, sends their chores to the shared pool and unlinks the household from their profile. `PATCH /api/households/:householdId` also accepts `ownerId`: `updateHousehold` checks, inside its transaction, that the caller is still the owner and the new owner a member, then swaps the two roles. This closes KI-household-switcher-1.
 
 ## Context
 
@@ -20,13 +20,13 @@ A new route, `DELETE /api/households/:householdId/members/:memberId`, lets a mem
 - `api/src/validation/households.js`: `parsePatchBody` requires `name` or `timezone`; `collect` drops `{}` checks.
 - `api/test/households-write.test.js`: the PATCH test sends `{}` and expects 400. It stays unchanged (TEST-7).
 - `firestore.rules` read `memberIds`, so the browser listeners of a removed member stop at once; no rules change.
-- `docs/TECH_DEBT.md`: TD-digest-quiet-hours-F1 asks the next task that touches `db/users.js` to rewrap its long comment at line 95.
+- `docs/TECH_DEBT.md`: TD-digest-quiet-hours-F1 (rewrap a 119-character comment in `db/users.js`) is already fixed: household-switcher rewrapped it (`users.js:106-109`). `dev-log.md` notes it so task-doc-updates closes the entry; this task does not edit that comment.
 
 ## Files
 
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
-| 1 | `api/src/db/users.js` | modify | `unlinkHouseholdInTransaction`; rewrap the line-95 comment (TD-digest-quiet-hours-F1) |
+| 1 | `api/src/db/users.js` | modify | `unlinkHouseholdInTransaction` |
 | 2 | `api/src/db/households.js` | modify | the `removeMember` store method; `ownerId` in `updateHousehold` |
 | 3 | `api/src/validation/households.js` | modify | `parsePatchBody` accepts `ownerId` (type check only) |
 | 4 | `api/src/routes/households.js` | modify | the `DELETE .../members/:memberId` route; the PATCH route maps the new store result |
@@ -36,7 +36,7 @@ A new route, `DELETE /api/households/:householdId/members/:memberId`, lets a mem
 
 ### Step 1. Profile unlink (`db/users.js`)
 
-Next to `linkHouseholdInTransaction`, add `unlinkHouseholdInTransaction(tx, projectId, uid, householdId, wasCurrent)`. It calls `tx.update` with `householdIds: FieldValue.arrayRemove(householdId)` and, when `wasCurrent` is true, `currentHouseholdId: FieldValue.delete()` (R5). The caller passes `profile.currentHouseholdId === householdId` and calls the helper only when the profile exists: `tx.update` on a missing document fails the whole transaction. Rewrap the 119-character comment at line 95 to about 100 characters per line.
+Next to `linkHouseholdInTransaction`, add `unlinkHouseholdInTransaction(tx, projectId, uid, householdId, wasCurrent)`. It calls `tx.update` with `householdIds: FieldValue.arrayRemove(householdId)` and, when `wasCurrent` is true, `currentHouseholdId: FieldValue.delete()` (R5). The caller passes `profile.currentHouseholdId === householdId` and calls the helper only when the profile exists: `tx.update` on a missing document fails the whole transaction.
 
 ### Step 2. `removeMember` (`db/households.js`)
 
@@ -80,13 +80,14 @@ The method writes at most 400 chores plus 2 other documents, under the limit of 
 
 ### Step 3. `ownerId` in `updateHousehold` (`db/households.js`)
 
-The method now returns `null`, `{ notMember: true }` or `{ household }`, and its only caller, the PATCH route, changes with it (step 5). Inside the transaction, before the chore read:
+The signature becomes `updateHousehold(householdId, changes, by)`, `by` being the caller's uid. The method now returns `null`, `{ forbidden: true }`, `{ notMember: true }` or `{ household }`, and its only caller, the PATCH route, changes with it (step 5). Inside the transaction, before the chore read:
 
 1. Split `const { ownerId, ...fields } = changes`. A transfer is `ownerId !== undefined && ownerId !== data.ownerId`; the caller's own uid is therefore a no-op (R10).
-2. For a transfer to an ID that `memberIds` does not include, return `{ notMember: true }` with nothing written.
-3. Build `[field, value]` pairs: `Object.entries(fields)`, then, for a transfer, `["ownerId", ownerId]`, `[new FieldPath("members", data.ownerId, "role"), "member"]` and `[new FieldPath("members", ownerId, "role"), "owner"]`. The snapshot's `ownerId` is demoted, not the caller (R9).
-4. Write `tx.update(ref, ...pairs.flat())` only when pairs exist; `{ ownerId: <self> }` alone writes nothing. The time zone branch is unchanged but reads `fields.timezone`.
-5. Return `{ household: toHousehold(id, { ...data, ...fields, ownerId: newOwner, members }) }`, where `members` copies `data.members` with the two roles swapped.
+2. For a transfer, when `data.ownerId !== by`, return `{ forbidden: true }` with nothing written: `requireRole` read `res.locals`, before the transaction, and the caller may have lost ownership since (DATA-5). This check comes before the membership check.
+3. For a transfer to an ID that `memberIds` does not include, return `{ notMember: true }` with nothing written.
+4. Build `[field, value]` pairs: `Object.entries(fields)`, then, for a transfer, `["ownerId", ownerId]`, `[new FieldPath("members", data.ownerId, "role"), "member"]` and `[new FieldPath("members", ownerId, "role"), "owner"]`. The snapshot's `ownerId` is demoted, not the caller (R9).
+5. Write `tx.update(ref, ...pairs.flat())` only when pairs exist; `{ ownerId: <self> }` alone writes nothing. The time zone branch is unchanged but reads `fields.timezone`.
+6. Return `{ household: toHousehold(id, { ...data, ...fields, ownerId: newOwner, members }) }`, where `members` copies `data.members` with the two roles swapped.
 
 ### Step 4. Parser (`validation/households.js`)
 
@@ -94,8 +95,8 @@ The method now returns `null`, `{ notMember: true }` or `{ household }`, and its
 
 ### Step 5. Routes (`routes/households.js`)
 
-- PATCH: `result === null` → 404; `result.notMember` → 400 `{ error: "Invalid household", fields: { ownerId: "Must be a member of this household" } }`; else `res.json(result.household)`.
-- New route after the invite routes, with no `router.param` for `memberId`: a param 404 would answer before the 403 (D44). The comment above it names the order: 401, 404 and 403 (`requireMember`), 403 (not the owner), 404 (member), 409.
+- PATCH: pass `req.user.uid` as `by`; `result === null` → 404; `result.forbidden` → 403 `{ error: "Only the household owner can do this" }`; `result.notMember` → 400 `{ error: "Invalid household", fields: { ownerId: "Must be a member of this household" } }`; else `res.json(result.household)`.
+- New route after the invite routes, with no `router.param` for `memberId`: a param 404 would answer before the 403 (D44). The comment above it names the order: 401, 404 and 403 (`requireMember`), 403 (not the owner), 404 (member), 409, and says that `memberId` is not allow-listed (SEC-9) because `removeMember` checks `memberIds.includes` before the uid becomes a path or document ID, so the profile read must stay after that check.
 
 ```js
 router.delete("/:householdId/members/:memberId", async (req, res) => {
@@ -148,7 +149,7 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`; `n
 
 ## Size
 
-- Production code: about 130 changed lines in 4 files (store about 65, route about 25, parser about 15, users about 12); no new runtime dependency.
+- Production code: about 135 changed lines in 4 files (store about 70, route about 25, parser about 15, users about 10); no new runtime dependency.
 - Increment budget: fits.
 
 ## Risks
@@ -156,9 +157,14 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`; `n
 - `FieldValue.delete()` on a `FieldPath` inside a variadic `tx.update` is not yet checked in the emulator (scope assumption): T1 checks it. Fallback: write the recomputed `members` map and `memberIds` array from the snapshot, which the transaction makes safe.
 - `MAX_OWNED` applies only when a household is created. R7 and R9 can give the heir an 11th owned household; enforcing the cap here would bring back the dead end the user rejected. Recorded for task-doc-updates as a known limitation.
 - Chore create and edit check `assignee` against `res.locals` members, outside a transaction. An edit running at the same moment as a removal can assign a chore to the removed uid; that chore then stays out of every member's daily plan until someone reassigns it. Not fixed here; recorded as a known issue.
-- PATCH's owner check (`requireRole`) runs before the transaction, as today. Two simultaneous transfers by the same owner both pass, but each demotes the snapshot's `ownerId`, so exactly one owner remains.
+- PATCH's `requireRole` runs before the transaction and can be stale: owner A sending a leave (or a transfer to B) and a transfer to C at the same moment would let the second move ownership from B. The transaction rechecks `ownerId === by` on its snapshot (step 3), as `removeMember` does, so the late request gets 403 and writes nothing. Name and time zone changes keep today's pre-transaction check (unchanged behavior).
+- The heir is the first remaining ID in `memberIds`, not the member after the owner (step 2); `dev-log.md` names this choice so task-doc-updates records it as a decision.
 - Existing invites keep working after a transfer or a leave (out of scope); `createdBy` may name a former owner.
 
 ## Changes since the previous version
 
-None (version 1).
+| Change | Answers |
+| --- | --- |
+| `updateHousehold` takes `by` and returns `{ forbidden: true }` when the snapshot's `ownerId` is not the caller, before the membership check; PATCH maps it to 403; Risks bullet rewritten | C1 |
+| Rewrap of the `users.js` comment dropped (already done); `dev-log.md` notes TD-digest-quiet-hours-F1 as fixed | C2 |
+| Route comment on SEC-9; heir choice named in `dev-log.md` | suggestions |

@@ -89,7 +89,7 @@ const phoneItems = items.filter((item) => !item.desktopOnly);
 
 <template>
   <template v-if="mobile">
-    <v-app-bar flat height="56">
+    <v-app-bar flat height="56" extension-height="56">
       <v-app-bar-title>{{ t("common.appName") }}</v-app-bar-title>
       <span class="user-name text-truncate mr-1">{{ userName }}</span>
       <v-btn

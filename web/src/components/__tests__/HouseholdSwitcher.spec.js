@@ -39,7 +39,8 @@ async function mountOn(routeName, households = HOUSEHOLDS) {
   const pinia = createPinia();
   const household = useHouseholdStore(pinia);
   household.householdIds = households.map(({ id }) => id);
-  household.households = households;
+  get.mockResolvedValue(households);
+  await household.loadHouseholds();
   const wrapper = mount(HouseholdSwitcher, {
     attachTo: document.body,
     global: {
@@ -68,8 +69,10 @@ describe("HouseholdSwitcher", () => {
     ).toBe(false);
     single.wrapper.unmount();
 
+    expect(get).not.toHaveBeenCalled(); // one household: no request
     const { wrapper } = await mountOn("today");
 
+    expect(get).toHaveBeenCalledWith("/households");
     expect(select(wrapper).props("items")).toEqual([
       { value: "a", title: `Flat · ${text.owner}` },
       { value: "b", title: `Cabin · ${text.member}` },

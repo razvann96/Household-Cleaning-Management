@@ -62,7 +62,7 @@ async function switchTo(id) {
       :model-value="household.currentId"
       :label="t('nav.household.label')"
       :disabled="pending"
-      density="compact"
+      density="comfortable"
       hide-details
       data-testid="household-switcher"
       @update:model-value="switchTo"

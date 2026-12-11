@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { ApiError, get, post } from "@/api/http.js";
+import { ApiError, get, patch, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import en from "@/i18n/locales/invites/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
@@ -14,6 +14,7 @@ import JoinView from "../JoinView.vue";
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
+  patch: vi.fn(),
   post: vi.fn(),
 }));
 
@@ -90,9 +91,16 @@ describe("JoinView", () => {
     expect(router.currentRoute.value.name).toBe("today");
   });
 
-  it("offers Open Today instead of Join to a member, without a request", async () => {
+  it("offers Open Today instead of Join to a member, which makes the invited household current (R10)", async () => {
     get.mockResolvedValue({ ...PREVIEW, alreadyMember: true });
-    const { wrapper, router } = await mountView();
+    post.mockResolvedValue({ householdId: "h1" });
+    patch.mockResolvedValue({
+      householdIds: ["h1", "h2"],
+      currentHouseholdId: "h1",
+    });
+    const { wrapper, router, pinia } = await mountView({
+      householdIds: ["h1", "h2"],
+    });
 
     expect(wrapper.find('[data-testid="join-button"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="join-already-member"]').text()).toBe(
@@ -102,7 +110,9 @@ describe("JoinView", () => {
     await wrapper.get('[data-testid="join-open-today"]').trigger("click");
     await flushPromises();
 
-    expect(post).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith("/invites/tok/accept");
+    expect(patch).toHaveBeenCalledWith("/me", { currentHouseholdId: "h1" });
+    expect(useHouseholdStore(pinia).currentId).toBe("h1");
     expect(router.currentRoute.value.name).toBe("today");
   });
 

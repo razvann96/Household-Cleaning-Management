@@ -13,6 +13,7 @@ import roNav from "@/i18n/locales/nav/ro.json";
 import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
+import { PALETTES } from "@/theme.js";
 import { authGuard, routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
@@ -38,7 +39,12 @@ const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
 
 // useDisplay() reads window.innerWidth when the plugin is created; jsdom has no layout.
 // With guard, the real guard runs, so it loads the profile as in the app; Firebase reports ANA.
-async function mountApp(path = "/", width = 1280, { guard = false } = {}) {
+// vuetify: a test that reads the theme passes its own instance, created after the width is set.
+async function mountApp(
+  path = "/",
+  width = 1280,
+  { guard = false, vuetify } = {},
+) {
   Object.defineProperty(window, "innerWidth", {
     value: width,
     configurable: true,
@@ -57,7 +63,12 @@ async function mountApp(path = "/", width = 1280, { guard = false } = {}) {
   const wrapper = mount(App, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n("ro"), createAppVuetify(), router, pinia],
+      plugins: [
+        createAppI18n("ro"),
+        vuetify ?? createAppVuetify(),
+        router,
+        pinia,
+      ],
     },
   });
   await flushPromises();
@@ -195,6 +206,26 @@ describe("App shell", () => {
     ]);
     expect(document.documentElement.lang).toBe("en");
     expect(localStorage.getItem("household-cleaning.locale")).toBe("en");
+  });
+
+  it("applies the profile's theme once the guard loads it", async () => {
+    get.mockImplementation(async (path) =>
+      path === "/me"
+        ? {
+            householdIds: ["h1"],
+            locale: "ro",
+            theme: { palette: "sage", mode: "dark" },
+          }
+        : [],
+    );
+    const vuetify = createAppVuetify();
+
+    await mountApp("/rooms", 1280, { guard: true, vuetify });
+
+    expect(vuetify.theme.global.name.value).toBe("dark");
+    expect(vuetify.theme.current.value.colors.primary).toBe(
+      PALETTES.sage.dark.colors.primary,
+    );
   });
 
   it("applies the profile's language again when the same user signs in after choosing Romanian on the sign-in page", async () => {

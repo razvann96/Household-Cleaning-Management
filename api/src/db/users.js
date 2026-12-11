@@ -69,6 +69,21 @@ export function linkHouseholdInTransaction(tx, projectId, uid, householdId) {
   });
 }
 
+// The counterpart of the link. Only for an existing profile: an update of a missing document fails
+// the whole transaction. Without a stored current household, toProfile picks the newest (R5).
+export function unlinkHouseholdInTransaction(
+  tx,
+  projectId,
+  uid,
+  householdId,
+  wasCurrent,
+) {
+  tx.update(userRef(projectId, uid), {
+    householdIds: FieldValue.arrayRemove(householdId),
+    ...(wasCurrent && { currentHouseholdId: FieldValue.delete() }),
+  });
+}
+
 // getDb runs inside each method, not here, so an app without a project ID still starts (D20).
 export function createUserStore(projectId) {
   const user = (uid) => userRef(projectId, uid);

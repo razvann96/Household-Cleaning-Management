@@ -1,0 +1,79 @@
+---
+task: removed-member-redirect
+artifact: dev-log
+plan_version: 1
+round: 1                 # +1 for each fix round after a review or a test report
+status: done             # in-progress | done
+---
+
+# Development log: removed-member-redirect
+
+One entry per increment, in commit order: a plan step, or a fix in a fix round. The code review reads the increments one by one, so each entry says what the reviewer needs to know about its commit.
+
+## Increment 1: plan step "1. The error hook in `http.js`"
+
+- Commit: `95508b8` feat(removed-member-redirect): add an error-listener hook to the API client
+- Changes: `web/src/api/http.js`: module-level listener `Set`, exported `onApiError(listener)` returning the unsubscribe; `send()` builds the `ApiError`, calls each listener with `(error, path)`, then throws the same error. `web/src/api/__tests__/http.spec.js`: T1.
+- Decisions: none.
+- Tests: T1: a 403 answer calls the listener once with the same `ApiError` instance and the path, the caller rejects with that instance; after the unsubscribe the listener is not called.
+- Review focus: listeners run synchronously before the `throw`; a listener that throws would replace the caller's error (plan risk; the only listener cannot throw). Status 0 never reaches the listeners (the network `catch` throws earlier).
+- Deviation from the plan: none.
+
+## Increment 2: plan step "2. The notice flag in the household store"
+
+- Commit: `c9eae66` feat(removed-member-redirect): add the removed-member notice flag to the household store
+- Changes: `web/src/stores/household.js`: `removedNotice` ref, `showRemovedNotice()`, `clearRemovedNotice()`, returned.
+- Decisions: none.
+- Tests: none of its own; covered by T2, T3, T5 and T9.
+- Review focus: `forget()` does not clear the flag (as planned); a sign-out right after a removal keeps the snackbar until its timeout.
+- Deviation from the plan: none.
+
+## Increment 3: plan step "3. `householdExit.js`"
+
+- Commit: `8dfb5c7` feat(removed-member-redirect): exit a household the user was removed from
+- Changes: `web/src/householdExit.js`: `exitHousehold` remembers whether it started on Today, replaces with `force: true` and then, if still on Today with a `currentId`, awaits `usePlanStore().load()`; new `NOT_MEMBER`, `exitRemoved` (one shared promise, `exiting`) and `watchRemoval`; the `TODO(TD-members-manage-ui-1)` comment is removed. `web/src/__tests__/householdExit.spec.js`: `onApiError` added to the http mock; helper `onPageWith(path, ids, current)`; T2–T6.
+- Decisions: the plan reload needs three conditions (started on Today, still on Today, `currentId` set), so Leave from Settings does not load twice next to `TodayView`'s `onMounted`. `plan.load()` never rejects (`plan.js:31-43`), so `exitHousehold` still never rejects.
+- Tests: T2 403 `NOT_MEMBER` on `/households/h2/rooms` with [h1, h2] → Today, `currentId` h1, notice set; T3 with [h1] → onboarding with the notice; T4 a role 403, `/households/h9/…`, `/households/h20/…` (prefix) and `/me` → no `GET /me`, notice false, route unchanged; T5 three 403s in one tick → one `GET /me`, one `router.replace`, `showRemovedNotice` once; T6 on Today → `plan.load` once, after `currentId` became h1. T10: the two existing exit tests pass unchanged.
+- Review focus: the path match (`=== base` or `startsWith(base + "/")`); `exiting` cleared in `finally`; `exitRemoved(...).catch(() => {})` in the listener.
+- Deviation from the plan: none.
+
+## Increment 4: plan step "4. `App.vue`"
+
+- Commit: `2391074` feat(removed-member-redirect): watch for removal and show the notice in the app shell
+- Changes: `web/src/App.vue`: `watchRemoval(router)` with `onUnmounted` cleanup; `v-snackbar` `removed-notice` after `UpdateSnackbar`, outside `v-main`, closing through `clearRemovedNotice()`. `web/src/i18n/locales/members/en.json`, `ro.json`: `members.removedNotice`. `web/src/__tests__/App.spec.js`: T9.
+- Decisions: none.
+- Tests: T9: hidden at first; after `showRemovedNotice()` the snackbar (teleported, read from `document.body`) shows the Romanian text, and the English text after the language switch. The locale key parity test passes (T10).
+- Review focus: the snackbar's default timeout closes it and clears the flag.
+- Deviation from the plan: `members.removedNotice` moved from Step 6 into this commit, because the snackbar and T9 need it and every commit must pass on its own (GIT-3). No impact on scope or size.
+
+## Increment 5: plan step "5. `MemberActionDialog.vue`"
+
+- Commit: `95e93b3` feat(removed-member-redirect): treat a removed member's failed leave as a removal
+- Changes: `web/src/components/MemberActionDialog.vue`: in `catch`, an own Leave failing with 403 or 404 closes the dialog, awaits `exitRemoved(router, householdId)` and returns, with no message. `web/src/components/__tests__/MembersSettings.spec.js`: the `householdExit.js` mock gains `exitRemoved`; T7 and T8.
+- Decisions: none.
+- Tests: T7 (`it.each` 403 "Not a member…", 404 "Member not found"): no error shown, `exitRemoved` called once with `"h1"`, `exitHousehold` not called, the dialog closed; T8: a 500 shows `members.leave.error` with the server reason, the dialog stays open, neither exit is called.
+- Review focus: the `return` inside `catch` still runs `finally` (resets `pending`). The 403 from the API also starts the exit through the hook; the dialog's call joins it (T5 covers joining).
+- Deviation from the plan: none.
+
+## Increment 6: plan step "6. Texts"
+
+- Commit: `9911710` fix(removed-member-redirect): use gender-neutral Romanian member texts
+- Changes: `web/src/i18n/locales/members/ro.json`: `remove.label`, `remove.title`, `transfer.action`, `transfer.label`, `transfer.title`, `transfer.confirm` reworded as in the plan (TD-members-manage-ui-F1).
+- Decisions: none.
+- Tests: no test or e2e file uses the old strings (grep); the key parity test passes.
+- Review focus: the Romanian wording; "lui {name}" before a female name is colloquial (the written form would be "Anei"), but neutral.
+- Deviation from the plan: none (`removedNotice` went in with Increment 4).
+
+## Commands
+
+| Command | Result |
+| --- | --- |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 251 passed, 0 failed; web 388 passed, 0 failed |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
+| build: `npm --prefix web run build` | built |
+
+## Notes for testing
+
+- Production code: about 94 changed lines in 7 files; no dependency.
+- Manual check as in the plan (emulators, two browsers; A owner, B member of H, B also in H2). The live Leave of a removed member answers 403, so the 404 branch is unit-tested only (T7).
+- TD-members-manage-ui-1, -F1 and -F2 are closed in code and tests; `docs/TECH_DEBT.md` is left to task-doc-updates.

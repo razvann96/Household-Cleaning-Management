@@ -1,14 +1,17 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import DigestScheduleForm from "@/components/DigestScheduleForm.vue";
 import {
   disablePush,
   enablePush,
   pushRegistration,
   saveSubscription,
 } from "@/push.js";
+import { useHouseholdStore } from "@/stores/household.js";
 
 const { t } = useI18n();
+const household = useHouseholdStore();
 
 const registration = ref(null); // null: no push path on this device (R5)
 const subscription = ref(null); // the switch is on exactly when there is one (R1)
@@ -92,5 +95,6 @@ async function toggle(on) {
       {{ t(`pages.settings.notifications.push.${message}`) }}
     </v-alert>
   </template>
-  <!-- TODO(TD-daily-digest-ui-1): the digest time and quiet hours fields come in digest-quiet-hours-ui. -->
+  <!-- With or without push on this device, so they can be set first (R1); only with a loaded profile. -->
+  <DigestScheduleForm v-if="household.state === 'loaded'" class="mt-4" />
 </template>

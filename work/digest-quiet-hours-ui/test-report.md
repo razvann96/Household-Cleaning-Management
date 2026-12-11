@@ -38,7 +38,7 @@ verdict: pass            # pass | fail
 
 | Requirement | Verified by | Result |
 | --- | --- | --- |
-| R1 | T10; E1, E15 (switch on/off with push: T10 only, the dev server has no push) | pass |
+| R1 | T10; E1, E15, E16 | pass |
 | R2 | T1, T5; E2, E5, E8 | pass |
 | R3 | T1, T5; E3, E8 | pass |
 | R4 | T3, T6; E5, E8 | pass |
@@ -67,12 +67,14 @@ verdict: pass            # pass | fail
 | E12 | Direct `PATCH /api/me`: From = To; `digestTime` "7:30"; no token | 400 with the named field; 401 | 400 `fields.quietHours`; 400 `fields.digestTime`; 401 | pass |
 | E13 | Switch to EN: labels, both hints, From = To, empty time | English texts | "Daily digest", "Digest time", "When you get the summary of the day's chores.", "Quiet hours", "From", "To", "Save"; "Quiet hours hold the digest back: it arrives at 09:00."; "The digest time falls … Pick a time outside them."; "From and To must differ."; "Give a time as HH:MM." | pass |
 | E14 | 360 px wide | no horizontal scroll; touch targets ≥ 44 px | From and To side by side (148 px each), page width 345 px; switch 56 px, Save 44 px high | pass |
-| E15 | `GET /api/me` answered 500 (mocked), then Try again | no digest form while the profile failed; form after reload | app-level "Your profile could not be loaded … Try again", no Notifications section or form; after Try again the form shows | pass |
+| E15 | `GET /api/me` answered 500 (mocked), then Try again | no digest form while the profile failed; form after Try again | app-level "Your profile could not be loaded … Try again", no Notifications section or form; after Try again the form shows | pass |
+| E16 | Temporary Vitest file (deleted after the run) mounting `DigestSettings` with state `loaded`: a subscribed device (switch on), and a device turned on with `enablePush` answering `enabled` | form shown with the switch on | switch checked and `digest-schedule` present in both cases; 1 passed | pass |
 
 Notes:
 
 - Browser console: only the 400, 401 and 500 responses caused on purpose in E9, E10, E12, E15.
-- R1 with push available (switch on or off) was not checked in a browser: the dev server registers no service worker; T10 mounts the section with the switch off and without push.
+- R1 with push available was not checked in a browser (the dev server registers no service worker): T10 covers the switch off, E16 the switch on.
+- No manual checks for this part are kept in the repository; the e2e smoke journey does not open Settings, so `e2e` was not run.
 
 ## Failures
 

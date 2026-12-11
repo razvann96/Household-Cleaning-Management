@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
@@ -11,10 +11,12 @@ import TodayAway from "@/components/TodayAway.vue";
 import TodayNotice from "@/components/TodayNotice.vue";
 import { useLivePlan } from "@/livePlan.js";
 import { completionBody } from "@/planActions.js";
+import { useHouseholdStore } from "@/stores/household.js";
 import { usePlanStore } from "@/stores/plan.js";
 
 const { t } = useI18n();
 const plan = usePlanStore();
+const household = useHouseholdStore();
 const { status: liveStatus } = useLivePlan(); // a top-level ref, so the template unwraps it
 
 const message = ref(null); // { type: "error" | "info" | "success", key, reason? }
@@ -35,6 +37,15 @@ const empty = computed(
 );
 
 onMounted(() => plan.load());
+
+// A removal exit keeps this view mounted (householdExit.js): an action's error, such as the 403
+// that started the exit, belongs to the household that was left (removed-member-redirect F1).
+watch(
+  () => household.currentId,
+  () => {
+    message.value = null;
+  },
+);
 
 function showNotice(what) {
   done.value = what;

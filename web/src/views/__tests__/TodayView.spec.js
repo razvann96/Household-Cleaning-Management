@@ -319,6 +319,21 @@ describe("TodayView", () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it("drops a Done error when the current household changes, as after a removal exit (F1)", async () => {
+    get.mockResolvedValue(PLAN);
+    post.mockRejectedValue(new ApiError(403, "Not a member of this household"));
+    const wrapper = await mountToday();
+    const household = useHouseholdStore();
+
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+    expect(messageText(wrapper)).not.toBeNull();
+
+    household.householdIds = ["h2"]; // what dropHousehold leaves after h1
+    await flushPromises();
+
+    expect(messageText(wrapper)).toBeNull();
+  });
+
   it("says why a Done failed: no response shows the network reason", async () => {
     get.mockResolvedValue(PLAN);
     post.mockRejectedValue(new ApiError(0, "Network request failed"));

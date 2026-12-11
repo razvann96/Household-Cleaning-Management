@@ -52,7 +52,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/components/MemberActionDialog.vue`: in `catch`, an own Leave failing with 403 or 404 closes the dialog, awaits `exitRemoved(router, householdId)` and returns, with no message. `web/src/components/__tests__/MembersSettings.spec.js`: the `householdExit.js` mock gains `exitRemoved`; T7 and T8.
 - Decisions: none.
 - Tests: T7 (`it.each` 403 "Not a member…", 404 "Member not found"): no error shown, `exitRemoved` called once with `"h1"`, `exitHousehold` not called, the dialog closed; T8: a 500 shows `members.leave.error` with the server reason, the dialog stays open, neither exit is called.
-- Review focus: the `return` inside `catch` still runs `finally` (resets `pending`). The 403 from the API also starts the exit through the hook; the dialog's call joins it (T5 covers joining).
+- Review focus: the `return` inside `catch` still runs `finally` (resets `pending`). The 403 from the API also starts the exit through the hook, and the dialog's call joins it. T5 covers concurrent listener calls only; T7 mocks `householdExit.js`, so the hook-then-dialog sequence is left to the manual check.
 - Deviation from the plan: none.
 
 ## Increment 6: plan step "6. Texts"
@@ -74,6 +74,6 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 ## Notes for testing
 
-- Production code: about 94 changed lines in 7 files; no dependency.
+- Production code: 94 insertions and 7 deletions in 5 code files, plus about 8 lines in the two locale files; no dependency.
 - Manual check as in the plan (emulators, two browsers; A owner, B member of H, B also in H2). The live Leave of a removed member answers 403, so the 404 branch is unit-tested only (T7).
 - TD-members-manage-ui-1, -F1 and -F2 are closed in code and tests; `docs/TECH_DEBT.md` is left to task-doc-updates.

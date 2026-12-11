@@ -4,6 +4,7 @@ import { getDb } from "./firestore.js";
 import {
   linkHouseholdInTransaction,
   readProfileInTransaction,
+  unlinkHouseholdInTransaction,
 } from "./users.js";
 
 // A stored Timestamp, a Date about to be written, or null.
@@ -189,6 +190,69 @@ export function createHouseholdStore(projectId) {
           }
         }
         return toHousehold(snapshot.id, { ...data, ...changes });
+      });
+    },
+    // A member leaves (uid === by) or the owner removes one, in one transaction (DATA-5): every check
+    // runs on the snapshot, in D44 order, and every read comes before the first write. An owner who
+    // leaves hands the household to the first remaining member (R7); the member's chores go to the
+    // shared pool (R6) and the household leaves their profile (R5). Returns null (no household),
+    // { forbidden: true }, { notMember: true }, { conflict: "sole" } or { removed: true }.
+    async removeMember(householdId, { uid, by }) {
+      const ref = household(householdId);
+      const assigned = ref
+        .collection("chores")
+        .where("assignee", "==", uid)
+        .select()
+        .limit(MAX_CHORES);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return null;
+        }
+        const { ownerId, memberIds = [] } = snapshot.data();
+        if (uid !== by && ownerId !== by) {
+          return { forbidden: true };
+        }
+        // memberIds, never members[uid], which is truthy for a uid such as "constructor". Only after
+        // this check does the uid become a document ID (the profile read) or a path (SEC-9).
+        if (!memberIds.includes(uid)) {
+          return { notMember: true };
+        }
+        if (memberIds.length === 1) {
+          return { conflict: "sole" };
+        }
+        const chores = (await tx.get(assigned)).docs;
+        const profile = await readProfileInTransaction(tx, projectId, uid);
+        // FieldPaths, so a uid is never read as a dotted path (as in addMemberInTransaction).
+        const updates = [
+          new FieldPath("members", uid),
+          FieldValue.delete(),
+          "memberIds",
+          FieldValue.arrayRemove(uid),
+        ];
+        if (ownerId === uid) {
+          const heir = memberIds.find((id) => id !== uid);
+          updates.push(
+            "ownerId",
+            heir,
+            new FieldPath("members", heir, "role"),
+            "owner",
+          );
+        }
+        tx.update(ref, ...updates);
+        for (const chore of chores) {
+          tx.update(chore.ref, { assignee: null });
+        }
+        if (profile) {
+          unlinkHouseholdInTransaction(
+            tx,
+            projectId,
+            uid,
+            householdId,
+            profile.currentHouseholdId === householdId,
+          );
+        }
+        return { removed: true };
       });
     },
     async listRooms(householdId) {

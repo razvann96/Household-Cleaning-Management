@@ -206,14 +206,27 @@ export function createHouseholdsRouter({
         .status(400)
         .json({ error: "Invalid household", fields: parsed.fields });
     }
-    const household = await householdStore.updateHousehold(
+    const result = await householdStore.updateHousehold(
       req.params.householdId,
       parsed.value,
+      req.user.uid,
     );
-    if (!household) {
+    if (!result) {
       return res.status(404).json({ error: "Household not found" });
     }
-    res.json(household);
+    // The owner check again, on the transaction's snapshot: ownership may have moved since requireRole.
+    if (result.forbidden) {
+      return res
+        .status(403)
+        .json({ error: "Only the household owner can do this" });
+    }
+    if (result.notMember) {
+      return res.status(400).json({
+        error: "Invalid household",
+        fields: { ownerId: "Must be a member of this household" },
+      });
+    }
+    res.json(result.household);
   });
 
   // Only the owner manages invite links. No body is read. The token is returned once, here; the
@@ -263,6 +276,35 @@ export function createHouseholdsRouter({
       res.status(204).end();
     },
   );
+
+  // A member leaves (their own uid) or the owner removes another member. 401 (authenticate), 404 and
+  // 403 (requireMember), 403 (not the owner), 404 (member), 409 (sole member), all on the transaction's
+  // snapshot. No router.param for memberId: its 404 would answer before that 403 (D44). memberId is
+  // not allow-listed (SEC-9): removeMember checks memberIds.includes before the uid becomes a path or
+  // a document ID, so its profile read must stay after that check.
+  router.delete("/:householdId/members/:memberId", async (req, res) => {
+    const result = await householdStore.removeMember(req.params.householdId, {
+      uid: req.params.memberId,
+      by: req.user.uid,
+    });
+    if (!result) {
+      return res.status(404).json({ error: "Household not found" });
+    }
+    if (result.forbidden) {
+      return res
+        .status(403)
+        .json({ error: "Only the household owner can do this" });
+    }
+    if (result.notMember) {
+      return res.status(404).json({ error: "Member not found" });
+    }
+    if (result.conflict) {
+      return res
+        .status(409)
+        .json({ error: "The only member cannot leave the household" });
+    }
+    res.status(204).end();
+  });
 
   router.get("/:householdId/rooms", async (req, res) => {
     res.json(await householdStore.listRooms(req.params.householdId));

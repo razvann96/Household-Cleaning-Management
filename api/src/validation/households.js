@@ -3,6 +3,8 @@
 
 const MAX_NAME_LENGTH = 60;
 const LOCALES = ["ro", "en"];
+// The longest Firebase Auth uid.
+const MAX_UID_LENGTH = 128;
 // IANA names only: DateTimeFormat also accepts offsets such as "+01:00", which the pattern refuses.
 const ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 
@@ -70,14 +72,24 @@ export function parseCreateBody(body, templateIds) {
   });
 }
 
+// The type only: membership is checked by the store, on the transaction's snapshot.
+function checkOwnerId(ownerId) {
+  return typeof ownerId === "string" &&
+    ownerId.length >= 1 &&
+    ownerId.length <= MAX_UID_LENGTH
+    ? { value: ownerId }
+    : { error: "Must be a member of this household" };
+}
+
 export function parsePatchBody(body) {
-  const { name, timezone } = body ?? {};
-  if (name === undefined && timezone === undefined) {
-    const error = "Give a name or a time zone";
-    return { fields: { name: error, timezone: error } };
+  const { name, timezone, ownerId } = body ?? {};
+  if (name === undefined && timezone === undefined && ownerId === undefined) {
+    const error = "Give a name, a time zone or an owner";
+    return { fields: { name: error, timezone: error, ownerId: error } };
   }
   return collect({
     name: name === undefined ? {} : checkName(name),
     timezone: timezone === undefined ? {} : checkTimeZone(timezone),
+    ownerId: ownerId === undefined ? {} : checkOwnerId(ownerId),
   });
 }

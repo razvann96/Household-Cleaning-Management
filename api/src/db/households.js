@@ -4,6 +4,7 @@ import { getDb } from "./firestore.js";
 import {
   linkHouseholdInTransaction,
   readProfileInTransaction,
+  unlinkHouseholdInTransaction,
 } from "./users.js";
 
 // A stored Timestamp, a Date about to be written, or null.
@@ -160,9 +161,12 @@ export function createHouseholdStore(projectId) {
         return { household: toHousehold(ref.id, data) };
       });
     },
-    // Changes only the given fields (DATA-6); null when the household does not exist. A new time zone
-    // moves every chore date to the same calendar day in that zone, in the same transaction.
-    async updateHousehold(householdId, changes) {
+    // Changes only the given fields (DATA-6). A new time zone moves every chore date to the same
+    // calendar day in that zone, in the same transaction. A new ownerId swaps the two roles; the
+    // owner check runs again on the snapshot, as requireRole read it before the transaction (DATA-5),
+    // and the new owner must be a member. Returns null (no household), { forbidden: true },
+    // { notMember: true } or { household }; nothing is written unless it is { household }.
+    async updateHousehold(householdId, changes, by) {
       const ref = household(householdId);
       return getDb(projectId).runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
@@ -170,25 +174,118 @@ export function createHouseholdStore(projectId) {
           return null;
         }
         const data = snapshot.data();
+        const { ownerId, ...fields } = changes;
+        // The current owner as ownerId changes nothing (R10).
+        const transfer = ownerId !== undefined && ownerId !== data.ownerId;
+        if (transfer && data.ownerId !== by) {
+          return { forbidden: true };
+        }
+        if (transfer && !(data.memberIds ?? []).includes(ownerId)) {
+          return { notMember: true };
+        }
         const zoneChanged =
-          changes.timezone !== undefined && changes.timezone !== data.timezone;
+          fields.timezone !== undefined && fields.timezone !== data.timezone;
         const chores = zoneChanged
           ? (await tx.get(ref.collection("chores"))).docs
           : [];
-        tx.update(ref, changes);
+        const members = { ...data.members };
+        const pairs = Object.entries(fields);
+        if (transfer) {
+          // The snapshot's owner is demoted, not the caller (R9); FieldPaths, as uids are not paths.
+          members[data.ownerId] = { ...members[data.ownerId], role: "member" };
+          members[ownerId] = { ...members[ownerId], role: "owner" };
+          pairs.push(
+            ["ownerId", ownerId],
+            [new FieldPath("members", data.ownerId, "role"), "member"],
+            [new FieldPath("members", ownerId, "role"), "owner"],
+          );
+        }
+        if (pairs.length > 0) {
+          tx.update(ref, ...pairs.flat());
+        }
         for (const chore of chores) {
           const dates = {};
           for (const field of DATE_FIELDS) {
             const value = chore.get(field);
             if (value) {
-              dates[field] = reanchor(value, data.timezone, changes.timezone);
+              dates[field] = reanchor(value, data.timezone, fields.timezone);
             }
           }
           if (Object.keys(dates).length > 0) {
             tx.update(chore.ref, dates);
           }
         }
-        return toHousehold(snapshot.id, { ...data, ...changes });
+        return {
+          household: toHousehold(snapshot.id, {
+            ...data,
+            ...fields,
+            ownerId: transfer ? ownerId : data.ownerId,
+            members,
+          }),
+        };
+      });
+    },
+    // A member leaves (uid === by) or the owner removes one, in one transaction (DATA-5): every check
+    // runs on the snapshot, in D44 order, and every read comes before the first write. An owner who
+    // leaves hands the household to the first remaining member (R7); the member's chores go to the
+    // shared pool (R6) and the household leaves their profile (R5). Returns null (no household),
+    // { forbidden: true }, { notMember: true }, { conflict: "sole" } or { removed: true }.
+    async removeMember(householdId, { uid, by }) {
+      const ref = household(householdId);
+      const assigned = ref
+        .collection("chores")
+        .where("assignee", "==", uid)
+        .select()
+        .limit(MAX_CHORES);
+      return getDb(projectId).runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (!snapshot.exists) {
+          return null;
+        }
+        const { ownerId, memberIds = [] } = snapshot.data();
+        if (uid !== by && ownerId !== by) {
+          return { forbidden: true };
+        }
+        // memberIds, never members[uid], which is truthy for a uid such as "constructor". Only after
+        // this check does the uid become a document ID (the profile read) or a path (SEC-9).
+        if (!memberIds.includes(uid)) {
+          return { notMember: true };
+        }
+        if (memberIds.length === 1) {
+          return { conflict: "sole" };
+        }
+        const chores = (await tx.get(assigned)).docs;
+        const profile = await readProfileInTransaction(tx, projectId, uid);
+        // FieldPaths, so a uid is never read as a dotted path (as in addMemberInTransaction).
+        const updates = [
+          new FieldPath("members", uid),
+          FieldValue.delete(),
+          "memberIds",
+          FieldValue.arrayRemove(uid),
+        ];
+        if (ownerId === uid) {
+          const heir = memberIds.find((id) => id !== uid);
+          updates.push(
+            "ownerId",
+            heir,
+            new FieldPath("members", heir, "role"),
+            "owner",
+          );
+        }
+        tx.update(ref, ...updates);
+        for (const chore of chores) {
+          tx.update(chore.ref, { assignee: null });
+        }
+        if (profile) {
+          unlinkHouseholdInTransaction(
+            tx,
+            projectId,
+            uid,
+            householdId,
+            profile.currentHouseholdId === householdId,
+          );
+        }
+        return { removed: true };
       });
     },
     async listRooms(householdId) {

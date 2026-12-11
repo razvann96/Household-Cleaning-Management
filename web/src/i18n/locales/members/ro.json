@@ -1,0 +1,39 @@
+{
+  "members": {
+    "title": "Membri",
+    "you": "Tu",
+    "role": {
+      "owner": "Proprietar",
+      "member": "Membru"
+    },
+    "loadError": "Membrii nu au putut fi încărcați.",
+    "retry": "Încearcă din nou",
+    "cancel": "Renunță",
+    "remove": {
+      "action": "Elimină",
+      "label": "Elimină pe {name}",
+      "title": "Elimini pe {name}?",
+      "message": "{name} nu va mai vedea această gospodărie. Treburile sale devin treburi comune.",
+      "confirm": "Elimină",
+      "error": "Membrul nu a putut fi eliminat."
+    },
+    "transfer": {
+      "action": "Fă-l proprietar",
+      "label": "Fă-l pe {name} proprietar",
+      "title": "Îl faci pe {name} proprietar?",
+      "message": "{name} devine proprietar, iar tu devii membru. Doar proprietarul poate invita, elimina membri și preda proprietatea.",
+      "confirm": "Fă-l proprietar",
+      "error": "Proprietatea nu a putut fi predată."
+    },
+    "leave": {
+      "action": "Părăsește gospodăria",
+      "title": "Părăsești gospodăria?",
+      "message": "Nu vei mai vedea camerele, treburile și planul acestei gospodării.",
+      "ownerNamed": "Nu vei mai vedea camerele, treburile și planul acestei gospodării. {name} devine proprietar.",
+      "ownerLongest": "Nu vei mai vedea camerele, treburile și planul acestei gospodării. Membrul care e de cel mai mult timp în gospodărie devine proprietar.",
+      "confirm": "Părăsește",
+      "error": "Nu ai putut părăsi gospodăria.",
+      "soleNote": "Ești singurul membru, așa că nu poți părăsi această gospodărie."
+    }
+  }
+}

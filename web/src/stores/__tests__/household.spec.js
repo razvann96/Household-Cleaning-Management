@@ -218,4 +218,31 @@ describe("household store", () => {
     store.householdIds = ["h1"]; // h2 left the list: the newest is current (R4)
     expect(store.currentId).toBe("h1");
   });
+
+  it("drops a left household and applies the profile; a failed profile read still drops it and keeps the state", async () => {
+    get.mockResolvedValue({
+      householdIds: ["h1", "h2", "h3"],
+      currentHouseholdId: "h2",
+    });
+    const store = useHouseholdStore();
+    await store.ensureLoaded("u1");
+    get.mockResolvedValue({
+      householdIds: ["h1", "h3"],
+      currentHouseholdId: "h1",
+    });
+
+    await store.dropHousehold("h2");
+
+    expect(get).toHaveBeenLastCalledWith("/me");
+    expect(store.householdIds).toEqual(["h1", "h3"]);
+    expect(store.currentId).toBe("h1");
+
+    get.mockRejectedValue(new ApiError(500, "boom"));
+
+    await store.dropHousehold("h1");
+
+    expect(store.householdIds).toEqual(["h3"]);
+    expect(store.currentId).toBe("h3");
+    expect(store.state).toBe("loaded");
+  });
 });

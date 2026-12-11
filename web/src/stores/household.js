@@ -116,6 +116,22 @@ export const useHouseholdStore = defineStore("household", () => {
     return profile.value;
   }
 
+  // After leaving (R4): the API has unlinked the profile, so the local copy drops the ID at once and
+  // currentId falls back to the newest remaining household, as the API resolves it (D196). It then
+  // applies the profile; a failed read keeps the local removal. Never rejects; state is left alone.
+  async function dropHousehold(id) {
+    householdIds.value = householdIds.value.filter((known) => known !== id);
+    try {
+      const answer = await get("/me");
+      if (Array.isArray(answer?.householdIds)) {
+        householdIds.value = answer.householdIds;
+      }
+      chosenId.value = answer?.currentHouseholdId ?? null;
+    } catch {
+      // The local removal stands: currentId is the newest remaining household either way.
+    }
+  }
+
   // At sign-out: the next ensureLoaded reloads even for the same uid, so each sign-in reads the
   // current profile and applies its language. The data stays until then (no flash).
   function forget() {
@@ -135,6 +151,7 @@ export const useHouseholdStore = defineStore("household", () => {
     loadHouseholds,
     select,
     updateProfile,
+    dropHousehold,
     forget,
   };
 });

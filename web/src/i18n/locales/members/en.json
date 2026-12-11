@@ -1,0 +1,39 @@
+{
+  "members": {
+    "title": "Members",
+    "you": "You",
+    "role": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "loadError": "The members could not be loaded.",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "remove": {
+      "action": "Remove",
+      "label": "Remove {name}",
+      "title": "Remove {name}?",
+      "message": "{name} will no longer see this household. Their chores become shared chores.",
+      "confirm": "Remove",
+      "error": "The member could not be removed."
+    },
+    "transfer": {
+      "action": "Make owner",
+      "label": "Make {name} the owner",
+      "title": "Make {name} the owner?",
+      "message": "{name} becomes the owner and you become a member. Only the owner can invite, remove members and hand over ownership.",
+      "confirm": "Make owner",
+      "error": "The ownership could not be handed over."
+    },
+    "leave": {
+      "action": "Leave household",
+      "title": "Leave the household?",
+      "message": "You will no longer see this household's rooms, chores and plan.",
+      "ownerNamed": "You will no longer see this household's rooms, chores and plan. {name} becomes the owner.",
+      "ownerLongest": "You will no longer see this household's rooms, chores and plan. The member who has been in the household the longest becomes the owner.",
+      "confirm": "Leave",
+      "error": "You could not leave the household.",
+      "soleNote": "You are the only member, so you cannot leave this household."
+    }
+  }
+}

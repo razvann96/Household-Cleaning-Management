@@ -105,6 +105,7 @@ const openToday = () => router.push({ name: "today" });
           {{ t("invites.join.alreadyMember") }}
         </p>
         <v-btn
+          v-if="!message?.final"
           color="primary"
           min-height="44"
           :loading="pending"

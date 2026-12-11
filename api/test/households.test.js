@@ -11,6 +11,9 @@ const PROJECT_ID = PID;
 const HOUSEHOLD = "read-api-h1";
 const MEMBER = "read-api-member";
 const OUTSIDER = "read-api-outsider";
+// A member of two households, of a third that left them out, and of a deleted one (R1, R2).
+const MULTI = "read-api-multi";
+const MULTI_HOMES = ["read-api-m1", "read-api-m2", "read-api-m3"];
 // 2026-12-10T22:30Z is already 11 December in Auckland (UTC+13), but still the 10th in UTC.
 const NOW = new Date("2026-12-10T22:30:00Z");
 
@@ -18,6 +21,7 @@ const servers = [];
 let baseUrl;
 let memberToken;
 let outsiderToken;
+let multiToken;
 
 async function startApp(options) {
   const server = createApp({ logRequests: false, ...options }).listen(0); // port 0: the system picks a free port
@@ -78,7 +82,40 @@ before(async () => {
   await chores
     .doc("c-today")
     .set(chore("Today", "bath", at("2026-12-10T20:00:00Z"))); // 11 Dec 09:00 local
-  for (const uid of [MEMBER, OUTSIDER]) {
+  const db = getDb(PROJECT_ID);
+  const homes = [
+    { name: "Flat", role: "member", memberIds: [MEMBER, MULTI] },
+    { name: "Cabin", role: "owner", memberIds: [MULTI] },
+    { name: "Former", role: "member", memberIds: [MEMBER] }, // no longer lists MULTI
+  ];
+  for (const [index, { name, role, memberIds }] of homes.entries()) {
+    await db
+      .collection("households")
+      .doc(MULTI_HOMES[index])
+      .set({
+        name,
+        timezone: "Europe/Bucharest",
+        ownerId: MEMBER,
+        members: { [MULTI]: { name: "Multi", role } },
+        memberIds,
+      });
+  }
+  // Out of name and creation order, with a deleted household in the middle.
+  await db
+    .collection("users")
+    .doc(MULTI)
+    .set({
+      displayName: "Multi",
+      email: "multi@example.com",
+      locale: "ro",
+      householdIds: [
+        MULTI_HOMES[1],
+        "read-api-deleted",
+        ...MULTI_HOMES.filter((_, i) => i !== 1),
+      ],
+    });
+  await db.collection("users").doc(OUTSIDER).delete();
+  for (const uid of [MEMBER, OUTSIDER, MULTI]) {
     await createTestUser(PROJECT_ID, {
       uid,
       displayName: uid,
@@ -87,6 +124,7 @@ before(async () => {
   }
   memberToken = await idTokenFor(MEMBER);
   outsiderToken = await idTokenFor(OUTSIDER);
+  multiToken = await idTokenFor(MULTI);
   baseUrl = await startApp({ firebaseProjectId: PROJECT_ID, now: () => NOW });
 });
 
@@ -218,6 +256,27 @@ test("unknown or malformed ids answer 404 and a bad due answers 400, all before 
     assert.equal(status, 400, query);
     assert.ok(body.fields.due, query);
   }
+});
+
+test("GET /api/households lists the caller's households with names and roles, in profile order (R1)", async () => {
+  const { status, body } = await get("", multiToken);
+
+  assert.equal(status, 200);
+  assert.deepEqual(body, [
+    { id: MULTI_HOMES[1], name: "Cabin", role: "owner" },
+    { id: MULTI_HOMES[0], name: "Flat", role: "member" },
+  ]);
+});
+
+test("GET /api/households skips deleted households and ones that no longer list the caller, and answers 404 without a profile (R2)", async () => {
+  const { body } = await get("", multiToken);
+  const listed = body.map((item) => item.id);
+  assert.ok(!listed.includes("read-api-deleted"));
+  assert.ok(!listed.includes(MULTI_HOMES[2]));
+
+  const missing = await get("", outsiderToken);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.error, "Profile not found");
 });
 
 test("the household route reads through the injected store", async () => {

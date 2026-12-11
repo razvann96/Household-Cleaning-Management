@@ -150,6 +150,19 @@ export function createHouseholdsRouter({
     next();
   });
 
+  // No :householdId here, so requireMember does not run: only the IDs of the caller's own profile
+  // are read, and each household must still list the caller (R1, R2, SEC-5).
+  router.get("/", async (req, res) => {
+    const { uid } = req.user;
+    const profile = await userStore.getProfile(uid);
+    if (!profile) {
+      return res.status(404).json({ error: "Profile not found" });
+    }
+    res.json(
+      await householdStore.listMemberHouseholds(uid, profile.householdIds),
+    );
+  });
+
   // No :householdId here, so requireMember does not run: any signed-in user with a profile may create.
   router.post("/", async (req, res) => {
     const parsed = parseCreateBody(req.body, TEMPLATE_IDS);

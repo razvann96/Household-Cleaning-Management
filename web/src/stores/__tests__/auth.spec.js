@@ -37,6 +37,14 @@ function reportUser(userOnStart) {
   });
 }
 
+// The listener the store registered, to report later auth states as Firebase would.
+async function signedInWithListener() {
+  reportUser(firebaseUser);
+  const auth = useAuthStore();
+  await auth.init();
+  return { auth, listener: onAuthStateChanged.mock.calls[0][1] };
+}
+
 describe("auth store", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -115,5 +123,49 @@ describe("auth store", () => {
     await expect(auth.signIn()).rejects.toBeInstanceOf(ApiError);
 
     expect(auth.user).toBeNull();
+  });
+
+  it("marks a sign-out it did not ask for as an ended session, and clears the mark at the next sign-in", async () => {
+    const { auth, listener } = await signedInWithListener();
+
+    listener(null);
+
+    expect(auth.sessionEnded).toBe(true);
+    expect(auth.user).toBeNull();
+
+    listener(firebaseUser);
+
+    expect(auth.sessionEnded).toBe(false);
+  });
+
+  it("signOut does not mark an ended session when Firebase reports the sign-out before it resolves", async () => {
+    const { auth, listener } = await signedInWithListener();
+    firebaseSignOut.mockImplementation(async () => listener(null));
+
+    await auth.signOut();
+
+    expect(auth.user).toBeNull();
+    expect(auth.sessionEnded).toBe(false);
+  });
+
+  it("endSession signs out of Firebase only, without removing this device", async () => {
+    const { auth } = await signedInWithListener();
+
+    await auth.endSession();
+
+    expect(firebaseSignOut).toHaveBeenCalledWith(fakeAuth);
+    expect(forgetThisDevice).not.toHaveBeenCalled();
+    expect(auth.user).toBeNull();
+    expect(auth.sessionEnded).toBe(true);
+  });
+
+  it("ignores a 401 from signOut's own device removal", async () => {
+    const { auth } = await signedInWithListener();
+    forgetThisDevice.mockImplementation(() => auth.endSession());
+
+    await auth.signOut();
+
+    expect(auth.sessionEnded).toBe(false);
+    expect(firebaseSignOut).toHaveBeenCalledOnce();
   });
 });

@@ -1,4 +1,5 @@
 import { addDays } from "../dates.js";
+import { ID_PATTERN } from "../db/firestore.js";
 import { isDay } from "./chores.js";
 import { checkLocale, collect } from "./households.js";
 
@@ -103,11 +104,26 @@ function checkTheme(input) {
   return valid ? { value: { palette, mode } } : { error };
 }
 
+// The type check first, so the pattern never runs on a non-string (SEC-9). Membership is checked
+// by the store, in the transaction that writes it (R3).
+function checkHouseholdId(value) {
+  return typeof value === "string" && ID_PATTERN.test(value)
+    ? { value }
+    : { error: "Give the ID of one of your households" };
+}
+
 // The patchable profile fields, any non-empty subset; unknown fields are dropped (API-5).
 // null is an error on every field except away and quietHours, where it clears them; the theme is not clearable.
 export function parsePatchMeBody(body, { today }) {
-  const { timeBudget, locale, digestTime, away, quietHours, theme } =
-    body ?? {};
+  const {
+    timeBudget,
+    locale,
+    digestTime,
+    away,
+    quietHours,
+    theme,
+    currentHouseholdId,
+  } = body ?? {};
   const parsed = collect({
     timeBudget: timeBudget === undefined ? {} : checkTimeBudget(timeBudget),
     locale: checkLocale(locale), // undefined passes and is dropped by collect
@@ -115,12 +131,16 @@ export function parsePatchMeBody(body, { today }) {
     away: away === undefined ? {} : checkAway(away, today),
     quietHours: quietHours === undefined ? {} : checkQuietHours(quietHours),
     theme: theme === undefined ? {} : checkTheme(theme),
+    currentHouseholdId:
+      currentHouseholdId === undefined
+        ? {}
+        : checkHouseholdId(currentHouseholdId),
   });
   // Nothing valid left (an empty body or only unknown fields): nothing to write (API-5).
   if (parsed.value && Object.keys(parsed.value).length === 0) {
     return {
       fields: {
-        body: "Give timeBudget, locale, digestTime, away, quietHours or theme",
+        body: "Give timeBudget, locale, digestTime, away, quietHours, theme or currentHouseholdId",
       },
     };
   }

@@ -6,7 +6,6 @@ import { useHouseholdStore } from "@/stores/household.js";
 
 // A completion's photo in History: a thumbnail loaded when the row comes into view, full size in
 // a dialog (R5, R6). The bytes need the token, so they come as a blob through the API (D145).
-// TODO(TD-completion-photo-ui-1): the ⋮ menu with Add photo, Replace and Remove (R7–R9) comes in history-photo-actions.
 const props = defineProps({
   completion: { type: Object, required: true }, // with `photo`
 });

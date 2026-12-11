@@ -1,9 +1,9 @@
 ---
 task: session-expired-redirect
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Go to sign-in when the session ends
@@ -27,7 +27,7 @@ The auth store learns to tell a session that ended by itself (the Firebase liste
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
 | 1 | `web/src/stores/auth.js` | modify | `sessionEnded` flag, `leaving` guard in `signOut()`, listener sets the flag, new `endSession()` |
-| 2 | `web/src/sessionExit.js` | create | `toSignIn(router)` and `watchSession(router)`: the 401 listener and the navigation on `sessionEnded` |
+| 2 | `web/src/sessionExit.js` | create | `watchSession(router)` (exported) and a private `toSignIn(router)`: the 401 listener and the navigation on `sessionEnded` |
 | 3 | `web/src/App.vue` | modify | register `watchSession(router)`, stop it in `onUnmounted` |
 | 4 | `web/src/views/SignInView.vue` | modify | info notice while `auth.sessionEnded` |
 | 5 | `web/src/i18n/locales/auth/ro.json`, `en.json` | modify | `auth.sessionEnded` text |
@@ -41,6 +41,7 @@ In `auth.js`:
 - Add `const sessionEnded = ref(false)` (exported) and a plain `let leaving = false` (not state).
 - Listener: a user to `null` without `leaving` is an ended session (R1); the flag is set **before** `user`, so watchers of `user` already see it. A signed-in user clears it (R6: a later button sign-out shows no notice).
 - `signOut()`: `leaving = true` at the start, `false` in `finally`. Both listener orders are covered: during the await `leaving` is set; after it, `user` is already `null`. `signIn()`'s failure path goes through `signOut()`, so it never sets the flag (R5).
+- `endSession()` is a no-op while `signOut()` runs (`if (leaving) return;`): the button's `forgetThisDevice()` DELETE can answer 401 with a rejected token, and that 401 must not set the flag or navigate (R6, R4; critique C1).
 - `endSession()` (R2, R3): no `forgetThisDevice` (the token is rejected, so the DELETE would fail too, scope Out of scope). `user` becomes `null` synchronously, so a second 401 sees no user (R4) and the listener's later `null` changes nothing.
 
 ```js
@@ -58,6 +59,9 @@ onAuthStateChanged(getAppAuth(), (firebaseUser) => {
 
 // The API rejected the token: local sign-out only (R2, R3). Never rejects.
 async function endSession() {
+  if (leaving) {
+    return; // a 401 from signOut()'s own DELETE: the button path navigates (R6)
+  }
   sessionEnded.value = true;
   user.value = null; // at once: concurrent 401s see no user (R4)
   try {
@@ -72,11 +76,11 @@ Return `sessionEnded` and `endSession` from the store.
 
 ### Step 2. `web/src/sessionExit.js`
 
-Two exports, both with a short comment naming the requirements.
+One export, `watchSession`, and a module-private `toSignIn`, each with a short comment naming the requirements.
 
 ```js
 // The protected page the session ended on comes back after sign-in (R1, R2, R7).
-export function toSignIn(router) {
+function toSignIn(router) {
   const { meta, fullPath } = router.currentRoute.value;
   if (!meta.requiresAuth) {
     return Promise.resolve(); // sign-in, not-found, or before the first navigation
@@ -101,7 +105,7 @@ export function watchSession(router) {
 }
 ```
 
-The button path does not navigate here: `sessionEnded` stays `false`, and AppNavigation keeps its own `push` (no double navigation).
+The button path does not navigate here: `sessionEnded` stays `false` (even if `forgetThisDevice`'s DELETE answers 401, `endSession()` returns early), and AppNavigation keeps its own `push` (no double navigation).
 
 ### Step 3. App.vue
 
@@ -118,7 +122,7 @@ Above the intro: `<v-alert v-if="auth.sessionEnded" type="info" variant="tonal" 
 ## Interfaces and data
 
 - Auth store: new state `sessionEnded: boolean`, new action `endSession(): Promise<void>` (never rejects).
-- `sessionExit.js`: `toSignIn(router): Promise`, `watchSession(router): () => void`.
+- `sessionExit.js`: `watchSession(router): () => void`.
 - UI: `/sign-in?redirect=<path>` with an info alert after an automatic sign-out.
 - No API, data model, configuration or dependency change.
 
@@ -129,6 +133,7 @@ Above the intro: `<v-alert v-if="auth.sessionEnded" type="info" variant="tonal" 
 | T1 | `web/src/stores/__tests__/auth.spec.js` | listener reports `null` after a user, no `signOut()` running: `sessionEnded` true, `user` null; a following user report clears it | R1, R6 | new |
 | T2 | `web/src/stores/__tests__/auth.spec.js` | `signOut()` whose Firebase mock calls the listener with `null` during the await: `sessionEnded` stays false | R6 | new |
 | T3 | `web/src/stores/__tests__/auth.spec.js` | `endSession()`: Firebase `signOut` called, `forgetThisDevice` not called, `user` null, `sessionEnded` true | R2, R3 | new |
+| T3b | `web/src/stores/__tests__/auth.spec.js` | `signOut()` whose `forgetThisDevice` mock calls `endSession()` (a 401 from its DELETE): `sessionEnded` stays false, Firebase `signOut` called once | R4, R6 | new |
 | T4 | `web/src/__tests__/sessionExit.spec.js` | real routes and guard (as `householdExit.spec.js`) on `/history`; three 401s through the `onApiError` listener: `signOut` once, `router.replace` once, route `/sign-in?redirect=/history` | R2, R4 | new |
 | T5 | `web/src/__tests__/sessionExit.spec.js` | on `/rooms/r1`, the stored auth listener reports `null`: route `/sign-in?redirect=/rooms/r1` | R1 | new |
 | T6 | `web/src/__tests__/sessionExit.spec.js` | on `/sign-in` (signed in, as during `signIn()`), a 401 for `/me`: no `signOut`, no navigation; a 401 with no user: same | R5 | new |
@@ -146,15 +151,19 @@ Commands: `npm --prefix web run test:unit -- --run`, `npm --prefix web run lint`
 
 ## Size
 
-- Production code: about 75 changed lines in 6 files (auth.js ~25, sessionExit.js ~30, App.vue ~4, SignInView.vue ~8, two locale files ~2); new runtime dependencies: none
+- Production code: about 78 changed lines in 6 files (auth.js ~28, sessionExit.js ~30, App.vue ~4, SignInView.vue ~8, two locale files ~2); new runtime dependencies: none
 - Increment budget: fits
 
 ## Risks
 
 - A 401 during the first navigation (guard's `GET /me`): `currentRoute` is still the start location, so `toSignIn` does nothing and the target page renders signed out; its next navigation runs the guard. Rare (a token rejected at load); accepted and noted for KNOWN_ISSUES if seen in testing.
-- Firebase calls the listener before `signOut()` resolves, or after: `leaving` plus the `user` check cover both orders (T2 covers the first, the existing `signOut` test the second).
+- Firebase calls the listener before `signOut()` resolves, or after: `leaving` plus the `user` check cover both orders (T2 covers the first, the existing `signOut` test the second). A 401 inside `signOut()` is absorbed by the same guard (T3b).
 - A page that catches its 401 shows an error for a moment before the replace: the listener runs before the caller gets the error, and the replace starts in the same tick, so the page unmounts at once.
 
 ## Changes since the previous version
 
-—
+| Critique item | Change |
+| --- | --- |
+| C1 | `endSession()` returns early while `signOut()` runs (`leaving`), so a 401 from `forgetThisDevice()`'s DELETE neither sets `sessionEnded` nor navigates (Step 1 bullet and snippet, Step 2 note); new test T3b |
+| Suggestion: private `toSignIn` | `toSignIn` is no longer exported (Files, Step 2, Interfaces) |
+| Suggestion: T6 | kept as one test with two assertions |

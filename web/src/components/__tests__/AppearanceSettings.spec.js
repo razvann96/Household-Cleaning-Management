@@ -30,6 +30,9 @@ function mountSection() {
 const primary = (theme) => theme.current.value.colors.primary;
 const pressed = (wrapper, id) =>
   wrapper.get(`[data-testid="${id}"]`).attributes("aria-pressed");
+// Vuetify's own pressed style, which must follow the choice as aria-pressed does.
+const active = (wrapper, id) =>
+  wrapper.get(`[data-testid="${id}"]`).classes("v-btn--active");
 
 describe("AppearanceSettings", () => {
   beforeEach(() => {
@@ -58,6 +61,7 @@ describe("AppearanceSettings", () => {
     });
     await flushPromises();
     expect(pressed(wrapper, "palette-lavender")).toBe("true");
+    expect(active(wrapper, "palette-lavender")).toBe(true);
     expect(wrapper.find('[data-testid="appearance-error"]').exists()).toBe(
       false,
     );
@@ -73,6 +77,8 @@ describe("AppearanceSettings", () => {
     expect(primary(theme)).toBe(PALETTES.teal.light.colors.primary);
     expect(pressed(wrapper, "palette-teal")).toBe("true");
     expect(pressed(wrapper, "palette-sage")).toBe("false");
+    expect(active(wrapper, "palette-teal")).toBe(true);
+    expect(active(wrapper, "palette-sage")).toBe(false);
     expect(wrapper.get('[data-testid="appearance-error"]').text()).toContain(
       "Your preferences could not be saved.",
     );

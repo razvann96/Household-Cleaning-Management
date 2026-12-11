@@ -4,7 +4,7 @@ artifact: pr
 branch: members-manage-api
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/57
 ---
 
 # feat(api): leave a household, remove a member and transfer ownership

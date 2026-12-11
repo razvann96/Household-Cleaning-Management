@@ -5,6 +5,12 @@
     "rooms": "Rooms",
     "chores": "Chores",
     "history": "History",
-    "settings": "Settings"
+    "settings": "Settings",
+    "household": {
+      "label": "Household",
+      "owner": "Owner",
+      "member": "Member",
+      "switchError": "Could not switch the household."
+    }
   }
 }

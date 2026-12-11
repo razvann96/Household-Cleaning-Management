@@ -1,16 +1,26 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import HouseholdSwitcher from "@/components/HouseholdSwitcher.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import { useAuthStore } from "@/stores/auth.js";
+import { useHouseholdStore } from "@/stores/household.js";
 import { svgIcon } from "@/svgIcon.js";
 
 const { mobile } = useDisplay();
 const { t } = useI18n();
 const router = useRouter();
 const auth = useAuthStore();
+const household = useHouseholdStore();
+
+// Here, not in the switcher, which shows only once the list holds two households (R7). Again after
+// a create or join; a failed load keeps the switcher hidden until the list changes.
+watch(() => household.householdIds, household.loadHouseholds, {
+  immediate: true,
+});
+const showSwitcher = computed(() => household.households.length >= 2);
 
 // A Google account may have no display name.
 const userName = computed(
@@ -90,6 +100,10 @@ const phoneItems = items.filter((item) => !item.desktopOnly);
         >{{ t("auth.signOut") }}</v-btn
       >
       <LanguageSwitcher class="mr-2" />
+      <!-- Its own row: the bar has no room left at 360px (VUE-6). -->
+      <template v-if="showSwitcher" #extension>
+        <HouseholdSwitcher class="px-3 flex-grow-1" />
+      </template>
     </v-app-bar>
     <!-- The bar's colour goes to every button, so the active one takes primary through active-color (R3). -->
     <v-bottom-navigation
@@ -121,6 +135,9 @@ const phoneItems = items.filter((item) => !item.desktopOnly);
     data-testid="sidebar"
     :aria-label="t('nav.main')"
   >
+    <template #prepend>
+      <HouseholdSwitcher class="pa-3" />
+    </template>
     <!-- A list item uses its colour only when active: the current page in primary (R3). -->
     <v-list nav color="primary">
       <v-list-item

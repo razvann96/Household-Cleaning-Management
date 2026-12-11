@@ -85,9 +85,14 @@ export const useHouseholdStore = defineStore("household", () => {
     return householdId;
   }
 
-  // Names and roles for the switcher. A failure leaves the list empty and never rejects, so the
-  // switcher stays hidden until the next load.
+  // Names and roles for the switcher, shown from two households on (R7). With fewer, the list is
+  // emptied without a request, so a previous user's list never shows. A failure leaves the list
+  // empty and never rejects, so the switcher stays hidden until the next load.
   async function loadHouseholds() {
+    if (householdIds.value.length < 2) {
+      households.value = [];
+      return;
+    }
     try {
       const answer = await get("/households");
       households.value = Array.isArray(answer) ? answer : [];

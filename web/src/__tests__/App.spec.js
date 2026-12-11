@@ -7,10 +7,12 @@ import { get } from "@/api/http.js";
 import roAuth from "@/i18n/locales/auth/ro.json";
 import { createAppI18n } from "@/i18n";
 import enCalendar from "@/i18n/locales/calendar/en.json";
+import enMembers from "@/i18n/locales/members/en.json";
 import enNav from "@/i18n/locales/nav/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
 import roErrors from "@/i18n/locales/errors/ro.json";
 import roCalendar from "@/i18n/locales/calendar/ro.json";
+import roMembers from "@/i18n/locales/members/ro.json";
 import roNav from "@/i18n/locales/nav/ro.json";
 import roOnboarding from "@/i18n/locales/onboarding/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
@@ -149,6 +151,22 @@ describe("App shell", () => {
     const wrapper = await mountApp(path);
 
     expect(wrapper.get("h1").text()).toBe(title);
+  });
+
+  it("shows the removed-member notice in Romanian, and in English after switching", async () => {
+    const wrapper = await mountApp("/rooms");
+    const notice = () =>
+      document.body.querySelector('[data-testid="removed-notice"]');
+    expect(notice()?.textContent ?? "").not.toContain(
+      roMembers.members.removedNotice,
+    );
+
+    useHouseholdStore().showRemovedNotice();
+    await flushPromises();
+    expect(notice().textContent).toContain(roMembers.members.removedNotice);
+
+    await languageButton(wrapper, "en").trigger("click");
+    expect(notice().textContent).toContain(enMembers.members.removedNotice);
   });
 
   it("shows the not-found page for an unknown path, with a way back and the navigation", async () => {

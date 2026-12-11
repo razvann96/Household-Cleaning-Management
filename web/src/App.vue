@@ -7,6 +7,7 @@ import { reasonOfStatus } from "@/apiErrors.js";
 import AppNavigation from "@/components/AppNavigation.vue";
 import BaseState from "@/components/BaseState.vue";
 import UpdateSnackbar from "@/components/UpdateSnackbar.vue";
+import { watchRemoval } from "@/householdExit.js";
 import { SUPPORTED_LOCALES, setLocale } from "@/i18n";
 import { applyTheme } from "@/plugins/vuetify.js";
 import { useAuthStore } from "@/stores/auth.js";
@@ -65,6 +66,9 @@ const removeAfterEach = router.afterEach(() => {
   }
 });
 onUnmounted(removeAfterEach);
+// A member removed while the app is open leaves that household with a notice (removed-member-redirect).
+const stopRemovalWatch = watchRemoval(router);
+onUnmounted(stopRemovalWatch);
 
 // Without the profile the app cannot tell a new user from a failure: no page, only a retry (R4).
 const showProfileError = computed(
@@ -114,5 +118,13 @@ async function retry() {
       </div>
     </v-main>
     <UpdateSnackbar />
+    <!-- Outside v-main: it shows on any landing page, onboarding included. -->
+    <v-snackbar
+      :model-value="household.removedNotice"
+      data-testid="removed-notice"
+      @update:model-value="(open) => open || household.clearRemovedNotice()"
+    >
+      {{ t("members.removedNotice") }}
+    </v-snackbar>
   </v-app>
 </template>

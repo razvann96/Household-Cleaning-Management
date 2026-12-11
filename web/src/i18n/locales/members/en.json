@@ -8,6 +8,7 @@
     },
     "loadError": "The members could not be loaded.",
     "retry": "Try again",
+    "removedNotice": "You are no longer part of the household you were viewing.",
     "cancel": "Cancel",
     "remove": {
       "action": "Remove",

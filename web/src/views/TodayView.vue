@@ -109,6 +109,15 @@ function onAction(chore, action) {
       >
         {{ t("today.room.open") }}
       </v-btn>
+      <v-btn
+        variant="tonal"
+        min-height="44"
+        class="mb-4 ml-2"
+        :to="{ name: 'calendar' }"
+        data-testid="calendar-open"
+      >
+        {{ t("calendar.open") }}
+      </v-btn>
       <!-- Above the empty state too: a Done or Undo on the last chore can fail (R7, R8). -->
       <!-- No icon: the app loads no icon font; the text carries the meaning. -->
       <v-alert

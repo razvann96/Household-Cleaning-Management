@@ -12,6 +12,7 @@ import { VSelect } from "vuetify/components";
 import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { ApiError, del, get, patch, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import roCalendar from "@/i18n/locales/calendar/ro.json";
 import { formatDay } from "@/planActions.js";
 import roAway from "@/i18n/locales/away/ro.json";
 import roErrors from "@/i18n/locales/errors/ro.json";
@@ -219,6 +220,16 @@ describe("TodayView", () => {
     const done = first.get('[data-testid="done"]');
     expect(done.text()).toBe(ro.today.done);
     expect(done.attributes("aria-label")).toBe("Gata: Wipe the hob");
+  });
+
+  it("links to the calendar from the loaded page (T15)", async () => {
+    get.mockResolvedValue(PLAN);
+
+    const wrapper = await mountToday();
+
+    const link = wrapper.get('[data-testid="calendar-open"]');
+    expect(link.attributes("href")).toBe("/calendar");
+    expect(link.text()).toBe(roCalendar.calendar.open);
   });
 
   it("shows a plan row's action icon, and the icon and text of its Done button", async () => {

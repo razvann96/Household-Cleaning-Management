@@ -29,6 +29,12 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/calendar",
+    name: "calendar",
+    component: () => import("../views/CalendarView.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/history",
     name: "history",
     component: () => import("../views/HistoryView.vue"),

@@ -188,4 +188,34 @@ describe("household store", () => {
     expect(store.householdIds).toEqual(["h1", "h2", "h3"]);
     expect(store.currentId).toBe("h3");
   });
+
+  it("selects a household only after the PATCH succeeds, keeps it on a failure, and falls back to the newest for a stale choice", async () => {
+    get.mockResolvedValue({
+      householdIds: ["h1", "h2"],
+      currentHouseholdId: "h1",
+    });
+    const store = useHouseholdStore();
+    await store.ensureLoaded("u1");
+    expect(store.currentId).toBe("h1");
+
+    let resolvePatch;
+    patch.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePatch = resolve;
+      }),
+    );
+    const selecting = store.select("h2");
+    expect(patch).toHaveBeenCalledWith("/me", { currentHouseholdId: "h2" });
+    expect(store.currentId).toBe("h1");
+    resolvePatch({ householdIds: ["h1", "h2"], currentHouseholdId: "h2" });
+    await selecting;
+    expect(store.currentId).toBe("h2");
+
+    patch.mockRejectedValue(new ApiError(403, "Not a member"));
+    await expect(store.select("h1")).rejects.toMatchObject({ status: 403 });
+    expect(store.currentId).toBe("h2");
+
+    store.householdIds = ["h1"]; // h2 left the list: the newest is current (R4)
+    expect(store.currentId).toBe("h1");
+  });
 });

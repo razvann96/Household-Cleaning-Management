@@ -5,13 +5,16 @@ import {
   mount,
 } from "@vue/test-utils";
 import { createPinia } from "pinia";
+import { VListItem, VMenu } from "vuetify/components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, get, getBlob } from "@/api/http.js";
+import { ApiError, del, get, getBlob } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import { formatDay } from "@/planActions.js";
 import roErrors from "@/i18n/locales/errors/ro.json";
 import roPages from "@/i18n/locales/pages/ro.json";
+import roPhoto from "@/i18n/locales/photo/ro.json";
 import ro from "@/i18n/locales/history/ro.json";
+import { pickImage, uploadPhoto } from "@/photos.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { useHouseholdStore } from "@/stores/household.js";
 import HistoryView from "../HistoryView.vue";
@@ -20,6 +23,13 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
   getBlob: vi.fn(),
+  del: vi.fn(),
+}));
+// jsdom has no picker or canvas: the pick and the upload are mocked, the rest of photos.js is real.
+vi.mock("@/photos.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  pickImage: vi.fn(),
+  uploadPhoto: vi.fn(),
 }));
 
 const FIRST = "/households/h1/completions";
@@ -283,6 +293,173 @@ describe("HistoryView", () => {
       expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith(
         "blob:photo-a",
       );
+    });
+
+    describe("photo actions", () => {
+      const FILE = new File(["jpeg"], "photo.jpg", { type: "image/jpeg" });
+      const NEWER = { ...PHOTO, uploadedAt: "2026-12-03T08:00:00.000Z" };
+      // Menu items, the dialog and the snackbar are teleported to <body>, outside the wrapper.
+      const inBody = (selector) =>
+        new DOMWrapper(document.body.querySelector(selector));
+      const snackbarText = () =>
+        inBody('[data-testid="history-snackbar"]').text();
+      const actions = (wrapper) =>
+        wrapper.findAll('[data-testid="photo-actions"]');
+      const thumbs = (wrapper) =>
+        wrapper.findAll('[data-testid="photo-thumb"]');
+
+      // Opens the ⋮ menu of the index-th menu on the page; returns the test IDs of its items.
+      async function openMenu(wrapper, index) {
+        await actions(wrapper)[index].trigger("click");
+        await flushPromises();
+        const menu = wrapper.findAllComponents(VMenu)[index];
+        return menu
+          .findAllComponents(VListItem)
+          .map((item) => item.attributes("data-testid"));
+      }
+      async function choose(testId) {
+        await inBody(`[data-testid="${testId}"]`).trigger("click");
+        await flushPromises();
+      }
+
+      it("shows the ⋮ on a done row and on a row with a photo, not on a skipped row without one (R1)", async () => {
+        answer({
+          completions: [
+            completion("x", "2026-12-02T10:00:00.000Z"),
+            completion("y", "2026-12-02T09:00:00.000Z", { status: "skipped" }),
+            completion("z", "2026-12-02T08:00:00.000Z", {
+              status: "skipped",
+              photo: PHOTO,
+            }),
+          ],
+          next: null,
+        });
+        const wrapper = await mountHistory();
+
+        const rows = wrapper.findAll('[data-testid="history-row"]');
+        expect(
+          rows.map((row) => row.find('[data-testid="photo-actions"]').exists()),
+        ).toEqual([true, false, true]);
+      });
+
+      it("offers Add photo without a photo, Replace and Remove with one, in English (R2, R8)", async () => {
+        answer(WITH_PHOTO);
+        const wrapper = await mountHistory("en");
+
+        expect(actions(wrapper)[1].attributes("aria-label")).toBe(
+          "Photo actions: Chore b",
+        );
+        expect(await openMenu(wrapper, 1)).toEqual(["photo-add"]);
+        expect(await openMenu(wrapper, 0)).toEqual([
+          "photo-replace",
+          "photo-remove",
+        ]);
+      });
+
+      it("Add photo uploads the picked file, shows the thumbnail and Photo added. (R3, R7)", async () => {
+        answer(WITH_PHOTO);
+        pickImage.mockResolvedValue(FILE);
+        uploadPhoto.mockImplementation(async (_, done) => ({
+          ...done,
+          photo: NEWER,
+        }));
+        const wrapper = await mountHistory();
+
+        await openMenu(wrapper, 1);
+        await choose("photo-add");
+
+        expect(uploadPhoto).toHaveBeenCalledExactlyOnceWith(
+          "h1",
+          WITH_PHOTO.completions[1],
+          FILE,
+        );
+        await vi.waitFor(() =>
+          expect(snackbarText()).toContain(roPhoto.photo.added),
+        );
+        expect(thumbs(wrapper)).toHaveLength(2);
+        await intoView();
+        expect(getBlob).toHaveBeenLastCalledWith(
+          "/households/h1/chores/b/completions/b/photo",
+        );
+      });
+
+      it("Replace loads the new photo and revokes the old URL (R4)", async () => {
+        answer(WITH_PHOTO);
+        URL.createObjectURL
+          .mockReturnValueOnce("blob:1")
+          .mockReturnValueOnce("blob:2");
+        pickImage.mockResolvedValue(FILE);
+        uploadPhoto.mockImplementation(async (_, done) => ({
+          ...done,
+          photo: NEWER,
+        }));
+        const wrapper = await mountHistory();
+        await intoView();
+
+        await openMenu(wrapper, 0);
+        await choose("photo-replace");
+
+        expect(getBlob).toHaveBeenCalledTimes(2);
+        expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:1");
+        expect(thumb(wrapper).get("img").attributes("src")).toBe("blob:2");
+      });
+
+      it("Remove asks first: Cancel sends nothing, a confirmed Remove deletes the photo (R5, R7, R8)", async () => {
+        answer(WITH_PHOTO);
+        del.mockResolvedValue(null);
+        const wrapper = await mountHistory();
+
+        await openMenu(wrapper, 0);
+        await choose("photo-remove");
+        await vi.waitFor(() =>
+          expect(document.body.textContent).toContain(
+            roPhoto.photo.removeTitle.replace("{title}", "Chore a"),
+          ),
+        );
+        await choose("photo-remove-cancel");
+        expect(del).not.toHaveBeenCalled();
+
+        await openMenu(wrapper, 0);
+        await choose("photo-remove");
+        await choose("photo-remove-confirm");
+
+        expect(del).toHaveBeenCalledExactlyOnceWith(PHOTO_PATH);
+        expect(thumbs(wrapper)).toHaveLength(0);
+        await vi.waitFor(() =>
+          expect(snackbarText()).toContain(roPhoto.photo.removed),
+        );
+      });
+
+      it("a failed Remove shows the error and the reason, and the thumbnail stays (R6)", async () => {
+        answer(WITH_PHOTO);
+        del.mockRejectedValue(new ApiError(500, "x"));
+        const wrapper = await mountHistory();
+
+        await openMenu(wrapper, 0);
+        await choose("photo-remove");
+        await choose("photo-remove-confirm");
+
+        await vi.waitFor(() =>
+          expect(snackbarText()).toContain(roPhoto.photo.error.remove),
+        );
+        expect(snackbarText()).toContain(roErrors.errors.server);
+        expect(thumbs(wrapper)).toHaveLength(1);
+      });
+
+      it("a Remove that finds no photo (404) clears the thumbnail as removed", async () => {
+        answer(WITH_PHOTO);
+        del.mockRejectedValue(new ApiError(404, "Photo not found"));
+        const wrapper = await mountHistory();
+
+        await openMenu(wrapper, 0);
+        await choose("photo-remove");
+        await choose("photo-remove-confirm");
+
+        expect(thumbs(wrapper)).toHaveLength(0);
+        await vi.waitFor(() =>
+          expect(snackbarText()).toContain(roPhoto.photo.removed),
+        );
+      });
     });
   });
 });

@@ -50,10 +50,10 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `ea53476` feat(web): switch households from the navigation
 - Changes: `web/src/components/HouseholdSwitcher.vue`: new; controlled `v-select`, `switchTo` (select, reset rooms and chores, `plan.load()` on Today or push to Today), error snackbar; `web/src/components/AppNavigation.vue`: watch on `householdIds` that calls `loadHouseholds`, the switcher in the app bar's `extension` slot (phone, only when `households.length >= 2`) and in the drawer's `prepend` slot; `web/src/stores/household.js`: `loadHouseholds()` empties the list without a request for fewer than two households; `web/src/i18n/locales/nav/{ro,en}.json`: `nav.household.*`
-- Decisions: (1) the load watch lives in `AppNavigation`, and `showSwitcher` uses `households.length` (the critique's suggestion), so the phone row never shows empty after a failed load; (2) `loadHouseholds()` clears the list for fewer than two households, so a list from a previous sign-in never shows to a user with one household; (3) steps 7, 8 and 10 are one commit, as the component needs its messages and is only reachable through the navigation
+- Decisions: (1) the load watch lives in `AppNavigation`, and `showSwitcher` uses `households.length` (the critique's suggestion), so the phone row never shows empty after a failed load; (2) `loadHouseholds()` clears the list for fewer than two households, so a list from a previous sign-in never shows to a user with one household
 - Tests: T8: one household → no select; two → items `Flat · Owner`, `Cabin · Member`, the newest selected. T9: from Rooms, a pick PATCHes, empties rooms and chores, routes to Today. T10: on Today, a pick reads `/households/a/plan/today` and the plan is loaded. T11: a failed PATCH keeps B selected, stays on Rooms and shows the translated error. R11: `locales.spec.js` (existing) passes
 - Review focus: `switchTo` returns early on pending or on the current ID; `pending` is reset in `finally` before the navigation; the `extension` slot at 360px (manual check in task-testing)
-- Deviation from the plan: the load watch is in `AppNavigation`, not the switcher (Decision 1); `loadHouseholds()` has the fewer-than-two guard (Decision 2). Both stay within the planned files. T9 waits for the route with `vi.waitFor`, because the push settles after more than one `flushPromises` in this setup
+- Deviation from the plan: steps 7, 8 and 10 are one commit, and step 10 comes before step 9: the component needs its messages and is reachable only through the navigation. The load watch is in `AppNavigation`, not the switcher (Decision 1); `loadHouseholds()` has the fewer-than-two guard (Decision 2). Both stay within the planned files. T9 waits for the route with `vi.waitFor`, because the push settles after more than one `flushPromises` in this setup
 
 ## Increment 6: plan step "9. `JoinView.vue`"
 
@@ -64,11 +64,33 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: `preview.value.alreadyMember` decides whether to PATCH; a failed PATCH shows `invites.join.joinError` with its reason
 - Deviation from the plan: none
 
+## Increment 7: VUE-6 touch target (self-check against `docs/standards/`)
+
+- Commit: `c4d1bae` fix(web): give the household switcher a 44px touch target
+- Changes: `web/src/components/HouseholdSwitcher.vue`: `density="comfortable"` (48px) instead of the plan's `compact` (40px); `web/src/components/AppNavigation.vue`: `extension-height="56"`, so the 48px field fits the phone row; `web/src/components/__tests__/HouseholdSwitcher.spec.js`: the mount fills the list through `loadHouseholds()`
+- Decisions: none
+- Tests: T8 now also checks that one household sends no request and two send `GET /households`, so `loadHouseholds()` and its guard are covered
+- Review focus: the phone app bar is now 56px + 56px for members of two or more households
+- Deviation from the plan: the plan's `density="compact"` broke VUE-6 (44px targets); impact: a taller select, no scope change
+
+## Increment 8: Open Today after an unusable link
+
+- Commit: `65f9fac` fix(web): hide open today after an unusable invite link
+- Changes: `web/src/views/JoinView.vue`: the member's Open Today button has `v-if="!message?.final"`, as the Join button has
+- Decisions: no new test; the Join button's 409 test covers the same condition
+- Tests: none new
+- Review focus: a member whose accept answers 404 or 410 now sees only "Go to Today", not a button that retries a dead link
+- Deviation from the plan: none (a gap the reuse of `enter()` opened)
+
+## Size
+
+About 247 changed production lines in 10 code files plus the two translation files (the plan estimated ~205); under the 300-line budget. No new dependency.
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 243 passed, 0 failed; web 364 passed, 0 failed |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 243 passed, 0 failed (after increment 6); web 364 passed, 0 failed (after increment 8) |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | succeeded |
 

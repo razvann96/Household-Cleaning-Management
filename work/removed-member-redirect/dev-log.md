@@ -2,7 +2,7 @@
 task: removed-member-redirect
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -64,13 +64,22 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: the Romanian wording; "lui {name}" before a female name is colloquial (the written form would be "Anei"), but neutral.
 - Deviation from the plan: none (`removedNotice` went in with Increment 4).
 
+## Increment 7: test finding F1 (round 2)
+
+- Commit: `7c9eca7` fix(removed-member-redirect): clear the Today message when the household changes
+- Changes: `web/src/views/TodayView.vue`: a `watch` on `household.currentId` sets `message` to `null`. `web/src/views/__tests__/TodayView.spec.js`: one test.
+- Decisions: clear on the household change rather than skip the 403 in `onRecord`'s `catch`: it also covers the other sources of `message` (the room check-off, the Undo error of `TodayNotice`) and a household switch, where an action's error belongs to the household left. The `catch` sets the message as soon as the request fails; `currentId` changes only after `dropHousehold`'s `GET /me`, so the watcher runs after it.
+- Tests: a Done answering the `NOT_MEMBER` 403 shows the error; after `householdIds` becomes `["h2"]` (what `dropHousehold` leaves) the alert is gone. The test fails without the fix.
+- Review focus: the order of the `catch` and the `currentId` change (above); the watcher also clears an error on a plain switch from the switcher, which is wanted.
+- Deviation from the plan: one more production file (`TodayView.vue`, 11 lines); 6 code files in all, within the budget.
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 251 passed, 0 failed; web 388 passed, 0 failed |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | built |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 251 passed, 0 failed; web 389 passed, 0 failed (round 2) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (round 2) |
+| build: `npm --prefix web run build` | built (round 2) |
 
 ## Notes for testing
 

@@ -44,11 +44,14 @@ export function createMeRouter({
         .status(400)
         .json({ error: "Invalid profile", fields: parsed.fields });
     }
-    const profile = await userStore.updateProfile(req.user.uid, parsed.value);
-    if (!profile) {
+    const result = await userStore.updateProfile(req.user.uid, parsed.value);
+    if (!result) {
       return res.status(404).json({ error: "Profile not found" });
     }
-    res.json(profile);
+    if (result.notMember) {
+      return res.status(403).json({ error: "Not a member of this household" });
+    }
+    res.json(result.profile);
   });
 
   // The caller's own data as one JSON download (GDPR Art. 20). The profile first: without it

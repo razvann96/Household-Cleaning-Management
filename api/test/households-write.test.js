@@ -109,6 +109,26 @@ test("POST /api/households builds a house from the template and links it to the 
   assert.ok(profile.householdIds.includes(id));
 });
 
+test("a created household becomes the current one (R6)", async () => {
+  await getDb(PID)
+    .collection("users")
+    .doc(MEMBER)
+    .update({ householdIds: [SHARED], currentHouseholdId: SHARED });
+
+  const created = await create(
+    { name: "Second", timezone: "Europe/Bucharest", templateId: "studio" },
+    MEMBER,
+  );
+
+  assert.equal(created.status, 201);
+  const profile = (await call("GET", "/api/me", { uid: MEMBER })).body;
+  assert.deepEqual(profile.householdIds, [SHARED, created.body.id]);
+  assert.equal(profile.currentHouseholdId, created.body.id);
+  // Stored, not only the fallback to the newest: a later list order cannot bring A back.
+  const stored = await getDb(PID).collection("users").doc(MEMBER).get();
+  assert.equal(stored.get("currentHouseholdId"), created.body.id);
+});
+
 test("the names follow the locale in the body, else the profile's locale", async () => {
   const english = await create({
     name: "Studio",

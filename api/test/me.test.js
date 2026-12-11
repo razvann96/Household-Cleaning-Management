@@ -57,6 +57,12 @@ const DECORATOR = {
   displayName: "Sorina Pop",
   email: "me-decorator@example.com",
 };
+// With a profile for the current household tests (R3, R4).
+const SWITCHER = {
+  uid: "me-switcher",
+  displayName: "Vlad Pop",
+  email: "me-switcher@example.com",
+};
 const BUDGET = { mon: 30, tue: 20, wed: 30, thu: 20, fri: 10, sat: 90, sun: 0 };
 // The fixed clock: late on 8 December in UTC (already the 9th in Bucharest), so "yesterday" is the 7th.
 const NOW = new Date("2026-12-08T23:30:00Z");
@@ -77,6 +83,7 @@ before(async () => {
     TRAVELER,
     QUIETER,
     DECORATOR,
+    SWITCHER,
   ]) {
     await createTestUser(PID, user);
     await profileDoc(user.uid).delete();
@@ -396,6 +403,50 @@ test("PATCH /api/me rejects an invalid theme with 400 and changes nothing (R2)",
   assert.deepEqual((await profileDoc(DECORATOR.uid).get()).data(), before);
   const found = await call("GET", token);
   assert.equal(found.body.theme, undefined);
+});
+
+test("PATCH /api/me stores an own currentHouseholdId; a non-string answers 400 and another household 403, writing nothing (R3)", async () => {
+  const token = await idTokenFor(SWITCHER.uid);
+  await call("PUT", token);
+  // Membership is the profile's list; the households themselves are not read by PATCH.
+  await profileDoc(SWITCHER.uid).update({
+    householdIds: ["me-home-a", "me-home-b"],
+  });
+
+  const patched = await call("PATCH", token, {
+    currentHouseholdId: "me-home-a",
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.currentHouseholdId, "me-home-a");
+  assert.equal((await call("GET", token)).body.currentHouseholdId, "me-home-a");
+
+  const before = (await profileDoc(SWITCHER.uid).get()).data();
+  for (const currentHouseholdId of [42, null, "../x"]) {
+    const invalid = await call("PATCH", token, { currentHouseholdId });
+    assert.equal(invalid.status, 400, JSON.stringify(currentHouseholdId));
+    assert.ok(invalid.body.fields.currentHouseholdId);
+  }
+  const foreign = await call("PATCH", token, {
+    currentHouseholdId: "me-home-other",
+    locale: "en",
+  });
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.body.error, "Not a member of this household");
+  assert.deepEqual((await profileDoc(SWITCHER.uid).get()).data(), before);
+});
+
+test("GET /api/me resolves a stored currentHouseholdId the profile no longer lists to the last household (R4)", async () => {
+  const token = await idTokenFor(SWITCHER.uid);
+  await call("PUT", token);
+  await profileDoc(SWITCHER.uid).update({
+    householdIds: ["me-home-a", "me-home-b"],
+    currentHouseholdId: "me-home-gone",
+  });
+
+  const found = await call("GET", token);
+
+  assert.equal(found.status, 200);
+  assert.equal(found.body.currentHouseholdId, "me-home-b");
 });
 
 test("PUT /api/me takes the locale for a new profile only, and falls back to ro for an unsupported one", async () => {

@@ -60,6 +60,8 @@ async function loadPreview() {
 
 onMounted(loadPreview);
 
+// Also Open Today for a member: their accept writes nothing (D129), so the choice is saved after
+// it, and the invited household becomes current either way (R10).
 async function enter() {
   if (pending.value) {
     return;
@@ -67,7 +69,10 @@ async function enter() {
   pending.value = true;
   message.value = null;
   try {
-    await household.join(route.params.token);
+    const householdId = await household.join(route.params.token);
+    if (preview.value.alreadyMember) {
+      await household.select(householdId);
+    }
     rooms.reset(); // the previous household's data never shows
     chores.reset();
     await router.push({ name: "today" });
@@ -78,7 +83,7 @@ async function enter() {
   }
 }
 
-// A member opens Today of their current household: no request, nothing to reset.
+// After an unusable link: Today of the current household, no request, nothing to reset.
 const openToday = () => router.push({ name: "today" });
 </script>
 
@@ -100,10 +105,12 @@ const openToday = () => router.push({ name: "today" });
           {{ t("invites.join.alreadyMember") }}
         </p>
         <v-btn
+          v-if="!message?.final"
           color="primary"
           min-height="44"
+          :loading="pending"
           data-testid="join-open-today"
-          @click="openToday"
+          @click="enter"
         >
           {{ t("invites.join.openToday") }}
         </v-btn>

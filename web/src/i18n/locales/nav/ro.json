@@ -5,6 +5,12 @@
     "rooms": "Camere",
     "chores": "Treburi",
     "history": "Istoric",
-    "settings": "Setări"
+    "settings": "Setări",
+    "household": {
+      "label": "Gospodărie",
+      "owner": "Proprietar",
+      "member": "Membru",
+      "switchError": "Nu am putut schimba gospodăria."
+    }
   }
 }

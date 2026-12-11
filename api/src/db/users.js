@@ -15,7 +15,7 @@ const pickQuietHours = ({ from, to }) => ({ from, to });
 const pickTheme = ({ palette, mode }) => ({ palette, mode });
 
 // Explicit pick: createdAt is internal and never leaves this module (API-9). timeBudget, digestTime,
-// away, quietHours and theme are optional and left out when unset.
+// away, quietHours, theme and currentHouseholdId are optional and left out when unset.
 function toProfile(
   id,
   {
@@ -28,8 +28,14 @@ function toProfile(
     away,
     quietHours,
     theme,
+    currentHouseholdId,
   },
 ) {
+  // The current household (R4): the stored choice while the profile still lists it, else the
+  // newest (D83). Absent without households. The digest and GET /me share this one rule.
+  const current = householdIds?.includes(currentHouseholdId)
+    ? currentHouseholdId
+    : householdIds?.at(-1);
   return {
     id,
     displayName,
@@ -41,6 +47,7 @@ function toProfile(
     ...(away && { away: pickAway(away) }),
     ...(quietHours && { quietHours: pickQuietHours(quietHours) }),
     ...(theme && { theme: pickTheme(theme) }),
+    ...(current && { currentHouseholdId: current }),
   };
 }
 
@@ -54,9 +61,11 @@ export async function readProfileInTransaction(tx, projectId, uid) {
   return snapshot.exists ? snapshot.data() : null;
 }
 
+// A linked household becomes the current one (R6, R10).
 export function linkHouseholdInTransaction(tx, projectId, uid, householdId) {
   tx.update(userRef(projectId, uid), {
     householdIds: FieldValue.arrayUnion(householdId),
+    currentHouseholdId: householdId,
   });
 }
 
@@ -95,14 +104,23 @@ export function createUserStore(projectId) {
       });
     },
     // Only the given fields, in one transaction (DATA-5, DATA-6); a map value replaces the stored map,
-    // and away: null or quietHours: null deletes the field. The updated profile, or null with nothing written when the
-    // user has none.
+    // and away: null or quietHours: null deletes the field. Returns { profile }; null when the user has
+    // none, and { notMember: true } for a currentHouseholdId the profile does not list, both with
+    // nothing written.
     async updateProfile(uid, changes) {
       const ref = user(uid);
       return getDb(projectId).runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
         if (!snapshot.exists) {
           return null;
+        }
+        const { currentHouseholdId } = changes;
+        // Only a household of the profile; a stale membership is filtered where households are read (R2).
+        if (
+          currentHouseholdId !== undefined &&
+          !(snapshot.get("householdIds") ?? []).includes(currentHouseholdId)
+        ) {
+          return { notMember: true };
         }
         const writes = Object.fromEntries(
           Object.entries(changes).map(([key, value]) => [
@@ -114,7 +132,7 @@ export function createUserStore(projectId) {
         );
         tx.update(ref, writes);
         // null is dropped by the pick in toProfile.
-        return toProfile(uid, { ...snapshot.data(), ...changes });
+        return { profile: toProfile(uid, { ...snapshot.data(), ...changes }) };
       });
     },
     // { [uid]: { from, to } } for the given users that have an away period; only the periods, never

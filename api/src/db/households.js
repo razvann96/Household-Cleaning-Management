@@ -108,6 +108,25 @@ export function createHouseholdStore(projectId) {
         isMember: (data.memberIds ?? []).includes(uid),
       };
     },
+    // The caller's households in householdIds order; missing ones and ones that no longer list the
+    // caller are skipped (R2). Explicit pick: no members map, no memberIds (API-9).
+    async listMemberHouseholds(uid, householdIds) {
+      // getAll needs at least one reference.
+      if (householdIds.length === 0) {
+        return [];
+      }
+      // getAll keeps the request order.
+      const snapshots = await getDb(projectId).getAll(
+        ...householdIds.map(household),
+      );
+      return snapshots
+        .filter((s) => s.exists && (s.get("memberIds") ?? []).includes(uid))
+        .map((s) => ({
+          id: s.id,
+          name: s.get("name"),
+          role: s.get("members")[uid].role,
+        }));
+    },
     // Check and write in one transaction (DATA-5): a profile is required and a user owns at most
     // MAX_OWNED households. `build(profile)` returns { household, rooms, chores } with record IDs.
     // Returns { household } or { conflict: "profile" | "limit" }.

@@ -27,7 +27,7 @@ async function digestFor(
   { uid, profile, lastDigestDay, subscriptions },
   { userStore, householdStore, send, at },
 ) {
-  const householdId = profile.householdIds?.at(-1); // the current household (D83)
+  const householdId = profile.currentHouseholdId; // R4, resolved in toProfile
   if (householdId === undefined) {
     return;
   }

@@ -107,6 +107,36 @@ test("runDigest sends a due member one message with today's chores, except notif
   assert.equal(await lastDigestDay(user), DAY);
 });
 
+test("runDigest reads the plan of the member's current household, not of the newest one (R5)", async (t) => {
+  const uid = "digest-current";
+  const newer = db().collection("households").doc(`${uid}-newer`);
+  await newer.set({
+    name: "Newer",
+    timezone: ZONE,
+    ownerId: uid,
+    members: { [uid]: { name: uid, role: "owner" } },
+    memberIds: [uid],
+  });
+  await newer
+    .collection("chores")
+    .doc("chore-0")
+    .set(chore("Gunoi", 10, "digest"));
+  await seedMember(t, uid, {
+    profile: {
+      householdIds: [`${uid}-home`, `${uid}-newer`],
+      currentHouseholdId: `${uid}-home`,
+    },
+    chores: [chore("Vase", 10, "digest")],
+  });
+  const { send, sent } = fakeSend();
+
+  await run(send);
+
+  const mine = sent.filter(({ endpoint }) => endpoint.includes(`/${uid}/`));
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].message.body, "Vase");
+});
+
 test("runDigest sends nothing to an away member but marks the day; a member before their time is left alone", async (t) => {
   const away = await seedMember(t, "digest-away", {
     profile: { away: { from: DAY, to: DAY } },

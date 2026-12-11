@@ -10,6 +10,7 @@ import en from "@/i18n/locales/auth/en.json";
 import enErrors from "@/i18n/locales/errors/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { authGuard, routes } from "@/router";
+import { useAuthStore } from "@/stores/auth.js";
 
 const ANA = { uid: "u1", displayName: "Ana", email: "ana@example.com" };
 
@@ -112,5 +113,17 @@ describe("SignInView", () => {
     );
     expect(wrapper.text()).not.toContain("Firestore exploded");
     expect(router.currentRoute.value.path).toBe("/sign-in");
+  });
+
+  it("shows the signed-out notice only after a sign-out the user did not ask for", async () => {
+    const { wrapper } = await mountAt("/sign-in");
+    expect(wrapper.find('[data-testid="session-ended"]').exists()).toBe(false);
+
+    useAuthStore().sessionEnded = true;
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="session-ended"]').text()).toBe(
+      en.auth.sessionEnded,
+    );
   });
 });

@@ -3,6 +3,7 @@
     "title": "Sign in",
     "intro": "Sign in with your Google account to see the household's chores.",
     "google": "Continue with Google",
+    "sessionEnded": "You were signed out. Please sign in again.",
     "signOut": "Sign out",
     "error": {
       "popup": "The Google window was closed or blocked. Please try again.",

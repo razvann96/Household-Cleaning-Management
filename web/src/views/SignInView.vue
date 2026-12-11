@@ -51,6 +51,16 @@ async function signIn() {
 
 <template>
   <BasePage :title="t('auth.title')">
+    <!-- After a sign-out the user did not ask for; cleared at the next sign-in (R6). -->
+    <v-alert
+      v-if="auth.sessionEnded"
+      type="info"
+      variant="tonal"
+      class="mb-4"
+      data-testid="session-ended"
+    >
+      {{ t("auth.sessionEnded") }}
+    </v-alert>
     <p class="mb-4">{{ t("auth.intro") }}</p>
     <v-btn
       size="large"

@@ -3,6 +3,7 @@
     "title": "Autentificare",
     "intro": "Intră cu contul Google pentru a vedea treburile casei.",
     "google": "Continuă cu Google",
+    "sessionEnded": "Ai fost deconectat. Conectează-te din nou.",
     "signOut": "Ieșire",
     "error": {
       "popup": "Fereastra Google s-a închis sau a fost blocată. Încearcă din nou.",

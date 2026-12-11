@@ -44,17 +44,26 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: none
 - Tests: T14 (`App.spec.js`: sidebar has six links, label lists in RO and EN, including the guard-language test, gain Calendar after Chores; the phone test still expects five bottom links), T15 (`TodayView.spec.js`: a `calendar-open` link to `/calendar` with the RO text)
 - Review focus: `TodayView.vue` is at 199 lines, right at VUE-1's ~200
-- Deviation from the plan: none
+- Deviation from the plan: none. Budget: with this step the task is over the line budget, accepted by the user (see Budget)
+
+## Increment 5: fix "focused day outside the window" (found before review)
+
+- Commit: `0641c18` fix(calendar-view-ui): keep the focused day inside the calendar window
+- Changes: `web/src/views/CalendarView.vue`: `moveTo(day)` clamps every focus change to the window (Prev, Next, Today, `openDay`, VCalendar's model update through `:model-value` / `@update:model-value`); replaces the clamp increment 3 put inside `openDay`; `web/src/views/__tests__/CalendarView.spec.js`: one regression test
+- Decisions: clamp at one choke point instead of in `clampRange`, which would need to guess a range for a focus it never shows
+- Tests: new "keeps the focused day inside the window…": 12 × month Prev from December 2026 (focus would be 2025-12-01, before the window's 2025-12-12), then Week requests `2025-12-12…2025-12-14`, not `from > to`
+- Review focus: every write to `focus` goes through `moveTo`; VCalendar's own week-header day button writes through `@update:model-value`
+- Deviation from the plan: the plan did not cover a focus outside the window (month Prev lands on the 1st, week Prev / Next step past the edge). What: clamp the focus. Why: otherwise a view switch requests `from > to` and gets a 400. Impact: about 6 production lines, no scope change
 
 ## Budget
 
-Production code: 437 added lines, 1 removed, in 9 files (raw `git diff --numstat`, tests and JSON excluded); about 375 without blank lines and comments. That is over the plan's ~310 and AGENTS.md's "about 300", mostly because Prettier puts one template attribute per line. The user accepted the overrun on 2026-12-11 with the full scope kept (no split). No new dependency.
+Production code: 443 added lines, 1 removed, in 7 code files plus the 2 locale files (raw `git diff --numstat`, tests and JSON excluded); about 380 without blank lines and comments. That is over the plan's ~310 and AGENTS.md's "about 300", mostly because Prettier puts one template attribute per line. The user accepted the overrun on 2026-12-11 with the full scope kept (no split). No new dependency.
 
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 237 passed, 0 failed; web 358 passed, 0 failed |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 237 passed, 0 failed; web 359 passed, 0 failed |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | succeeds |
 
@@ -63,5 +72,6 @@ Production code: 437 added lines, 1 removed, in 9 files (raw `git diff --numstat
 - Start the emulators and both dev servers (`start` in `AGENTS.md`), sign in, open `/calendar` from the sidebar (desktop) or the Calendar button on Today (phone: no bottom-navigation item, by design).
 - Check at 360 px (week view by default, toolbar wraps) and 1280 px (month view), in RO (Monday first) and EN (Sunday first).
 - Month entries are 24 px high (accepted under VUE-6, plan C2); the 44 px day button and "+N more" open the day view.
+- In the week view, Vuetify's own header day button is a 40 px `VIconBtn` (below VUE-6's 44 px), and it only moves the focus (it does not open the day view). Plan C2 named only the month button; not changed here, to stay within the already exceeded budget. For the review and for `docs/KNOWN_ISSUES.md` next to the 24 px month entries.
 - Check `surface-variant` (skipped / postponed) entries by eye in both themes (plan Risks).
 - jsdom has no layout: "+N more" visibility and the week header layout were not checked by the unit tests.

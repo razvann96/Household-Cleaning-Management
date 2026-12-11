@@ -4,7 +4,7 @@ artifact: pr
 branch: session-expired-redirect
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/60
 ---
 
 # feat(web): go to sign-in when the session ends

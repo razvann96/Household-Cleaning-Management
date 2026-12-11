@@ -206,14 +206,27 @@ export function createHouseholdsRouter({
         .status(400)
         .json({ error: "Invalid household", fields: parsed.fields });
     }
-    const household = await householdStore.updateHousehold(
+    const result = await householdStore.updateHousehold(
       req.params.householdId,
       parsed.value,
+      req.user.uid,
     );
-    if (!household) {
+    if (!result) {
       return res.status(404).json({ error: "Household not found" });
     }
-    res.json(household);
+    // The owner check again, on the transaction's snapshot: ownership may have moved since requireRole.
+    if (result.forbidden) {
+      return res
+        .status(403)
+        .json({ error: "Only the household owner can do this" });
+    }
+    if (result.notMember) {
+      return res.status(400).json({
+        error: "Invalid household",
+        fields: { ownerId: "Must be a member of this household" },
+      });
+    }
+    res.json(result.household);
   });
 
   // Only the owner manages invite links. No body is read. The token is returned once, here; the

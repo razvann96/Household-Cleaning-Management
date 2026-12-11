@@ -161,9 +161,12 @@ export function createHouseholdStore(projectId) {
         return { household: toHousehold(ref.id, data) };
       });
     },
-    // Changes only the given fields (DATA-6); null when the household does not exist. A new time zone
-    // moves every chore date to the same calendar day in that zone, in the same transaction.
-    async updateHousehold(householdId, changes) {
+    // Changes only the given fields (DATA-6). A new time zone moves every chore date to the same
+    // calendar day in that zone, in the same transaction. A new ownerId swaps the two roles; the
+    // owner check runs again on the snapshot, as requireRole read it before the transaction (DATA-5),
+    // and the new owner must be a member. Returns null (no household), { forbidden: true },
+    // { notMember: true } or { household }; nothing is written unless it is { household }.
+    async updateHousehold(householdId, changes, by) {
       const ref = household(householdId);
       return getDb(projectId).runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
@@ -171,25 +174,55 @@ export function createHouseholdStore(projectId) {
           return null;
         }
         const data = snapshot.data();
+        const { ownerId, ...fields } = changes;
+        // The current owner as ownerId changes nothing (R10).
+        const transfer = ownerId !== undefined && ownerId !== data.ownerId;
+        if (transfer && data.ownerId !== by) {
+          return { forbidden: true };
+        }
+        if (transfer && !(data.memberIds ?? []).includes(ownerId)) {
+          return { notMember: true };
+        }
         const zoneChanged =
-          changes.timezone !== undefined && changes.timezone !== data.timezone;
+          fields.timezone !== undefined && fields.timezone !== data.timezone;
         const chores = zoneChanged
           ? (await tx.get(ref.collection("chores"))).docs
           : [];
-        tx.update(ref, changes);
+        const members = { ...data.members };
+        const pairs = Object.entries(fields);
+        if (transfer) {
+          // The snapshot's owner is demoted, not the caller (R9); FieldPaths, as uids are not paths.
+          members[data.ownerId] = { ...members[data.ownerId], role: "member" };
+          members[ownerId] = { ...members[ownerId], role: "owner" };
+          pairs.push(
+            ["ownerId", ownerId],
+            [new FieldPath("members", data.ownerId, "role"), "member"],
+            [new FieldPath("members", ownerId, "role"), "owner"],
+          );
+        }
+        if (pairs.length > 0) {
+          tx.update(ref, ...pairs.flat());
+        }
         for (const chore of chores) {
           const dates = {};
           for (const field of DATE_FIELDS) {
             const value = chore.get(field);
             if (value) {
-              dates[field] = reanchor(value, data.timezone, changes.timezone);
+              dates[field] = reanchor(value, data.timezone, fields.timezone);
             }
           }
           if (Object.keys(dates).length > 0) {
             tx.update(chore.ref, dates);
           }
         }
-        return toHousehold(snapshot.id, { ...data, ...changes });
+        return {
+          household: toHousehold(snapshot.id, {
+            ...data,
+            ...fields,
+            ownerId: transfer ? ownerId : data.ownerId,
+            members,
+          }),
+        };
       });
     },
     // A member leaves (uid === by) or the owner removes one, in one transaction (DATA-5): every check

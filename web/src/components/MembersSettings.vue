@@ -52,8 +52,9 @@ function ask(kind, member) {
           :key="member.uid"
           :data-testid="`member-${member.uid}`"
         >
-          <div class="member-row">
-            <div class="member-name">
+          <!-- The actions wrap below the name on a 360px phone (VUE-6). -->
+          <div class="d-flex flex-wrap align-center ga-2">
+            <div class="d-flex flex-wrap align-center ga-2 flex-grow-1">
               <span>{{ member.name }}</span>
               <v-chip size="small" data-testid="member-role">
                 {{ t(`members.role.${member.role}`) }}
@@ -70,7 +71,7 @@ function ask(kind, member) {
             <!-- Owner only, on other members' rows (R2, R3). -->
             <div
               v-if="members.isOwner && member.uid !== members.ownUid"
-              class="member-actions"
+              class="d-flex flex-wrap ga-2"
             >
               <v-btn
                 variant="tonal"
@@ -112,35 +113,3 @@ function ask(kind, member) {
     <MemberActionDialog v-model="dialogOpen" :action="action" />
   </template>
 </template>
-
-<style scoped>
-/* Name and chips on the first line; the actions wrap below on a 360px phone, and stay at the end
-   of the line from 600px (VUE-6). */
-.member-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.member-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  flex: 1 1 auto;
-}
-
-.member-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  flex-basis: 100%;
-}
-
-@media (min-width: 600px) {
-  .member-actions {
-    flex-basis: auto;
-  }
-}
-</style>

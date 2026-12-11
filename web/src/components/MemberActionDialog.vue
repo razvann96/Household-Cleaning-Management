@@ -38,16 +38,14 @@ function leaveMessageOf(list, ownUid) {
 }
 
 const kind = computed(() => props.action?.kind);
-const text = computed(() => {
-  if (kind.value === "leave") {
-    const { key, params } = leaveMessageOf(members.members, members.ownUid);
-    return t(key, params ?? {});
-  }
-  return t(`members.${kind.value}.message`, {
-    name: props.action?.member.name ?? "",
-  });
-});
 const params = computed(() => ({ name: props.action?.member.name ?? "" }));
+const text = computed(() => {
+  const { key, params: leaveParams } =
+    kind.value === "leave"
+      ? leaveMessageOf(members.members, members.ownUid)
+      : { key: `members.${kind.value}.message`, params: params.value };
+  return t(key, leaveParams ?? {});
+});
 
 watch(
   () => props.modelValue,

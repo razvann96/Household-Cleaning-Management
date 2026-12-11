@@ -29,7 +29,7 @@ const household = useHouseholdStore();
 const install = useInstallStore();
 
 const form = ref(null);
-const errors = ref({}); // translation keys by day, "digestTime" or "timeBudget"
+const errors = ref({}); // translation keys by day or "timeBudget"
 const saveReason = ref(null); // the reason key of a failed save without field errors
 const pending = ref(false);
 const saved = ref(false);
@@ -182,16 +182,6 @@ onMounted(async () => {
         >
           {{ t(errors.timeBudget) }}
         </p>
-        <v-text-field
-          v-model="form.digestTime"
-          type="time"
-          :label="t('pages.settings.preferences.digestTime')"
-          :hint="t('pages.settings.preferences.digestHint')"
-          persistent-hint
-          :error-messages="errorText(errors.digestTime)"
-          class="mb-4"
-          data-testid="digest-time"
-        />
         <v-btn
           type="submit"
           color="primary"

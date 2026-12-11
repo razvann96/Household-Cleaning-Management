@@ -136,7 +136,7 @@ describe("SettingsView", () => {
     );
   });
 
-  it("shows seven available days with 30 minutes without a budget, and saves Sunday off with 07:30 in one PATCH", async () => {
+  it("shows seven available days with 30 minutes without a budget, and saves Sunday off with the budget only in one PATCH", async () => {
     get.mockImplementation(healthOk);
     const { wrapper } = mountWithLocale("en");
     await flushPromises();
@@ -167,10 +167,12 @@ describe("SettingsView", () => {
         fri: 30,
         sat: 30,
       },
-      digestTime: "07:30",
     });
+    const preferences = wrapper.get('[data-testid="preferences"]');
+    expect(preferences.find('[data-testid="digest-time"]').exists()).toBe(
+      false,
+    );
     await wrapper.get('[data-testid="available-sun"] input').setValue(false);
-    await wrapper.get('[data-testid="digest-time"] input').setValue("07:30");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
 
@@ -185,7 +187,6 @@ describe("SettingsView", () => {
         fri: 30,
         sat: 30,
       },
-      digestTime: "07:30",
     });
     expect(wrapper.get('[data-testid="saved"]').text()).toBe(text.saved);
     expect(
@@ -193,7 +194,7 @@ describe("SettingsView", () => {
     ).toBe(false);
   });
 
-  it("sends nothing for 700 minutes and shows the API's digestTime error with the entered values kept", async () => {
+  it("sends nothing for 700 minutes and shows the API's timeBudget error with the entered values kept", async () => {
     get.mockImplementation(healthOk);
     const { wrapper } = mountWithLocale("en");
     await flushPromises();
@@ -208,23 +209,74 @@ describe("SettingsView", () => {
     );
 
     patch.mockRejectedValue(
-      new ApiError(400, "Invalid profile", { digestTime: "Give a time" }),
+      new ApiError(400, "Invalid profile", { timeBudget: "Give a budget" }),
     );
     await wrapper.get('[data-testid="minutes-tue"] input').setValue("45");
-    await wrapper.get('[data-testid="digest-time"] input').setValue("06:15");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
 
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(wrapper.get('[data-testid="digest-time"]').text()).toContain(
-      text.errors.digestTime,
+    expect(wrapper.get('[data-testid="budget-error"]').text()).toBe(
+      text.errors.timeBudget,
     );
     expect(wrapper.get('[data-testid="minutes-tue"] input').element.value).toBe(
       "45",
     );
-    expect(wrapper.get('[data-testid="digest-time"] input').element.value).toBe(
-      "06:15",
-    );
+  });
+
+  it("keeps unsaved edits in the digest form across a preferences save, and unsaved minutes across a digest save", async () => {
+    get.mockImplementation(healthOk);
+    const { wrapper } = mountWithLocale("en");
+    await flushPromises();
+    const digestTime = () =>
+      wrapper.get(
+        '[data-testid="digest-schedule"] [data-testid="digest-time"] input',
+      );
+    const minutesTue = () => wrapper.get('[data-testid="minutes-tue"] input');
+
+    patch.mockResolvedValueOnce({
+      locale: "ro",
+      timeBudget: {
+        sun: 30,
+        mon: 30,
+        tue: 45,
+        wed: 30,
+        thu: 30,
+        fri: 30,
+        sat: 30,
+      },
+    });
+    await digestTime().setValue("06:15");
+    await minutesTue().setValue("45");
+    await wrapper.get('[data-testid="preferences"] form').trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="saved"]').exists()).toBe(true);
+    expect(digestTime().element.value).toBe("06:15");
+
+    patch.mockResolvedValueOnce({
+      locale: "ro",
+      timeBudget: {
+        sun: 30,
+        mon: 30,
+        tue: 45,
+        wed: 30,
+        thu: 30,
+        fri: 30,
+        sat: 30,
+      },
+      digestTime: "06:15",
+    });
+    await minutesTue().setValue("50");
+    await wrapper.get('[data-testid="digest-schedule"]').trigger("submit");
+    await flushPromises();
+
+    expect(patch).toHaveBeenLastCalledWith("/me", {
+      digestTime: "06:15",
+      quietHours: null,
+    });
+    expect(wrapper.get('[data-testid="digest-saved"]').exists()).toBe(true);
+    expect(minutesTue().element.value).toBe("50");
   });
 
   it("says why the preferences could not be saved: a 401 shows the session reason", async () => {

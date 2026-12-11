@@ -42,8 +42,6 @@
         "availableOn": "{day}: disponibil",
         "minutesLabel": "{day}: minute",
         "minutesSuffix": "min",
-        "digestTime": "Ora rezumatului zilnic",
-        "digestHint": "Când primești rezumatul treburilor zilei.",
         "save": "Salvează",
         "saved": "Salvat.",
         "retry": "Încearcă din nou",
@@ -52,7 +50,6 @@
         "languageError": "Limba nu a putut fi salvată în profilul tău.",
         "errors": {
           "minutes": "Introdu minute întregi, de la 0 la 600.",
-          "digestTime": "Introdu o oră în forma HH:MM.",
           "timeBudget": "Bugetul de timp nu este valid. Verifică fiecare zi."
         }
       },

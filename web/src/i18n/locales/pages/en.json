@@ -42,8 +42,6 @@
         "availableOn": "Available on {day}",
         "minutesLabel": "Minutes on {day}",
         "minutesSuffix": "min",
-        "digestTime": "Daily summary time",
-        "digestHint": "When you get the summary of the day's chores.",
         "save": "Save",
         "saved": "Saved.",
         "retry": "Try again",
@@ -52,7 +50,6 @@
         "languageError": "The language could not be saved to your profile.",
         "errors": {
           "minutes": "Give whole minutes from 0 to 600.",
-          "digestTime": "Give a time as HH:MM.",
           "timeBudget": "The time budget is not valid. Check every day."
         }
       },

@@ -1,24 +1,23 @@
 // The member preferences form's pure logic: the form from a profile, the API's checks (VUE-7), the PATCH
-// body and the mapping of the API's field errors. Same limits as api/src/validation/users.js.
+// body and the mapping of the API's field errors. Same limits as api/src/validation/users.js. The
+// digest time and quiet hours have their own form (digestSchedule.js).
 
 // Display order, Monday first; the API's keys are the same, in sun…sat order.
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const API_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const DEFAULT_MINUTES = 30;
 const MAX_MINUTES = 600;
-const DEFAULT_DIGEST_TIME = "08:00";
-const DIGEST_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// One translation key per error: a day's minutes, the digest time, and the whole budget from the API.
+// One translation key per error: a day's minutes, and the whole budget from the API.
 export const ERROR = Object.fromEntries(
-  ["minutes", "digestTime", "timeBudget"].map((field) => [
+  ["minutes", "timeBudget"].map((field) => [
     field,
     `pages.settings.preferences.errors.${field}`,
   ]),
 );
 
 // Minutes are kept as text, as a type="number" field gives strings and "" must reach the check.
-// An unset budget gives every day DEFAULT_MINUTES, an unset digest time DEFAULT_DIGEST_TIME (R4, R6).
+// An unset budget gives every day DEFAULT_MINUTES (R4).
 export function toForm(profile) {
   const budget = profile?.timeBudget;
   const days = Object.fromEntries(
@@ -27,7 +26,7 @@ export function toForm(profile) {
       return [day, { available: minutes > 0, minutes: String(minutes) }];
     }),
   );
-  return { days, digestTime: profile?.digestTime ?? DEFAULT_DIGEST_TIME };
+  return { days };
 }
 
 // A new day: off means 0 minutes; on gives DEFAULT_MINUTES back to a day that had none.
@@ -50,7 +49,7 @@ function validMinutes(text) {
   return Number.isInteger(value) && value >= 0 && value <= MAX_MINUTES;
 }
 
-// { day or "digestTime": translationKey }, empty when the form is valid. A day that is off sends 0, so
+// { day: translationKey }, empty when the form is valid. A day that is off sends 0, so
 // only an available day is checked.
 export function checkForm(form) {
   const errors = {};
@@ -59,12 +58,6 @@ export function checkForm(form) {
     if (available && !validMinutes(minutes)) {
       errors[day] = ERROR.minutes;
     }
-  }
-  if (
-    typeof form.digestTime !== "string" ||
-    !DIGEST_TIME.test(form.digestTime)
-  ) {
-    errors.digestTime = ERROR.digestTime;
   }
   return errors;
 }
@@ -77,7 +70,7 @@ export function toBody(form) {
       return [day, available ? Number(minutes) : 0];
     }),
   );
-  return { timeBudget, digestTime: form.digestTime };
+  return { timeBudget };
 }
 
 // The API's field errors as form errors, or null when no field of the form is named: the caller
@@ -86,9 +79,6 @@ export function apiFieldErrors(fields) {
   const errors = {};
   if (fields?.timeBudget) {
     errors.timeBudget = ERROR.timeBudget;
-  }
-  if (fields?.digestTime) {
-    errors.digestTime = ERROR.digestTime;
   }
   return Object.keys(errors).length > 0 ? errors : null;
 }

@@ -42,8 +42,6 @@
         "availableOn": "Available on {day}",
         "minutesLabel": "Minutes on {day}",
         "minutesSuffix": "min",
-        "digestTime": "Daily summary time",
-        "digestHint": "When you get the summary of the day's chores.",
         "save": "Save",
         "saved": "Saved.",
         "retry": "Try again",
@@ -52,7 +50,6 @@
         "languageError": "The language could not be saved to your profile.",
         "errors": {
           "minutes": "Give whole minutes from 0 to 600.",
-          "digestTime": "Give a time as HH:MM.",
           "timeBudget": "The time budget is not valid. Check every day."
         }
       },
@@ -75,6 +72,24 @@
         "title": "Notifications",
         "deviceSwitch": "Daily digest on this device",
         "unsupported": "Notifications need a browser that supports them, or the installed app. On an iPhone, add the app to the Home Screen first.",
+        "schedule": {
+          "title": "Daily digest",
+          "digestTime": "Digest time",
+          "digestHint": "When you get the summary of the day's chores.",
+          "quietHours": "Quiet hours",
+          "from": "From",
+          "to": "To",
+          "hintLater": "Quiet hours hold the digest back: it arrives at {time}.",
+          "hintNever": "The digest time falls in quiet hours that last past midnight, so no digest will be sent. Pick a time outside them.",
+          "save": "Save",
+          "saved": "Saved.",
+          "saveError": "Your digest settings could not be saved.",
+          "errors": {
+            "time": "Give a time as HH:MM.",
+            "same": "From and To must differ.",
+            "quietHours": "The quiet hours are not valid. Check From and To."
+          }
+        },
         "push": {
           "denied": "Notifications are blocked for this site. Allow them in the browser's site settings, then try again.",
           "unavailable": "Notifications cannot be turned on right now. Try again later.",

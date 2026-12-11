@@ -15,6 +15,16 @@ export class ApiError extends Error {
   }
 }
 
+const errorListeners = new Set();
+
+// App-level reactions to an error answer (removed-member-redirect): listeners, not store imports,
+// keep this module free of cycles. Called before the caller gets the error, which they never change
+// or delay; a network failure (status 0) is not passed on. Returns the unsubscribe function.
+export function onApiError(listener) {
+  errorListeners.add(listener);
+  return () => errorListeners.delete(listener);
+}
+
 // null for an empty, non-JSON or malformed body: the dev proxy answers a stopped API
 // with an error status and no JSON body, and the caller must still get an ApiError.
 async function readJson(response) {
@@ -54,11 +64,13 @@ async function send(method, path, { headers, body }) {
     const payload = await readJson(response);
     // Only a 400 names invalid fields (API-4).
     const fields = response.status === 400 ? (payload?.fields ?? {}) : {};
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       payload?.error ?? `Request failed with status ${response.status}`,
       fields,
     );
+    errorListeners.forEach((listener) => listener(error, path));
+    throw error;
   }
   return response;
 }

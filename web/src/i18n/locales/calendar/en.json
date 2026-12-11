@@ -1,0 +1,20 @@
+{
+  "calendar": {
+    "title": "Calendar",
+    "open": "Calendar",
+    "views": {
+      "label": "View",
+      "month": "Month",
+      "week": "Week",
+      "day": "Day"
+    },
+    "prev": "Previous period",
+    "next": "Next period",
+    "today": "Today",
+    "openDay": "Open the day {day}",
+    "mine": "Mine only",
+    "empty": "Nothing due or recorded in this period.",
+    "error": "The calendar could not be loaded.",
+    "retry": "Try again"
+  }
+}

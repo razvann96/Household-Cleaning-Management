@@ -2,6 +2,7 @@ import { DAY_MS } from "../dates.js";
 import { INVITE_DAYS } from "../invites.js";
 import { getDb } from "./firestore.js";
 import {
+  MAX_BATCH,
   MAX_MEMBERS,
   addMemberInTransaction,
   readHousehold,
@@ -89,6 +90,23 @@ export function createInviteStore(projectId) {
           householdId: doc.get("householdId"),
           ...toInvite(doc.id, doc.data()),
         }));
+    },
+    // Every invite the user created, in any household (account delete). Deleted documents leave the
+    // query, so each page reads the next ones; a retry continues.
+    async deleteInvitesByCreator(uid) {
+      const page = invites()
+        .where("createdBy.uid", "==", uid)
+        .select()
+        .limit(MAX_BATCH);
+      let docs;
+      do {
+        ({ docs } = await page.get());
+        if (docs.length > 0) {
+          const batch = getDb(projectId).batch();
+          docs.forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
+        }
+      } while (docs.length === MAX_BATCH);
     },
     // null when the invite does not exist or belongs to another household.
     async deleteInvite(householdId, inviteId) {

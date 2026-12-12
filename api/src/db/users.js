@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { getDb } from "./firestore.js";
+import { getAuthClient, getDb } from "./firestore.js";
 
 const DEFAULT_LOCALE = "ro";
 // Devices per member; an 11th replaces the oldest.
@@ -248,6 +248,21 @@ export function createUserStore(projectId) {
         tx.update(ref, { lastDigestDay: day });
         return true;
       });
+    },
+    // The profile with its pushSubscriptions (account delete); a missing profile is not an error.
+    async deleteProfile(uid) {
+      await getDb(projectId).recursiveDelete(user(uid));
+    },
+    // After the profile: without an Auth user the caller can no longer retry. A missing user is not
+    // an error.
+    async deleteAuthUser(uid) {
+      try {
+        await getAuthClient(projectId).deleteUser(uid);
+      } catch (error) {
+        if (error.code !== "auth/user-not-found") {
+          throw error;
+        }
+      }
     },
     // A full overwrite, so the demo seed is idempotent.
     async saveProfile(uid, { displayName, email, householdIds }) {

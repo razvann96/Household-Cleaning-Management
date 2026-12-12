@@ -2,11 +2,15 @@ import { Router } from "express";
 import { dayKey } from "../dates.js";
 import { parsePatchMeBody, parsePutMeBody } from "../validation/users.js";
 
+// The account delete needs a sign-in at most this old (the token's auth_time).
+const RECENT_SIGN_IN_MS = 5 * 60 * 1000;
+
 // The caller's own profile; authenticate runs before this router and sets req.user.
 export function createMeRouter({
   userStore,
   householdStore,
   inviteStore,
+  photoStore,
   now,
 }) {
   const router = Router();
@@ -92,6 +96,33 @@ export function createMeRouter({
     res.json({ exportedAt: exportedAt.toISOString(), profile, households });
   });
 
+  // Erases the caller's account (GDPR Art. 17). The recent sign-in check runs before any read; a
+  // missing or non-numeric auth_time fails it. A missing profile is no 404 here: a retry after a
+  // run that stopped after the profile still deletes the Auth user (R8). Invites first: a sole
+  // member's household then has no invite left that could let someone join while it is deleted.
+  router.delete("/", async (req, res) => {
+    const { uid, authTime } = req.user;
+    const age = now().getTime() - authTime * 1000;
+    if (!(age <= RECENT_SIGN_IN_MS)) {
+      return res.status(403).json({ error: "Recent sign-in required" });
+    }
+    await inviteStore.deleteInvitesByCreator(uid);
+    const profile = await userStore.getProfile(uid);
+    // One after another, not Promise.all (JS-7 exception): each removeMember transaction writes the
+    // same profile document, and parallel ones would contend.
+    for (const householdId of profile?.householdIds ?? []) {
+      await eraseFromHousehold(
+        { householdStore, photoStore },
+        householdId,
+        uid,
+      );
+    }
+    // Households first, then the profile, then the Auth user, so a retry finishes a failed run (R8).
+    await userStore.deleteProfile(uid);
+    await userStore.deleteAuthUser(uid);
+    res.status(204).end();
+  });
+
   return router;
 }
 
@@ -119,4 +150,32 @@ async function householdEntry(householdStore, householdId, uid) {
     completions,
     minutes,
   };
+}
+
+// Gone (a retry after a partial delete) or sole member: deleted whole, objects first, so a failure
+// leaves the household for the retry (R2, R8). Shared: anonymize first and leave last, because
+// leaving unlinks the household from the profile and a retry would no longer see it (R3-R5).
+// The IDs come only from the caller's server-written profile, so a missing household can only be
+// the leftover of this delete.
+async function eraseFromHousehold(
+  { householdStore, photoStore },
+  householdId,
+  uid,
+) {
+  const found = await householdStore.getMemberHousehold(householdId, uid);
+  if (found && !found.isMember) {
+    return; // listed but already left: nothing of the caller to erase here
+  }
+  if (found && Object.keys(found.household.members).length > 1) {
+    await householdStore.anonymizeMember(householdId, uid);
+    const result = await householdStore.removeMember(householdId, {
+      uid,
+      by: uid,
+    });
+    if (!result?.conflict) {
+      return; // removed, or gone meanwhile
+    }
+  } // the others left meanwhile ("sole"): delete it whole
+  await photoStore.removeHousehold(householdId);
+  await householdStore.deleteHousehold(householdId);
 }

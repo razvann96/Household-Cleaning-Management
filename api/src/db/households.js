@@ -765,7 +765,8 @@ export function createHouseholdStore(projectId) {
         } = completion.data();
         const keys = Object.keys(applied);
         const chore = keys.length > 0 ? await tx.get(choreRef) : null;
-        const stats = minutes > 0 ? await tx.get(statsRef) : null;
+        // An anonymized completion (by.uid null, account delete) has no stats entry to correct.
+        const stats = minutes > 0 && by?.uid ? await tx.get(statsRef) : null;
         // Restore only what this completion wrote (DATA-6), and only if nothing moved it since (R2, R3).
         // A missing chore is skipped: tx.update on a missing document throws (R6).
         const restore =
@@ -881,6 +882,45 @@ export function createHouseholdStore(projectId) {
         const data = { ...snapshot.data(), photo: photo ?? undefined };
         return { completion: toCompletionRecord(ref.id, data) };
       });
+    },
+    // The household with all its subcollections, stats included; a missing one is not an error.
+    async deleteHousehold(householdId) {
+      await getDb(projectId).recursiveDelete(household(householdId));
+    },
+    // The member's completions keep their other fields with `by` anonymized, and their stats minutes
+    // go (account delete). Not one transaction: each page is idempotent, so a retry continues.
+    async anonymizeMember(householdId, uid) {
+      const db = getDb(projectId);
+      const ref = household(householdId);
+      // Updated documents leave the query, so each page reads the next ones (by.uid index).
+      const page = ref
+        .collection("completions")
+        .where("by.uid", "==", uid)
+        .select()
+        .limit(MAX_BATCH);
+      let docs;
+      do {
+        ({ docs } = await page.get());
+        if (docs.length > 0) {
+          const batch = db.batch();
+          docs.forEach((doc) =>
+            batch.update(doc.ref, { by: { uid: null, name: null } }),
+          );
+          await batch.commit();
+        }
+      } while (docs.length === MAX_BATCH);
+      // One document per month: far under MAX_BATCH. A FieldPath: a uid is never a dotted path.
+      const minutes = new FieldPath("minutes", uid);
+      const stats = (
+        await ref.collection("stats").select(minutes).get()
+      ).docs.filter((doc) => doc.get(minutes) !== undefined);
+      if (stats.length > 0) {
+        const batch = db.batch();
+        stats.forEach((doc) =>
+          batch.update(doc.ref, minutes, FieldValue.delete()),
+        );
+        await batch.commit();
+      }
     },
     // Deletes the household with all its subcollections, then writes it again; for the demo seed.
     // Records carry their document ID in `id`; Dates are stored as Timestamps.

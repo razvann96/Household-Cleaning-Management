@@ -38,5 +38,12 @@ export function createPhotoStore(projectId, bucketName) {
     async remove(householdId, completionId) {
       await file(householdId, completionId).delete({ ignoreNotFound: true });
     },
+    // Every object of the household (account delete). The trailing slash keeps "abc" from also
+    // matching "abcd"; no matching object is not an error.
+    async removeHousehold(householdId) {
+      await getBucket(projectId, bucketName).deleteFiles({
+        prefix: `households/${householdId}/`,
+      });
+    },
   };
 }

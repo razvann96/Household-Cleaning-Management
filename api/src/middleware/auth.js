@@ -27,6 +27,7 @@ export function authenticate({ projectId }) {
       uid: decoded.uid,
       email: decoded.email ?? null,
       name: decoded.name ?? null,
+      authTime: decoded.auth_time, // seconds; for the recent sign-in check of DELETE /api/me
     };
     next();
   };

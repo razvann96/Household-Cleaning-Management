@@ -113,7 +113,11 @@ function pick(key, value) {
   flex: 1 1 12rem;
   min-width: 12rem;
 }
-/* The close button is the chip's only control: a 44px target (VUE-6). */
+/* The close button is the chip's only control: a 44px target (VUE-6). The chip clips its content
+   (overflow: hidden), so the chip itself is 44px high, or the target would be cut to its height. */
+.chore-chip {
+  --v-chip-height: 44px;
+}
 .chore-chip :deep(.v-chip__close) {
   min-width: 44px;
   min-height: 44px;

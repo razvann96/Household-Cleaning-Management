@@ -1,9 +1,9 @@
 ---
 task: chores-list-filters
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Filters on the All chores page
@@ -27,7 +27,7 @@ A pure module `choreFilters.js` parses the filters from the URL query (`room`, `
 
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
-| 1 | `web/src/choreFilters.js` | create | `DUE_STATES`, `POOL`, `NO_FILTERS`, `parseFilters`, `withFilters`, `hasFilters`, `filterChores`, `roomOptions` (pure, JS-8) |
+| 1 | `web/src/choreFilters.js` | create | `DUE_STATES`, `POOL`, `parseFilters`, `withFilters`, `hasFilters`, `filterChores`, `roomOptions` (pure, JS-8) |
 | 2 | `web/src/components/ChoreFilters.vue` | create | room select, assignee select, due chips; `v-model` of the filters object |
 | 3 | `web/src/views/ChoresView.vue` | modify | filters from the URL, filter before sort, filter bar and filtered-empty state with Clear filters |
 | 4 | `web/src/i18n/locales/pages/en.json` | modify | `pages.chores.filter.*` texts |
@@ -67,7 +67,7 @@ export function withFilters(query, { room, assignee, due }) {
 }
 ```
 
-`hasFilters(filters)`: `room`, `assignee` or a non-empty `due`. `NO_FILTERS = { room: null, assignee: null, due: [] }` (frozen, copied on use).
+`hasFilters(filters)`: `room`, `assignee` or a non-empty `due`.
 
 `filterChores(chores, filters)` returns a new array (AND across filters, OR inside `due`, R3, R4):
 
@@ -91,7 +91,17 @@ export function filterChores(chores, { room, assignee, due }) {
 - Room items: `withCurrent(roomOptions(chores.chores, locale.value), filters.value.room)`; `withCurrent` as in `HistoryFilters`, title `t("history.filter.unknown")` (R6).
 - Assignee items: `{ value: POOL, title: t("rooms.chore.form.pool") }` first, then the members by name (`Intl.Collator(locale)`), the caller's title `t("pages.chores.filter.you", { name })`, a missing name `t("history.filter.noName")`; then `withCurrent` (R2, R6).
 - Two clearable `v-select`s, `density="comfortable"`, `hide-details`, labels `pages.chores.filter.room` / `.assignee`, `data-testid` `filter-room` / `filter-assignee`; a clear emits `null`, stored as `null`.
-- Due: a `div role="group" :aria-labelledby="captionId"` (as `ChoreSortBuilder`) with the caption `pages.chores.filter.due` and a `v-chip-group multiple filter column` whose model is `filters.due`; one `v-chip` per `DUE_STATES` value, text `rooms.due.<state>` or `pages.chores.filter.none`, `data-testid="filter-due-<state>"`. The group emits the array in click order; `withFilters` puts it in canonical order. Vuetify's chip group marks the selected chips (class and filter check icon); the visible check icon is the state cue (verified on the Vuetify chip-groups page in task-development).
+- Due: a `div role="group" :aria-labelledby="captionId"` (as `ChoreSortBuilder`) with the caption `pages.chores.filter.due` and a `v-chip-group multiple filter column` bound one-way: `:model-value="filters.due"` and `@update:model-value="(due) => (filters = { ...filters, due })"` (not `v-model="filters.due"`, which would mutate the parsed object and emit nothing, JS-8). The group emits the array in click order; `withFilters` puts it in canonical order.
+- One `v-chip` per `DUE_STATES` value, with an explicit `:value="state"` (otherwise the group selects by index), text `rooms.due.<state>` or `pages.chores.filter.none`, `data-testid="filter-due-<state>"`.
+- Chip state for assistive technology (C1, R8, VUE-6, WCAG 4.1.2): Vuetify 4.3.6 renders a group chip as a `span` with `tabindex="0"` and Enter/Space handling but no role and no pressed state, and passes extra attributes to that root element. Each chip therefore gets `role="button"` and `:aria-pressed="filters.due.includes(state)"`, as the `aria-pressed` toggles in `AppearanceSettings.vue` and `LanguageSwitcher.vue`. The filter check icon stays the visual cue.
+
+```vue
+<v-chip
+  v-for="state in DUE_STATES" :key="state" :value="state"
+  role="button" :aria-pressed="filters.due.includes(state)"
+  :data-testid="`filter-due-${state}`"
+>{{ dueLabel(state) }}</v-chip>
+```
 - Scoped CSS (VUE-6): `.filter` flex as `HistoryFilters`; the clear icon 10 px padding (44 px target); chips `--v-chip-height: 44px`.
 
 ### Step 3. `ChoresView.vue`
@@ -109,7 +119,7 @@ function setFilters(next) {
 
 - `setCriteria` unchanged (it already spreads `route.query`, so filters survive a sort change).
 - The `chores.chores.length === 0` branch stays on the unfiltered list. The bar lives in the loaded branch, unlike D212 (History), because its options come from the loaded chores.
-- Loaded branch: `ChoreSortBuilder`, then `<ChoreFilters :model-value="filters" @update:model-value="setFilters" />`, then the list of `shown`, or when `shown` is empty: `BaseState type="empty"` with `pages.chores.filter.noMatch` and a `v-btn min-height="44" data-testid="filters-clear"` that calls `setFilters({ ...NO_FILTERS, due: [] })` (R7). With no filters the list is never empty here, so the button shows only after a filter.
+- Loaded branch: `ChoreSortBuilder`, then `<ChoreFilters :model-value="filters" @update:model-value="setFilters" />`, then the list of `shown`, or when `shown` is empty: `BaseState type="empty"` with `pages.chores.filter.noMatch` and a `v-btn min-height="44" data-testid="filters-clear"` that calls `setFilters({ room: null, assignee: null, due: [] })` (R7). With no filters the list is never empty here, so the button shows only after a filter.
 
 ### Step 4. Texts (VUE-5, R8)
 
@@ -129,7 +139,7 @@ function setFilters(next) {
 | T2 | same | `parseFilters`: `due=bogus` → `[]`, `due=today,overdue,today` → `["overdue","today"]`, array value → first, empty `room` → `null`, unknown room ID kept; `withFilters` keeps `sort`, omits empty filters, canonical `due` | R5, R6 | new |
 | T3 | same | `roomOptions`: distinct rooms, orphan skipped, `ro` collation order | R1 | new |
 | T4 | `web/src/views/__tests__/ChoresView.spec.js` | opened with `?sort=-minutes&room=b&due=upcoming`: only the matching chores, in that sort order; selects show the values | R4, R5 | new |
-| T5 | same | a due chip click and the assignee select emitting `pool`: list updates, query `due`/`assignee` set, `replace` called, `push` not | R2, R3, R5 | new |
+| T5 | same | the Overdue chip has `role="button"` and `aria-pressed="false"`; after its click and the assignee select emitting `pool`: list updates, query `due`/`assignee` set, `replace` called, `push` not, the chip's `aria-pressed` is `"true"` | R2, R3, R5, R8 | new |
 | T6 | same | assignee items: "Shared pool" first, the caller as "Ana (you)", others by name | R2 | new |
 | T7 | same | `?sort=room&due=bogus&room=gone`: no chip on, room select shows "No longer available", empty state; Clear filters → all chores, query `{ sort: "room" }` | R6, R7 | new |
 | T8 | `web/src/i18n/__tests__/locales.spec.js` | RO/EN key parity | R8 | existing |
@@ -152,10 +162,18 @@ None.
 
 ## Risks
 
+- Locale keys `history.filter.unknown|noName` are shared with History: a later rewording there changes Chores too; accepted, the meaning is the same.
+
 - `v-chip-group` emits values in click order: `withFilters` sorts them, so the URL is stable (T2).
 - A uid equal to `pool`: impossible for Firebase uids (28 characters); noted in a comment.
 - `ChoresView.vue` grows: still about 110 lines (VUE-1 limit 200).
 
 ## Changes since the previous version
 
-None (version 1).
+| Change | Reason |
+| --- | --- |
+| Due chips get `role="button"` and `:aria-pressed`; T5 asserts `aria-pressed` before and after the click; the "verified in task-development" note removed | C1 |
+| Chip group bound with `:model-value` / `@update:model-value` (new object), not `v-model="filters.due"` | critique suggestion (JS-8) |
+| Each chip has an explicit `:value="state"` | critique suggestion |
+| `NO_FILTERS` removed; Clear filters passes the empty object literally | critique suggestion |
+| Shared `history.filter.*` keys noted as a risk | critique suggestion |

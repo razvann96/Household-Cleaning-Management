@@ -38,6 +38,14 @@
         "repeat": "Repeat",
         "repeatElastic": "Every N days",
         "repeatOnce": "One-off",
+        "repeatFixed": "On fixed days",
+        "fixedWeekly": "Weekly",
+        "fixedMonthly": "Monthly",
+        "weekdays": "Days of the week",
+        "weekInterval": "Every how many weeks",
+        "monthDay": "Day of the month",
+        "lastDay": "Last day",
+        "monthDayHint": "Months without day {day} are skipped.",
         "everyDays": "Every how many days",
         "minutes": "Minutes",
         "assignee": "Who does it",
@@ -73,6 +81,10 @@
           "notify": "Pick never, daily digest or push.",
           "applianceType": "Pick an appliance of this room or none.",
           "dueOn": "Pick a day from today to 2 years ahead.",
+          "weekdays": "Pick at least one day of the week.",
+          "weekInterval": "Pick every 1 to 4 weeks.",
+          "monthDay": "Pick a day from 1 to 31 or the last day.",
+          "fixedRule": "These days cannot be scheduled. Pick other days.",
           "save": "The chore could not be saved."
         }
       }

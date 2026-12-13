@@ -40,6 +40,14 @@
         "repeat": "Repetare",
         "repeatElastic": "La fiecare N zile",
         "repeatOnce": "O singură dată",
+        "repeatFixed": "În zile fixe",
+        "fixedWeekly": "Săptămânal",
+        "fixedMonthly": "Lunar",
+        "weekdays": "Zilele săptămânii",
+        "weekInterval": "La câte săptămâni",
+        "monthDay": "Ziua din lună",
+        "lastDay": "Ultima zi",
+        "monthDayHint": "Lunile fără ziua {day} sunt sărite.",
         "everyDays": "La câte zile",
         "minutes": "Minute",
         "assignee": "Cine o face",
@@ -75,6 +83,10 @@
           "notify": "Alege niciodată, rezumat zilnic sau push.",
           "applianceType": "Alege un aparat din această cameră sau niciunul.",
           "dueOn": "Alege o zi de azi până peste cel mult 2 ani.",
+          "weekdays": "Alege cel puțin o zi a săptămânii.",
+          "weekInterval": "Alege la 1 până la 4 săptămâni.",
+          "monthDay": "Alege o zi de la 1 la 31 sau ultima zi.",
+          "fixedRule": "Aceste zile nu pot fi programate. Alege alte zile.",
           "save": "Treaba nu a putut fi salvată."
         }
       }

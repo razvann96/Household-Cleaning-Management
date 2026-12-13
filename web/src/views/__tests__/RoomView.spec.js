@@ -15,6 +15,7 @@ import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreMoreOptions from "@/components/ChoreMoreOptions.vue";
+import ChoreRepeatFields from "@/components/ChoreRepeatFields.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
@@ -311,6 +312,9 @@ describe("RoomView", () => {
       inBody(`[data-testid="chore-${name}"] .v-select__selection-text`).text();
     const applianceSelect = (wrapper) =>
       wrapper.findComponent(ChoreMoreOptions).findAllComponents(VSelect).at(1);
+    // The shown select of the fixed fields: the week interval or the day of the month.
+    const fixedSelect = (wrapper) =>
+      wrapper.findComponent(ChoreRepeatFields).findComponent(VSelect);
 
     // A picked due day is checked against the household's today: the clock is fixed to 2026-12-07.
     function fixToday() {
@@ -444,10 +448,10 @@ describe("RoomView", () => {
       expect(choreDialogOpen(wrapper)).toBe(false);
     });
 
-    it("keeps a fixed rule read-only and sends only the changed title", async () => {
+    it("keeps a fixed rule the form cannot edit read-only and sends only the changed title", async () => {
       const fixed = {
         ...CHORE,
-        recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+        recurrence: { type: "fixed", rule: "FREQ=MONTHLY;BYDAY=FR,1FR" },
       };
       mockApi({ chores: [fixed] });
       patch.mockResolvedValue({ ...fixed, title: "Mop" });
@@ -466,6 +470,94 @@ describe("RoomView", () => {
         "/households/h1/chores/c1",
         { title: "Mop" },
       );
+    });
+
+    it("adds a chore on fixed weekdays: no request without a weekday, then one POST with the rule", async () => {
+      fixToday(); // 2026-12-07, a Monday
+      mockApi();
+      post.mockResolvedValue({ ...CHORE, id: "c9", title: "Water plants" });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Water plants");
+      await click(field("repeat-fixed"));
+      expect(selected("weekday-MO")).toBe(true);
+      await click(field("weekday-MO"));
+      await save();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(field("fixed-error").text()).toBe(
+        en.rooms.chore.form.error.weekdays,
+      );
+
+      await click(field("weekday-TH"));
+      await click(field("weekday-MO"));
+      await fixedSelect(wrapper).setValue(2);
+      await save();
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores",
+        expect.objectContaining({
+          recurrence: {
+            type: "fixed",
+            rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH",
+          },
+        }),
+      );
+      expect(choreDialogOpen(wrapper)).toBe(false);
+    });
+
+    it("shows the skipped-months hint for day 30 of the month, not for day 15", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await click(field("repeat-fixed"));
+      await click(field("fixed-monthly"));
+      await fixedSelect(wrapper).setValue(30);
+      await flushPromises();
+      expect(field("month-day").text()).toContain(
+        "Months without day 30 are skipped.",
+      );
+
+      await fixedSelect(wrapper).setValue(15);
+      await flushPromises();
+      expect(field("month-day").text()).not.toContain("are skipped");
+    });
+
+    it("edits a weekly chore: its days are shown, and a 400 for recurrence shows the fixed-days message, not the general one", async () => {
+      const weekly = {
+        ...CHORE,
+        recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+      };
+      mockApi({ chores: [weekly] });
+      patch.mockRejectedValue(
+        new ApiError(400, "invalid", { recurrence: "developer text" }),
+      );
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openMenu(wrapper, "edit");
+      expect(selected("repeat-fixed")).toBe(true);
+      expect(selected("weekday-MO")).toBe(true);
+      expect(selected("weekday-FR")).toBe(false);
+      expect(fixedSelect(wrapper).props("modelValue")).toBe(1);
+      await click(field("weekday-FR"));
+      await save();
+
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores/c1",
+        { recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO,FR" } },
+      );
+      expect(field("fixed-error").text()).toBe(
+        en.rooms.chore.form.error.fixedRule,
+      );
+      expect(document.body.textContent).not.toContain(
+        en.rooms.chore.form.error.save,
+      );
+      expect(document.body.textContent).not.toContain("developer text");
     });
 
     it("keeps the dialog open with the general message and changes nothing when the POST answers 409", async () => {

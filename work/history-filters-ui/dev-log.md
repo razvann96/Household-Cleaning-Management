@@ -2,7 +2,7 @@
 task: history-filters-ui
 artifact: dev-log
 plan_version: 2
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -46,15 +46,51 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: push, not replace (Back returns to the room, R6)
 - Deviation from the plan: none
 
+## Increment 5: finding F1 (review round 1): the chip's close target is clipped
+
+- Commit: `22315fd` fix(history): make the chore chip 44px high so its close target is not clipped
+- Changes: `web/src/components/HistoryFilters.vue`: `.chore-chip { --v-chip-height: 44px; }`; the comment now says why the chip itself is 44 px
+- Decisions: the variable, not `size="x-large"`, so the chip's font and padding stay at the default size; Vuetify's chip CSS is in `@layer vuetify-components`, so the unlayered scoped rule wins over `.v-chip.v-chip--size-default` whatever the specificity
+- Tests: none new (jsdom has no layout); existing chip test T5 passes
+- Review focus: the 44 × 44 close button now fits inside a 44 px chip, so `overflow: hidden` no longer cuts it; not checked in a browser
+- Deviation from the plan: none
+
+## Increment 6: finding F2 (review round 1): the selects' clear icons are 24 px
+
+- Commit: `1399d63` fix(history): give the selects' clear icons a 44px target
+- Changes: `web/src/components/HistoryFilters.vue`: `.filter :deep(.v-field__clearable .v-icon)` with `box-sizing: content-box; padding: 10px; margin-block: -10px`
+- Decisions: the click handler is on the `v-icon` (Vuetify `InputIcon`), not on `.v-field__clearable`, so the icon itself grows: 24 px glyph + 2 × 10 px padding = 44 px; the negative block margin keeps the 48 px comfortable field from growing; the inline padding widens the clear area by 20 px. `ChoreMoreOptions.vue:156` (same pattern) is outside this task and left as it is
+- Tests: none new (jsdom has no layout)
+- Review focus: the icon's hit area in a browser (not checked in development)
+- Deviation from the plan: none
+
+## Increment 7: finding F3 (review round 1): R8 has no test
+
+- Commit: `d08f389` test(history): clearing the room select loads the whole history
+- Changes: `web/src/views/__tests__/HistoryView.spec.js`: one test; T5's title now cites R7 only
+- Decisions: none
+- Tests: at `?roomId=k`, the room select emits `null` → query `{}`, the select is empty, first-page requests are exactly `[FIRST?roomId=k, FIRST]`
+- Review focus: none
+- Deviation from the plan: none
+
+## Increment 8: finding F4 (review round 1): wrong requirement in a comment
+
+- Commit: `87a02d1` docs(history): cite R4 for the filter kept in the URL
+- Changes: `web/src/views/HistoryView.vue:17`: R2 → R4
+- Decisions: none
+- Tests: none
+- Review focus: none
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | API 257 passed, 0 failed; web 432 passed, 0 failed |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (both on `482bdff`) |
-| build: `npm --prefix web run build` | built (on `482bdff`) |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | round 2: web 433 passed, 0 failed (API unchanged since round 1: 257 passed) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (both on round 2's changes) |
+| build: `npm --prefix web run build` | built (round 2) |
 
-Size: production code 226 added, 16 removed lines in 8 files (plan: about 170); within the 300-line budget. Checked: no other caller of `history.load()` (only `HistoryView`), and the only other `ChoreRow` parent, `ChoresView`, uses `overview`, which has no menu.
+Size (round 2): production code 238 added, 16 removed lines in 8 files (plan: about 170); within the 300-line budget. Checked: no other caller of `history.load()` (only `HistoryView`), and the only other `ChoreRow` parent, `ChoresView`, uses `overview`, which has no menu.
 
 ## Notes for testing
 
@@ -62,4 +98,4 @@ Size: production code 226 added, 16 removed lines in 8 files (plan: about 170); 
 - Open `/history?roomId=<id>`, reload (filter kept), pick a person (the room select clears, the URL has only `uid`), clear it, Back (leaves History).
 - On a Room page, chore ⋮ → History opens `/history?choreId=<id>` with the chip; close the chip for the whole history; Back from History returns to the room.
 - A hand-written `?roomId=bad id` shows the load error with the filter bar above it; clearing the select recovers.
-- Check the bar at 360 px (not verified in development): the selects stack, and the chip's close button has a 44 px tap area (inspect `.v-chip__close`).
+- Check the bar at 360 px (not verified in development): the selects stack; the chip is 44 px high and its close button has a 44 px tap area (inspect `.v-chip__close`); each select's clear icon has a 44 × 44 tap area (inspect `.v-field__clearable .v-icon`).

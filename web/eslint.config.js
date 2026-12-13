@@ -59,6 +59,8 @@ export default defineConfig([
       "prefer-const": "error",
       "no-var": "error",
       curly: ["error", "all"],
+      // No static style attributes: shared rules go in src/styles/utilities.css (no-inline-styles).
+      "vue/no-static-inline-styles": "error",
     },
   },
 ]);

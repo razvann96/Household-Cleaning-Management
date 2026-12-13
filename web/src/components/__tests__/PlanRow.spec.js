@@ -78,8 +78,15 @@ describe("PlanRow", () => {
 
   it("a rightward swipe past 40% of the row emits done once and puts the row back", async () => {
     const row = mountRow();
+    const el = row.get(".swipe-content").element;
+    Object.defineProperty(el, "clientWidth", { value: 300 });
 
-    swipe(row, [[140, 10]]);
+    el.dispatchEvent(touch("touchstart", 10, 10));
+    el.dispatchEvent(touch("touchmove", 140, 10));
+    await nextTick();
+    expect(transformOf(row)).toContain("translateX(130px)");
+    expect(row.find('[data-testid="swipe-backdrop"]').exists()).toBe(true);
+    el.dispatchEvent(touch("touchend", 140, 10));
     await nextTick();
 
     expect(row.emitted("done")).toHaveLength(1);
@@ -100,7 +107,12 @@ describe("PlanRow", () => {
     el.dispatchEvent(touch("touchend", 50, 10));
     expect(row.emitted("done"), "leftward").toBeUndefined();
 
-    swipe(row, [[40, 130]]);
+    // Past the 40% threshold horizontally, but more vertical than horizontal.
+    el.dispatchEvent(touch("touchstart", 10, 10));
+    el.dispatchEvent(touch("touchmove", 160, 260));
+    await nextTick();
+    expect(transformOf(row), "vertical shift").toContain("translateX(0px)");
+    el.dispatchEvent(touch("touchend", 160, 260));
     expect(row.emitted("done"), "vertical").toBeUndefined();
   });
 

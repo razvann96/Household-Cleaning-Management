@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, get } from "@/api/http.js";
 import { useHouseholdStore } from "../household.js";
-import { useHistoryStore } from "../history.js";
+import { filterOf, useHistoryStore } from "../history.js";
 
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -99,5 +99,38 @@ describe("history store", () => {
       ["2026-12-02", ["late"]],
       ["2026-12-01", ["noon", "early"]],
     ]);
+  });
+
+  it("a filter goes, encoded, with the first page and with every later page (R2, R5)", async () => {
+    get.mockImplementation(async (path) =>
+      path.startsWith(FIRST)
+        ? {
+            completions: [completion("a", "2026-12-02T10:00:00Z")],
+            next: "c/1",
+          }
+        : { timezone: "Europe/Bucharest" },
+    );
+    const store = useHistoryStore();
+
+    await store.load({ key: "uid", value: "u 1" });
+
+    expect(get).toHaveBeenCalledWith(`${FIRST}?uid=u%201`);
+    expect(store.filter).toEqual({ key: "uid", value: "u 1" });
+
+    await store.loadMore();
+
+    expect(get).toHaveBeenLastCalledWith(`${FIRST}?uid=u%201&after=c%2F1`);
+  });
+
+  it("filterOf keeps the first filter key and ignores empty and repeated values (R3)", () => {
+    expect(filterOf({ choreId: "c", roomId: "k" })).toEqual({
+      key: "roomId",
+      value: "k",
+    });
+    expect(filterOf({ uid: ["a", "b"], choreId: "c" })).toEqual({
+      key: "choreId",
+      value: "c",
+    });
+    expect(filterOf({ roomId: "" })).toBeNull();
   });
 });

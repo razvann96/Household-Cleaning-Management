@@ -2,7 +2,7 @@
 task: history-filters-ui
 artifact: dev-log
 plan_version: 2
-round: 2                 # +1 for each fix round after a review or a test report
+round: 3                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -91,15 +91,24 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: as increment 6; not checked in a browser
 - Deviation from the plan: none
 
+## Increment 10: finding F1 (test report round 1): the chip's close label is translated twice
+
+- Commit: `22887eb` fix(history): pass the chip's close label as a message key
+- Changes: `web/src/components/HistoryFilters.vue`: `close-label="history.filter.clearChore"` (a key, not `t(...)`), with a comment saying why; `web/src/views/__tests__/HistoryView.spec.js`: `mountHistory` takes a third argument, `appVuetify`, that gives Vuetify the app's i18n as `main.js` does; one test
+- Decisions: the other specs keep Vuetify without the app's i18n (unchanged), so only the new test exercises the adapter
+- Tests: at `?choreId=a` in Romanian with the app's Vuetify, the chip's `.v-chip__close` has `aria-label` "Arată tot istoricul" and `console.warn` is never called (intlify reports missing keys there)
+- Review focus: no other Vuetify prop in this task takes translated text (`label` on `v-select` is not translated by Vuetify)
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | round 2: web 433 passed, 0 failed (API unchanged since round 1: 257 passed) |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (both on round 2's changes) |
-| build: `npm --prefix web run build` | built (round 2) |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | round 3: web 434 passed, 0 failed (API unchanged since round 1: 257 passed) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (round 3) |
+| build: `npm --prefix web run build` | built (round 3) |
 
-Size (round 2): production code 238 added, 16 removed lines in 8 files (plan: about 170); within the 300-line budget. Checked: no other caller of `history.load()` (only `HistoryView`), and the only other `ChoreRow` parent, `ChoresView`, uses `overview`, which has no menu.
+Size (round 3): production code 240 added, 17 removed lines in 8 files (plan: about 170); within the 300-line budget. Checked: no other caller of `history.load()` (only `HistoryView`), and the only other `ChoreRow` parent, `ChoresView`, uses `overview`, which has no menu.
 
 ## Notes for testing
 

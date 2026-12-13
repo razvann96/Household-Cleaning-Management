@@ -97,3 +97,14 @@ export const del = (path) => request("DELETE", path);
 // A photo's bytes (D145); the caller makes and revokes the blob URL.
 export const getBlob = async (path) =>
   (await send("GET", path, { headers: {} })).blob();
+// A download: the bytes as sent and the Content-Disposition header, for the file name (same
+// origin, so the header is readable: SEC-8). An error answer is still an ApiError (API-4).
+export const getFile = async (path) => {
+  const response = await send("GET", path, {
+    headers: { Accept: "application/json" },
+  });
+  return {
+    blob: await response.blob(),
+    disposition: response.headers.get("content-disposition"),
+  };
+};

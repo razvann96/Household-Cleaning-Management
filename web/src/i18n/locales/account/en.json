@@ -1,0 +1,26 @@
+{
+  "account": {
+    "title": "Your data",
+    "export": {
+      "download": "Download your data",
+      "saveFile": "Save the file",
+      "error": "Your data could not be downloaded."
+    },
+    "delete": {
+      "button": "Delete account",
+      "title": "Delete your account?",
+      "rules": {
+        "sole": "Households where you are the only member are deleted, with their photos.",
+        "shared": "You leave the households you share: ownership passes to another member, your chores go to the shared pool and your completions stay in History as “Former member”.",
+        "final": "This cannot be undone.",
+        "download": "Download your data first if you want to keep a copy."
+      },
+      "cancel": "Cancel",
+      "confirm": "Delete account",
+      "error": "Your account could not be deleted.",
+      "mismatch": "Choose the same Google account you signed in with."
+    },
+    "deleted": "Your account was deleted.",
+    "formerMember": "Former member"
+  }
+}

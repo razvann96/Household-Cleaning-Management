@@ -6,6 +6,7 @@ import { RouterView, createMemoryHistory, createRouter } from "vue-router";
 import { onAuthStateChanged, signInWithPopup } from "firebase/auth";
 import { ApiError, get, put } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
+import enAccount from "@/i18n/locales/account/en.json";
 import en from "@/i18n/locales/auth/en.json";
 import enErrors from "@/i18n/locales/errors/en.json";
 import { createAppVuetify } from "@/plugins/vuetify";
@@ -125,5 +126,17 @@ describe("SignInView", () => {
     expect(wrapper.get('[data-testid="session-ended"]').text()).toBe(
       en.auth.sessionEnded,
     );
+  });
+
+  it("after an account delete shows the deleted notice, not the signed-out one", async () => {
+    const { wrapper } = await mountAt("/sign-in");
+
+    useAuthStore().accountDeleted = true;
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="account-deleted"]').text()).toBe(
+      enAccount.account.deleted,
+    );
+    expect(wrapper.find('[data-testid="session-ended"]').exists()).toBe(false);
   });
 });

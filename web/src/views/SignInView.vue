@@ -8,13 +8,7 @@ import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue";
 import { safeRedirect } from "@/router/redirect.js";
-import { useAuthStore } from "@/stores/auth.js";
-
-const POPUP_ERRORS = [
-  "auth/popup-closed-by-user",
-  "auth/cancelled-popup-request",
-  "auth/popup-blocked",
-];
+import { POPUP_ERRORS, useAuthStore } from "@/stores/auth.js";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -60,6 +54,16 @@ async function signIn() {
       data-testid="session-ended"
     >
       {{ t("auth.sessionEnded") }}
+    </v-alert>
+    <!-- After the member deleted their account; cleared at the next sign-in. -->
+    <v-alert
+      v-if="auth.accountDeleted"
+      type="info"
+      variant="tonal"
+      class="mb-4"
+      data-testid="account-deleted"
+    >
+      {{ t("account.deleted") }}
     </v-alert>
     <p class="mb-4">{{ t("auth.intro") }}</p>
     <v-btn

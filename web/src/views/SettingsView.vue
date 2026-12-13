@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { get } from "@/api/http.js";
 import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
+import AccountDataSettings from "@/components/AccountDataSettings.vue";
 import AppearanceSettings from "@/components/AppearanceSettings.vue";
 import AwayPeriodSettings from "@/components/AwayPeriodSettings.vue";
 import BasePage from "@/components/BasePage.vue";
@@ -234,6 +235,9 @@ onMounted(async () => {
     <section v-if="install.visible" class="mb-6" data-testid="app-section">
       <h2 class="text-h6 mb-2">{{ t("install.title") }}</h2>
       <InstallCard />
+    </section>
+    <section class="mb-6" data-testid="account-data">
+      <AccountDataSettings />
     </section>
     <section data-testid="system-status">
       <h2 class="text-h6 mb-2">{{ t("pages.settings.status.title") }}</h2>

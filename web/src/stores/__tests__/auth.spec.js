@@ -2,11 +2,12 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signOut as firebaseSignOut,
 } from "firebase/auth";
-import { ApiError, put } from "@/api/http.js";
-import { forgetThisDevice } from "@/push.js";
+import { ApiError, del, put } from "@/api/http.js";
+import { forgetThisDevice, unsubscribeThisDevice } from "@/push.js";
 import { useAuthStore } from "../auth.js";
 
 const fakeAuth = { currentUser: null };
@@ -21,6 +22,7 @@ const firebaseUser = {
 vi.mock("firebase/auth", () => ({
   GoogleAuthProvider: vi.fn(),
   onAuthStateChanged: vi.fn(),
+  reauthenticateWithPopup: vi.fn(),
   signInWithPopup: vi.fn(),
   signOut: vi.fn(),
 }));
@@ -28,8 +30,12 @@ vi.mock("@/firebase.js", () => ({ getAppAuth: () => fakeAuth }));
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   put: vi.fn(),
+  del: vi.fn(),
 }));
-vi.mock("@/push.js", () => ({ forgetThisDevice: vi.fn() }));
+vi.mock("@/push.js", () => ({
+  forgetThisDevice: vi.fn(),
+  unsubscribeThisDevice: vi.fn(),
+}));
 
 function reportUser(userOnStart) {
   onAuthStateChanged.mockImplementation((_, callback) => {
@@ -48,6 +54,7 @@ async function signedInWithListener() {
 describe("auth store", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    fakeAuth.currentUser = null;
     setActivePinia(createPinia());
   });
 
@@ -167,5 +174,53 @@ describe("auth store", () => {
 
     expect(auth.sessionEnded).toBe(false);
     expect(firebaseSignOut).toHaveBeenCalledOnce();
+  });
+
+  describe("deleteAccount", () => {
+    it("opens the Google popup before any await, then deletes the account", async () => {
+      const { auth } = await signedInWithListener();
+      fakeAuth.currentUser = firebaseUser;
+
+      const deleting = auth.deleteAccount();
+
+      expect(reauthenticateWithPopup).toHaveBeenCalledWith(
+        firebaseUser,
+        expect.anything(),
+      );
+      expect(del).not.toHaveBeenCalled();
+      await deleting;
+      expect(del).toHaveBeenCalledExactlyOnceWith("/me");
+    });
+
+    it("rejects and keeps the member signed in when the popup is closed", async () => {
+      const { auth } = await signedInWithListener();
+      reauthenticateWithPopup.mockRejectedValue({
+        code: "auth/popup-closed-by-user",
+      });
+
+      await expect(auth.deleteAccount()).rejects.toEqual({
+        code: "auth/popup-closed-by-user",
+      });
+
+      expect(del).not.toHaveBeenCalled();
+      expect(auth.user).toEqual(expect.objectContaining({ uid: "u1" }));
+      expect(firebaseSignOut).not.toHaveBeenCalled();
+    });
+
+    it("after the 204 signs out locally with the deleted notice, never the session-ended one", async () => {
+      const { auth, listener } = await signedInWithListener();
+      // A 401 while the DELETE is pending, then Firebase reporting the sign-out.
+      del.mockImplementation(async () => auth.endSession());
+      firebaseSignOut.mockImplementation(async () => listener(null));
+
+      await auth.deleteAccount();
+
+      expect(auth.user).toBeNull();
+      expect(auth.accountDeleted).toBe(true);
+      expect(auth.sessionEnded).toBe(false);
+      expect(unsubscribeThisDevice).toHaveBeenCalledOnce();
+      expect(forgetThisDevice).not.toHaveBeenCalled();
+      expect(firebaseSignOut).toHaveBeenCalledOnce();
+    });
   });
 });

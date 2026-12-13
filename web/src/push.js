@@ -92,11 +92,17 @@ export async function disablePush(subscription) {
 // Before the Firebase sign-out: the DELETE needs the token (SEC-3). getRegistration, never ready:
 // sign-out must not wait for a worker that may never activate. Each step may fail alone; the DELETE
 // waits 3 s at most. Never rejects (R11).
-export async function forgetThisDevice() {
+// This browser's subscription, or null (none, or no Push API). Never rejects.
+async function thisDeviceSubscription() {
   const registration = await pushRegistration();
-  const subscription = await registration?.pushManager
-    .getSubscription()
-    .catch(() => null);
+  return (
+    (await registration?.pushManager.getSubscription().catch(() => null)) ??
+    null
+  );
+}
+
+export async function forgetThisDevice() {
+  const subscription = await thisDeviceSubscription();
   if (!subscription) {
     return;
   }
@@ -111,4 +117,11 @@ export async function forgetThisDevice() {
   await Promise.race([removal.catch(() => {}), timeout]);
   clearTimeout(timer);
   await subscription.unsubscribe().catch(() => {});
+}
+
+// After the account delete: the API already deleted the server copies, and the token is gone, so
+// only the browser subscription is removed. Never rejects.
+export async function unsubscribeThisDevice() {
+  const subscription = await thisDeviceSubscription();
+  await subscription?.unsubscribe().catch(() => {});
 }

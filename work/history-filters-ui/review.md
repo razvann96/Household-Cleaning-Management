@@ -1,40 +1,47 @@
 ---
 task: history-filters-ui
 artifact: review
-round: 1
+round: 2
 plan_version: 2
-reviewed_commit: bbace52    # HEAD when the review started
-verdict: changes-requested   # approved | changes-requested
+reviewed_commit: be99c5c    # HEAD when the review started
+verdict: approved   # approved | changes-requested
 ---
 
-# Code review: history-filters-ui, round 1
+# Code review: history-filters-ui, round 2
 
 ## Reviewed
 
-- `git diff main...bbace52`: 11 code and test files (8 production), +501 / -45 lines; production 226 added, 16 removed
-- build: built; test: API 257 passed, web 432 passed, 0 failed; lint: no problems (API and web)
+- `git diff main...be99c5c`: 11 code and test files (8 production), +441 / -45 lines (`api/` and `web/`); production 238 added, 16 removed (dev log)
+- build: built; test: API 257 passed, web 433 passed, 0 failed; lint: no problems (API and web)
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `fa7eece` | 1. Store: one filter for every page | conforms; unfiltered paths byte-identical, value encoded (SEC-9); `FILTER_KEYS` not exported, justified (JS-6) |
-| 2 | `85a8958` | 5. Texts (+ icon of step 4) | conforms; key parity holds, Romanian wording fine; reordering justified |
-| 3 | `ca52fde` | 2. HistoryView, 3. HistoryFilters | conforms except F1, F2, F3, F4; watch on the filter string with the `route.name` guard, `replace`, bar outside the state chain, `choreTitle` order as planned; merged steps and test-helper changes justified |
-| 4 | `482bdff` | 4. Chore row menu and Room page | conforms; `push` (Back returns to the room), ChoreRow stays router-free |
+| 1 | `fa7eece` | 1. Store: one filter for every page | conforms (round 1) |
+| 2 | `85a8958` | 5. Texts (+ icon of step 4) | conforms (round 1) |
+| 3 | `ca52fde` | 2. HistoryView, 3. HistoryFilters | conforms after F1–F4 (round 1) |
+| 4 | `482bdff` | 4. Chore row menu and Room page | conforms (round 1) |
+| 5 | `22315fd` | F1 | fixed; `.v-chip.v-chip--density-default` takes `height: calc(var(--v-chip-height) + 0px)`, Vuetify's chip CSS is in `@layer vuetify-components`, so the unlayered scoped `--v-chip-height: 44px` wins; the 44 × 44 close button fits the 44 px chip |
+| 6 | `1399d63` | F2 | superseded in part by increment 9; `content-box` + 10 px padding on the icon (the click target) gives 44 × 44 |
+| 7 | `d08f389` | F3 | fixed; asserts query `{}`, empty select, requests `[FIRST?roomId=k, FIRST]`; T5's title corrected to R7 |
+| 8 | `87a02d1` | F4 | fixed |
+| 9 | `8fd6fcb` | F2, continued | fixed; `.v-field__clearable` has `overflow: hidden` (checked in `VField.css`), so dropping the negative margin keeps the 44 px box unclipped; `center-affix` centres it in the 48 px field. Layout not checked in a browser: task-testing checks it (dev log, Notes for testing) |
 
 ## Findings
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | major | `web/src/components/HistoryFilters.vue:115-120` | The chip's close target is not 44 px high. `.v-chip` has `overflow: hidden` and a 32 px height (`--v-chip-height`, default size), so the 44 × 44 `min-*` on `.v-chip__close` is clipped to 44 × 32, and hit-testing is clipped with it. The comment claims a 44 px target. The close button is the only way to clear the chore filter (R7) | VUE-6 | Make the chip itself at least 44 px high (e.g. `height: 44px` on `.chore-chip`, or `size="x-large"`), so the close target is not clipped; keep the comment true |
-| F2 | minor | `web/src/components/HistoryFilters.vue:77,88` | The selects' clear icons (`clearable`) are about 24 px, the only way to clear a room or person filter (R8). Same pattern as `ChoreMoreOptions.vue:156` | VUE-6 | Give `.v-field__clearable` a 44 px target, or record it in `tech-debt.md` with a TODO |
-| F3 | minor | `web/src/views/__tests__/HistoryView.spec.js` | R8 (clearing a select empties the URL and loads the whole feed) has no test; T5 clears through the chip only | TEST-3 | Add one test: at `?roomId=k`, the room select emits `null` → query `{}`, request `FIRST` |
-| F4 | nit | `web/src/views/HistoryView.vue:17` | The comment cites R2 for "the URL is the filter"; that is R4 | JS-5 | Cite R4 |
+| None | — | — | No new findings | — | — |
 
 ## Previous findings
 
-None (round 1).
+| ID | Status |
+| --- | --- |
+| F1 | fixed (`22315fd`) |
+| F2 | fixed (`1399d63`, `8fd6fcb`); `ChoreMoreOptions.vue:156` keeps the same pattern, outside this task's scope |
+| F3 | fixed (`d08f389`) |
+| F4 | fixed (`87a02d1`) |
 
 ## Tech debt
 
@@ -43,4 +50,4 @@ None (round 1).
 
 ## Decision
 
-changes-requested: F1 goes back to task-development; fix F2–F4 in the same round (F2 may be recorded as debt instead).
+approved: continue with task-testing. Check the 44 px targets of the chip's close button and the selects' clear icons at 360 px in a browser.

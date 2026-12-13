@@ -165,7 +165,7 @@ function onAction(chore, action) {
             })
           }}
         </p>
-        <ul v-if="chores.length" class="pa-0" style="list-style: none">
+        <ul v-if="chores.length" class="plain-list">
           <PlanRow
             v-for="chore in chores"
             :key="chore.id"
@@ -182,7 +182,7 @@ function onAction(chore, action) {
               {{ t("today.later", { n: later.length }) }}
             </v-expansion-panel-title>
             <v-expansion-panel-text>
-              <ul class="pa-0" style="list-style: none">
+              <ul class="plain-list">
                 <PlanRow
                   v-for="chore in later"
                   :key="chore.id"

@@ -54,7 +54,7 @@ onMounted(() => chores.load());
         :model-value="criteria"
         @update:model-value="setCriteria"
       />
-      <ul class="pa-0" style="list-style: none">
+      <ul class="plain-list">
         <ChoreRow
           v-for="chore in sorted"
           :key="chore.id"

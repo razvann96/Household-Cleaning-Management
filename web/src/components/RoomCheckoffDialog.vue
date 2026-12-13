@@ -144,7 +144,7 @@ async function save() {
             :label="t('today.room.room')"
             data-testid="room-select"
           />
-          <ul class="pa-0 mb-4" style="list-style: none">
+          <ul class="plain-list mb-4">
             <li
               v-for="chore in roomChores"
               :key="chore.id"

@@ -97,7 +97,7 @@ async function onLoad({ done }) {
     <v-infinite-scroll v-else @load="onLoad">
       <section v-for="group in history.days" :key="group.day" class="mb-4">
         <h2 class="text-subtitle-1">{{ formatDay(group.day, locale) }}</h2>
-        <ul class="pa-0" style="list-style: none">
+        <ul class="plain-list">
           <HistoryRow
             v-for="completion in group.completions"
             :key="completion.id"

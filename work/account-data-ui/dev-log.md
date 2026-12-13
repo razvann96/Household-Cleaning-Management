@@ -2,7 +2,7 @@
 task: account-data-ui
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -64,14 +64,23 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: `SettingsView.spec.js` runs unchanged with the new section mounted. After the delete, the stores reset through `App.vue`'s watcher of `auth.user?.uid` (`household.forget()`, default theme), as after the sign-out button; `sessionExit.js` redirects only when `sessionEnded`, so no `?redirect=` competes with the component's `router.replace`
 - Deviation from the plan: none
 
+## Increment 7: fix X1 (test report round 1): unquoted export file name
+
+- Commit: `1be7361` fix(web): read the unquoted export file name from Content-Disposition
+- Changes: `web/src/accountExport.js`: `exportFileName` matches `filename="…"` and `filename=…` (unquoted, up to `;` or a space), as Express `res.attachment` quotes the name only when needed
+- Decisions: `filename*=` (RFC 5987) is not parsed; the API never sends it for this ASCII name, and the local-date fallback stays
+- Tests: T2 extended: the unquoted header with a day different from `today` returns the server's name, not the fallback
+- Review focus: the regex alternation (quoted group first)
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | test: `npm --prefix api test` | 257 passed, 0 failed |
-| test: `npm --prefix web run test:unit -- --run` | 424 passed, 0 failed (58 files) |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | built |
+| test: `npm --prefix web run test:unit -- --run` | 424 passed, 0 failed (58 files); round 2: the same after the fix (API not touched, not rerun) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems; round 2: web lint no problems |
+| build: `npm --prefix web run build` | built (round 2 too) |
 
 Size: 8 code files, 310 insertions and 14 deletions (about 324 changed lines, a little over the budget's "about 300") (comments included), plus two locale files; a little over the plan's estimate, within the critique's 295–315 range. No new dependency.
 
@@ -81,4 +90,5 @@ Size: 8 code files, 310 insertions and 14 deletions (about 324 changed lines, a 
 - Download saves `household-cleaning-export-<date>.json` (desktop browser); in an iPhone home-screen app it opens the share sheet. If the sheet does not open after the download, the same Download button (in the section and in the dialog) changes its label to "Salvează fișierul": tap it again (the critique asks to tell the user about this second tap, or drop it if the first one works).
 - Delete account → dialog → Google popup (the Auth emulator popup) → sign-in page with "Contul tău a fost șters". Closing the popup or picking another account keeps the dialog open with the reason.
 - Another member's History shows the deleted member's completions as "Fost membru".
+- Round 2: check the download name with the API's unquoted header (E5); R3 on a real iPhone home-screen app, if one is available.
 - More than 5 minutes after the sign-in the server needs the fresh popup sign-in (D207); the popup always runs first, so a 403 should not appear.

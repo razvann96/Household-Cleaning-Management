@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
@@ -14,6 +15,7 @@ defineProps({
 
 const { t } = useI18n();
 const chores = useChoresStore();
+const router = useRouter();
 const formOpen = ref(false);
 const selected = ref(null); // the chore being edited; null means add
 const deleteOpen = ref(false);
@@ -27,6 +29,11 @@ function openForm(chore = null) {
 function openDelete(chore) {
   toDelete.value = chore;
   deleteOpen.value = true;
+}
+
+// Push, not replace: Back returns to this room (R6).
+function openHistory(chore) {
+  router.push({ name: "history", query: { choreId: chore.id } });
 }
 </script>
 
@@ -44,6 +51,7 @@ function openDelete(chore) {
       :timezone="chores.timezone"
       @edit="openForm(chore)"
       @delete="openDelete(chore)"
+      @history="openHistory(chore)"
     />
   </ul>
   <p v-else>{{ t("rooms.noChores") }}</p>

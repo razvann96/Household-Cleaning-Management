@@ -39,11 +39,7 @@ function openHistory(chore) {
 
 <template>
   <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
-  <ul
-    v-if="chores.byRoom(room.id).length"
-    class="pa-0"
-    style="list-style: none"
-  >
+  <ul v-if="chores.byRoom(room.id).length" class="plain-list">
     <ChoreRow
       v-for="chore in chores.byRoom(room.id)"
       :key="chore.id"

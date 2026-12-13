@@ -52,13 +52,13 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/components/HistoryFilters.vue`: `.chore-chip { --v-chip-height: 44px; }`; the comment now says why the chip itself is 44 px
 - Decisions: the variable, not `size="x-large"`, so the chip's font and padding stay at the default size; Vuetify's chip CSS is in `@layer vuetify-components`, so the unlayered scoped rule wins over `.v-chip.v-chip--size-default` whatever the specificity
 - Tests: none new (jsdom has no layout); existing chip test T5 passes
-- Review focus: the 44 × 44 close button now fits inside a 44 px chip, so `overflow: hidden` no longer cuts it; not checked in a browser
+- Review focus: the 44 × 44 close button now fits inside a 44 px chip, so `overflow: hidden` no longer cuts it (the chip's `height` is `calc(var(--v-chip-height) + 0px)` at the default density); not checked in a browser
 - Deviation from the plan: none
 
 ## Increment 6: finding F2 (review round 1): the selects' clear icons are 24 px
 
 - Commit: `1399d63` fix(history): give the selects' clear icons a 44px target
-- Changes: `web/src/components/HistoryFilters.vue`: `.filter :deep(.v-field__clearable .v-icon)` with `box-sizing: content-box; padding: 10px; margin-block: -10px`
+- Changes: `web/src/components/HistoryFilters.vue`: `.filter :deep(.v-field__clearable .v-icon)` with `box-sizing: content-box; padding: 10px; margin-block: -10px` (the margin is removed in increment 9)
 - Decisions: the click handler is on the `v-icon` (Vuetify `InputIcon`), not on `.v-field__clearable`, so the icon itself grows: 24 px glyph + 2 × 10 px padding = 44 px; the negative block margin keeps the 48 px comfortable field from growing; the inline padding widens the clear area by 20 px. `ChoreMoreOptions.vue:156` (same pattern) is outside this task and left as it is
 - Tests: none new (jsdom has no layout)
 - Review focus: the icon's hit area in a browser (not checked in development)
@@ -80,6 +80,15 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: none
 - Tests: none
 - Review focus: none
+- Deviation from the plan: none
+
+## Increment 9: finding F2 (review round 1), continued: the wrapper clips the enlarged icon
+
+- Commit: `8fd6fcb` fix(history): keep the clear icon's 44px box inside its clipping wrapper
+- Changes: `web/src/components/HistoryFilters.vue`: `margin-block: -10px` removed; the comment says why
+- Decisions: found after increment 6: `.v-field__clearable` has `overflow: hidden`, so with the negative margin its height could follow the 24 px margin box and cut the 44 px target, the same shape as F1. Without the margin, the wrapper sizes to the full 44 px box; the select's field is `v-field--center-affix` (default for the filled variant: `align-items: center`, `padding-top: 0`) and 48 px high at the comfortable density, so the box is centred and the field does not grow
+- Tests: none new (jsdom has no layout); HistoryView tests, lint and build pass
+- Review focus: as increment 6; not checked in a browser
 - Deviation from the plan: none
 
 ## Commands

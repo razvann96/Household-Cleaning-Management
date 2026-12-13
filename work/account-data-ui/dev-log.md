@@ -50,10 +50,10 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 
 - Commit: `70f085b` feat(web): add the your-data section with export download and account delete
 - Changes: `web/src/components/AccountDataSettings.vue`: the section and the delete dialog (173 lines); `web/src/i18n/locales/account/{en,ro}.json`: the `account` texts
-- Decisions: the "Save the file" action is the same Download button with a different label while a `tap` file is waiting (one button, in the section and in the dialog, instead of a separate one); `delete.rules` is an object of four sentences (`sole`, `shared`, `final`, `download`), one paragraph each; the navigation after the 204 is in the `.then` success handler with its own `.catch`, so it never reaches the delete error path (critique suggestion)
-- Tests: T1 (RO and EN heading and buttons); T4 (`getFile` rejects 500: error text with the server reason, button enabled again); T5 (rules text, Cancel, Download, Delete account); T8 (`auth/user-mismatch`: dialog shows the mismatch reason, confirm enabled, route unchanged); T10 (resolve → route `sign-in`, waited with `vi.waitFor`)
+- Decisions: `delete.rules` is an object of four sentences (`sole`, `shared`, `final`, `download`), one paragraph each; the navigation after the 204 is in the `.then` success handler with its own `.catch`, so it never reaches the delete error path (critique suggestion)
+- Tests: T1 (RO and EN heading and buttons); T4 (`getFile` rejects 500: error text with the server reason, button enabled again); T5 (rules text, Cancel, Download, Delete account); T8 (`auth/user-mismatch`: dialog shows the mismatch reason, confirm enabled, route unchanged); T10 (resolve → route `sign-in`, waited with `vi.waitFor`: the open dialog's Vuetify back-button guard resolves the navigation in a `setTimeout`)
 - Review focus: `confirmDelete` is not `async` and calls `deleteAccount()` first (R6); `download()` with a waiting file calls `shareFile` as its first statement (user activation); the download error shows in the section and in the dialog
-- Deviation from the plan: the locales (step 7) are committed with this step, since the component's tests need them; T1–T10 are in one commit with the component
+- Deviation from the plan: (1) the locales (step 7) are committed with this step, since the component's tests need them. (2) "Save the file" is not a separate button: while a `tap` file waits, the Download button (in the section and in the dialog) reads "Save the file" and calls `shareFile` as its first statement. Why: one button per place, fewer lines, the same action in the dialog. Impact: the file is cleared after `saved` or `cancelled` (the next tap downloads again); after `tap` or an unexpected share error it is kept, so the member can retry, where the plan cleared it always. No new test: T3 covers the `tap` result
 
 ## Increment 6: plan step "6. Pages"
 
@@ -61,7 +61,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Changes: `web/src/views/SettingsView.vue`: the section before System status; `web/src/views/SignInView.vue`: `POPUP_ERRORS` from the store, the `account-deleted` notice; `web/src/components/HistoryRow.vue`: `by.name ?? t("account.formerMember")`
 - Decisions: none
 - Tests: T11 (`accountDeleted`: `account-deleted` shown, `session-ended` not); T12 (new `HistoryRow.spec.js`: `by: { uid: null, name: null }` shows "Former member"; a skipped completion, so no photo menu)
-- Review focus: `SettingsView.spec.js` runs unchanged with the new section mounted
+- Review focus: `SettingsView.spec.js` runs unchanged with the new section mounted. After the delete, the stores reset through `App.vue`'s watcher of `auth.user?.uid` (`household.forget()`, default theme), as after the sign-out button; `sessionExit.js` redirects only when `sessionEnded`, so no `?redirect=` competes with the component's `router.replace`
 - Deviation from the plan: none
 
 ## Commands
@@ -73,12 +73,12 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built |
 
-Size: 8 code files, 310 insertions and 14 deletions (comments included), plus two locale files; a little over the plan's estimate, within the critique's 295–315 range. No new dependency.
+Size: 8 code files, 310 insertions and 14 deletions (about 324 changed lines, a little over the budget's "about 300") (comments included), plus two locale files; a little over the plan's estimate, within the critique's 295–315 range. No new dependency.
 
 ## Notes for testing
 
 - Start the emulators, the API and the web app (`AGENTS.md`); sign in with a seeded member and open Settings → "Datele tale".
-- Download saves `household-cleaning-export-<date>.json` (desktop browser); in an iPhone home-screen app it opens the share sheet. If the sheet does not open after the download, the button changes to "Salvează fișierul": tap it again (the critique asks to tell the user about this second tap, or drop it if the first one works).
+- Download saves `household-cleaning-export-<date>.json` (desktop browser); in an iPhone home-screen app it opens the share sheet. If the sheet does not open after the download, the same Download button (in the section and in the dialog) changes its label to "Salvează fișierul": tap it again (the critique asks to tell the user about this second tap, or drop it if the first one works).
 - Delete account → dialog → Google popup (the Auth emulator popup) → sign-in page with "Contul tău a fost șters". Closing the popup or picking another account keeps the dialog open with the reason.
 - Another member's History shows the deleted member's completions as "Fost membru".
 - More than 5 minutes after the sign-in the server needs the fresh popup sign-in (D207); the popup always runs first, so a 403 should not appear.

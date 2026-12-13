@@ -4,9 +4,11 @@ const REVOKE_DELAY_MS = 10_000; // a revoke right after click() can cancel the d
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// The API's name from Content-Disposition; else the same pattern with today's local date.
+// The API's name from Content-Disposition, quoted or not (Express quotes only when needed);
+// else the same pattern with today's local date.
 export function exportFileName(disposition, today = new Date()) {
-  const named = disposition?.match(/filename="([^"]+)"/)?.[1];
+  const match = disposition?.match(/filename=(?:"([^"]+)"|([^\s;"]+))/);
+  const named = match?.[1] ?? match?.[2];
   if (named) {
     return named;
   }

@@ -22,6 +22,13 @@ describe("accountExport", () => {
 
   it("takes the API's file name, else builds one from the local date", () => {
     expect(exportFileName(`attachment; filename="${NAME}"`)).toBe(NAME);
+    // Unquoted, as Express sends it; a different day than `today`, so not the fallback.
+    expect(
+      exportFileName(
+        "attachment; filename=household-cleaning-export-2026-12-12.json",
+        new Date(2026, 11, 13),
+      ),
+    ).toBe("household-cleaning-export-2026-12-12.json");
     expect(exportFileName(null, new Date(2027, 0, 5))).toBe(
       "household-cleaning-export-2027-01-05.json",
     );

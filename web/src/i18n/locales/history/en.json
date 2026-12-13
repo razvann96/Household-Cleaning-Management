@@ -13,6 +13,16 @@
     "error": {
       "load": "The history could not be loaded.",
       "more": "The next completions could not be loaded."
+    },
+    "filter": {
+      "room": "Room",
+      "person": "Person",
+      "chore": "Chore: {title}",
+      "someChore": "a chore",
+      "clearChore": "Show the whole history",
+      "unknown": "No longer available",
+      "noName": "No name",
+      "empty": "Nothing recorded for this filter."
     }
   }
 }

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { fixedRuleText } from "@/fixedRule.js";
 import { DUE_ICONS, iconOf, META_ICONS, UI_ICONS } from "@/icons.js";
 // Imported, not global: ChoreRow.spec.js mounts the row without a router.
 import { RouterLink } from "vue-router";
@@ -36,11 +37,14 @@ const importance = computed(() => {
     : null;
 });
 
-// A fixed rule shows a generic text until chores-fixed-rule-form formats the rule (R8).
+// A fixed rule the form cannot edit keeps the generic text (R8).
 const recurrence = computed(() => {
   const { recurrence: rule } = props.chore;
-  if (rule?.type === "once" || rule?.type === "fixed") {
-    return t(`rooms.chore.${rule.type}`);
+  if (rule?.type === "once") {
+    return t("rooms.chore.once");
+  }
+  if (rule?.type === "fixed") {
+    return fixedRuleText(rule.rule, locale.value, t) ?? t("rooms.chore.fixed");
   }
   if (rule?.type !== "elastic") {
     return null;

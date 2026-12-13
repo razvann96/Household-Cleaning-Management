@@ -69,15 +69,19 @@ describe("ChoreRow", () => {
     expect(wrapper.find('[data-testid="due-badge"]').exists()).toBe(false);
   });
 
-  it("shows the repeat of a one-off and of a fixed-rule chore", () => {
+  it("shows the repeat of a one-off, the text of a fixed rule, and a generic text for a rule the form cannot edit", () => {
     const once = mountRow({ recurrence: { type: "once" } });
-    const fixed = mountRow({
+    const weekly = mountRow({
       recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+    });
+    const other = mountRow({
+      recurrence: { type: "fixed", rule: "FREQ=MONTHLY;BYDAY=1FR" },
     });
 
     expect(once.text()).toContain("One-off");
-    expect(fixed.text()).toContain("On fixed days");
-    expect(fixed.text()).not.toContain("Every");
+    expect(weekly.text()).toContain("Every week on Monday");
+    expect(other.text()).toContain("On fixed days");
+    expect(other.text()).not.toContain("Every");
   });
 
   it("shows the action icon, or the generic one for a chore without an action", () => {

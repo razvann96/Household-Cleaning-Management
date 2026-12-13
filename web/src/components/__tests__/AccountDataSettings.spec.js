@@ -140,7 +140,7 @@ describe("AccountDataSettings", () => {
     await confirmDelete();
 
     expect(deleteAccount).toHaveBeenCalledOnce();
-    // The navigation settles after a few more ticks than flushPromises waits.
+    // The open dialog's back-button guard (Vuetify) resolves the navigation in a setTimeout.
     await vi.waitFor(() =>
       expect(router.currentRoute.value.name).toBe("sign-in"),
     );

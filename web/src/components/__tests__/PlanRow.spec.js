@@ -42,6 +42,21 @@ async function hold(row) {
   await nextTick();
 }
 
+// A drag on the row content, where v-touch listens; the row is 300 px wide.
+function swipe(row, moves) {
+  const el = row.get(".swipe-content").element;
+  Object.defineProperty(el, "clientWidth", { value: 300, configurable: true });
+  el.dispatchEvent(touch("touchstart", 10, 10));
+  for (const [x, y] of moves) {
+    el.dispatchEvent(touch("touchmove", x, y));
+  }
+  const [x, y] = moves.at(-1);
+  el.dispatchEvent(touch("touchend", x, y));
+}
+
+const transformOf = (row) =>
+  row.get(".swipe-content").attributes("style") ?? "";
+
 const menuItem = (action) =>
   document.body.querySelector(`[data-testid="plan-${action}"]`);
 
@@ -58,6 +73,46 @@ describe("PlanRow", () => {
 
     for (const action of ACTIONS) {
       expect(menuItem(action)).not.toBeNull();
+    }
+  });
+
+  it("a rightward swipe past 40% of the row emits done once and puts the row back", async () => {
+    const row = mountRow();
+
+    swipe(row, [[140, 10]]);
+    await nextTick();
+
+    expect(row.emitted("done")).toHaveLength(1);
+    expect(transformOf(row)).toContain("translateX(0px)");
+  });
+
+  it("a short, a leftward and a mostly vertical swipe emit nothing", async () => {
+    const row = mountRow();
+
+    swipe(row, [[110, 10]]);
+    expect(row.emitted("done"), "short").toBeUndefined();
+
+    const el = row.get(".swipe-content").element;
+    el.dispatchEvent(touch("touchstart", 200, 10));
+    el.dispatchEvent(touch("touchmove", 50, 10));
+    await nextTick();
+    expect(transformOf(row), "leftward shift").toContain("translateX(0px)");
+    el.dispatchEvent(touch("touchend", 50, 10));
+    expect(row.emitted("done"), "leftward").toBeUndefined();
+
+    swipe(row, [[40, 130]]);
+    expect(row.emitted("done"), "vertical").toBeUndefined();
+  });
+
+  it("a pending row ignores a swipe and a hold", async () => {
+    const row = mountRow({ pending: true });
+
+    swipe(row, [[140, 10]]);
+    await hold(row);
+
+    expect(row.emitted("done")).toBeUndefined();
+    for (const action of ACTIONS) {
+      expect(menuItem(action)).toBeNull();
     }
   });
 });

@@ -23,7 +23,7 @@ const details = computed(() => {
   }).format(new Date(doneAt));
   return [
     room?.name,
-    by.name,
+    by.name ?? t("account.formerMember"), // an author who deleted their account (R9)
     t(`history.status.${status}`),
     minutes > 0 ? t("history.minutes", { n: minutes }) : null,
     time,

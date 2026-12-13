@@ -1,9 +1,9 @@
 ---
 task: history-filters-ui
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: History filters in the web app
@@ -45,7 +45,7 @@ The menu item reuses `nav.history` ("History" / "Istoric"), so the `rooms` local
 ### Step 1. Store: one filter for every page
 
 - Export `FILTER_KEYS = ["roomId", "uid", "choreId"]` and `filterOf(query)`: the first key in that order whose value is a non-empty string, as `{ key, value }`, else `null`. A hand-written URL with two keys keeps the first (D116); an array value (`?uid=a&uid=b`) is ignored.
-- Add `filter = ref(null)`. `load(next = null)` sets `filter.value = next` before `++generation`; `loadMore()` reads the stored filter, never an argument (R5). Return `filter`.
+- Add `filter = ref(null)`. `load(wanted = null)` sets `filter.value = wanted` before `++generation` (not `next`: that name is the cursor ref, C1); `loadMore()` reads the stored filter, never an argument (R5). Return `filter`.
 - Build both paths with one helper; the value is encoded (SEC-9: a uid is not an ID-pattern value; the API answers 400 to a bad one):
 
 ```javascript
@@ -84,8 +84,8 @@ watch(
 );
 
 // Replacing the whole query keeps one filter (R3); null clears it (R7, R8). Back leaves History (R4).
-function applyFilter(next) {
-  router.replace({ query: next ? { [next.key]: next.value } : {} });
+function applyFilter(wanted) {
+  router.replace({ query: wanted ? { [wanted.key]: wanted.value } : {} });
 }
 ```
 
@@ -98,7 +98,7 @@ function applyFilter(next) {
 ### Step 3. HistoryFilters component
 
 - Props: `filter` (`Object`, default `null`). Emits `change` with `{ key, value }` or `null`.
-- `onMounted`: `rooms.load()` and `members.load()` (as RoomView and MembersSettings do); a failed load leaves its select empty, the list is unaffected.
+- `onMounted`: `rooms.load()` and `members.load()` (as RoomView and MembersSettings do); a comment says why the members store is used although the history store also reads the household: it owns the member names (VUE-2). A failed load leaves its select empty, the list is unaffected.
 - Room select: `v-select` `clearable`, `label` `history.filter.room`, items `rooms.rooms` as `{ title: name, value: id }`, `model-value` = `filter?.key === "roomId" ? filter.value : null`, `@update:model-value="(id) => emit('change', id ? { key: 'roomId', value: id } : null)"`. Person select: the same with `uid`, title `name ?? t("history.filter.noName")`.
 - Unknown value (deleted room, former member, items not loaded yet): add one item for the current value with the generic title `history.filter.unknown`, so the select never shows a raw ID; it can still be cleared. A small helper in the component:
 
@@ -127,7 +127,7 @@ function withCurrent(items, value) {
 ## Interfaces and data
 
 - UI: `/history?roomId=<id>` | `?uid=<uid>` | `?choreId=<id>` (one key; the rest of the query is dropped on a change). History screen: room select, person select, chore chip. Room page: chore ⋮ → History.
-- Store: `useHistoryStore().load(filter?)`, `filter` state, exported `filterOf(query)` and `FILTER_KEYS`.
+- Store: `useHistoryStore().load(wanted = null)` (`{ key, value }` or `null`), `filter` state, exported `filterOf(query)` and `FILTER_KEYS`.
 - Component: `HistoryFilters` (`filter` prop, `change` event). ChoreRow: new `history` event.
 - API, data model, configuration: unchanged. New dependencies: none.
 
@@ -138,7 +138,7 @@ function withCurrent(items, value) {
 | T1 | `stores/__tests__/history.spec.js` | `load({ key: "uid", value: "u 1" })` requests `…/completions?uid=u%201`; `loadMore` requests `…?uid=u%201&after=<enc>`; `filterOf` keeps the first key and ignores an array | R2, R5, R3 | new |
 | T2 | `views/__tests__/HistoryView.spec.js` | picking Kitchen in the room select: `router.replace` called, the route query is `{ roomId: "k" }`, the first page is requested with `?roomId=k`, one first-page request per filter | R1, R4 | new |
 | T3 | same | opened at `/history?roomId=k`: the request carries `roomId`, the select shows Kitchen; picking Ana in the person select leaves the query `{ uid: "u1" }` and clears the room select | R2, R3, R4 | new |
-| T4 | same | at `?roomId=k` with two pages, reaching the end requests `?roomId=k&after=cursor-1` | R5 | new |
+| T4 | same | at `?roomId=k` with two pages, reaching the end requests `?roomId=k&after=cursor-1`; `pageRequests()` (today it matches `${FIRST}?after=`) gets a filter-aware variant matching `${FIRST}?roomId=k&after=` | R5 | new |
 | T5 | same | at `?choreId=a`: the chip names "Chore a"; closing it leaves an empty query and requests the unfiltered `FIRST` | R7, R8 | new |
 | T6 | same | at `?uid=u2` with no completions: the filtered-empty message, not `history.empty` | R9 | new |
 | T7 | `views/__tests__/RoomView.spec.js` | ⋮ → History on a chore row opens `/history?choreId=<id>` | R6 | new |
@@ -170,4 +170,8 @@ Commands: `npm --prefix web run test:unit -- --run`; `npm --prefix web run lint`
 
 ## Changes since the previous version
 
-Not applicable (version 1).
+| Change | Reason |
+| --- | --- |
+| `load(next = null)` renamed to `load(wanted = null)` (Step 1, Interfaces); `applyFilter(wanted)` likewise | C1: the parameter shadowed the `next` cursor ref |
+| Comment on why `HistoryFilters` uses the members store | critique suggestion |
+| T4 names the filter-aware `pageRequests()` variant | critique suggestion |

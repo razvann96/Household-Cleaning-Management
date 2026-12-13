@@ -7,9 +7,9 @@
     "noAppliances": "Niciun aparat în această cameră.",
     "noChores": "Nicio treabă în această cameră.",
     "card": {
-      "appliances": "niciun aparat | {n} aparat | {n} aparate",
-      "chores": "nicio treabă | {n} treabă | {n} treburi",
-      "overdue": "{n} întârziată | {n} întârziate",
+      "appliances": "niciun aparat | {n} aparat | {n} aparate | {n} de aparate",
+      "chores": "nicio treabă | {n} treabă | {n} treburi | {n} de treburi",
+      "overdue": "{n} întârziată | {n} întârziate | {n} de întârziate",
       "today": "{n} azi"
     },
     "sections": { "appliances": "Aparate", "chores": "Treburi" },
@@ -99,8 +99,8 @@
       },
       "delete": {
         "title": "Ștergi {name}?",
-        "message": "Aparatul nu are treburi. | Treaba lui va fi ștearsă și ea. | Cele {n} treburi ale lui vor fi șterse și ele.",
-        "confirm": "Șterge aparatul | Șterge aparatul și {n} treabă | Șterge aparatul și {n} treburi",
+        "message": "Aparatul nu are treburi. | Treaba lui va fi ștearsă și ea. | Cele {n} treburi ale lui vor fi șterse și ele. | Cele {n} de treburi ale lui vor fi șterse și ele.",
+        "confirm": "Șterge aparatul | Șterge aparatul și {n} treabă | Șterge aparatul și {n} treburi | Șterge aparatul și {n} de treburi",
         "error": "Aparatul nu a putut fi șters."
       }
     },
@@ -118,8 +118,8 @@
     },
     "delete": {
       "title": "Ștergi {name}?",
-      "message": "Camera nu are treburi. | Treaba ei va fi ștearsă și ea. | Cele {n} treburi ale ei vor fi șterse și ele.",
-      "confirm": "Șterge camera | Șterge camera și {n} treabă | Șterge camera și {n} treburi",
+      "message": "Camera nu are treburi. | Treaba ei va fi ștearsă și ea. | Cele {n} treburi ale ei vor fi șterse și ele. | Cele {n} de treburi ale ei vor fi șterse și ele.",
+      "confirm": "Șterge camera | Șterge camera și {n} treabă | Șterge camera și {n} treburi | Șterge camera și {n} de treburi",
       "cancel": "Renunță",
       "error": "Camera nu a putut fi ștearsă."
     }

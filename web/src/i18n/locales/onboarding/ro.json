@@ -2,7 +2,7 @@
   "onboarding": {
     "title": "Configurează-ți locuința",
     "intro": "Alege locuința care seamănă cel mai mult cu a ta. Camerele și treburile ei sunt create pentru tine și le poți schimba mai târziu.",
-    "rooms": "nicio cameră | {n} cameră | {n} camere",
+    "rooms": "nicio cameră | {n} cameră | {n} camere | {n} de camere",
     "nameLabel": "Numele locuinței",
     "create": "Creează locuința",
     "back": "Înapoi la Camere",

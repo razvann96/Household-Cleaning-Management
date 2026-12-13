@@ -64,7 +64,7 @@ function mockApi(rooms, chores = CHORES) {
   });
 }
 
-async function mountView() {
+async function mountView(locale = "en") {
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push("/rooms");
   await router.isReady();
@@ -73,7 +73,7 @@ async function mountView() {
   return mount(RoomsView, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
+      plugins: [createAppI18n(locale), createAppVuetify(), router, pinia],
     },
   });
 }
@@ -130,6 +130,28 @@ describe("RoomsView", () => {
     expect(cards[1].find('[data-testid="room-need"]').exists()).toBe(false);
     expect(cards[1].classes()).not.toContain("need-overdue");
     expect(cards[1].classes()).not.toContain("need-today");
+  });
+
+  it('writes 20 appliances, chores and overdue chores with "de" in Romanian', async () => {
+    const room = { id: "a", name: "Bucătărie", type: "kitchen" };
+    mockApi(
+      [{ ...room, appliances: Array.from({ length: 20 }, () => "oven") }],
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `c${i}`,
+        room,
+        due: "overdue",
+      })),
+    );
+
+    const wrapper = await mountView("ro");
+    await flushPromises();
+
+    const card = wrapper.get(".v-card");
+    expect(card.text()).toContain("20 de aparate");
+    expect(card.text()).toContain("20 de treburi");
+    expect(card.get('[data-testid="room-need"]').text()).toBe(
+      "20 de întârziate",
+    );
   });
 
   it("shows loading on the first render and while the request is pending", async () => {

@@ -253,7 +253,8 @@ export function apiFieldErrors(fields, form) {
   if (fields.recurrence && form.repeat === "elastic") {
     errors.everyDays = ERROR.everyDays;
   }
-  if (fields.recurrence && form.repeat === "fixed") {
+  // A locked rule shows no fixed fields: its error falls back to the general message.
+  if (fields.recurrence && form.repeat === "fixed" && !form.fixedLocked) {
     errors.fixedRule = ERROR.fixedRule;
   }
   return errors;

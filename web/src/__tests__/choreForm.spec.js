@@ -229,6 +229,12 @@ describe("choreForm", () => {
     expect(
       apiFieldErrors({ recurrence: "x" }, { ...form, repeat: "fixed" }),
     ).toEqual({ fixedRule: ERROR.fixedRule });
+    expect(
+      apiFieldErrors(
+        { recurrence: "x" },
+        { ...form, repeat: "fixed", fixedLocked: true },
+      ),
+    ).toEqual({});
     expect(apiFieldErrors({ roomId: "x" }, form)).toEqual({});
     expect(apiFieldErrors({ dueOn: "x", applianceType: "y" }, form)).toEqual({
       dueOn: ERROR.dueOn,

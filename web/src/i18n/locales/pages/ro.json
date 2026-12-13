@@ -21,6 +21,15 @@
           "room": "Cameră",
           "minutes": "Durată"
         }
+      },
+      "filter": {
+        "room": "Cameră",
+        "assignee": "Responsabil",
+        "due": "Scadență",
+        "none": "Neprogramată",
+        "you": "{name} (tu)",
+        "noMatch": "Nicio treabă nu se potrivește filtrelor.",
+        "clear": "Șterge filtrele"
       }
     },
     "history": { "title": "Istoric" },

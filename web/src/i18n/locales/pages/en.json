@@ -21,6 +21,15 @@
           "room": "Room",
           "minutes": "Duration"
         }
+      },
+      "filter": {
+        "room": "Room",
+        "assignee": "Assigned to",
+        "due": "Due",
+        "none": "Not scheduled",
+        "you": "{name} (you)",
+        "noMatch": "No chores match the filters.",
+        "clear": "Clear filters"
       }
     },
     "history": { "title": "History" },

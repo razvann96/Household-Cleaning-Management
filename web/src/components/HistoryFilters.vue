@@ -94,10 +94,11 @@ function pick(key, value) {
       data-testid="history-person"
       @update:model-value="(uid) => pick('uid', uid)"
     />
+    <!-- close-label is a message key: Vuetify's vue-i18n adapter translates it. -->
     <v-chip
       v-if="filter?.key === 'choreId'"
       closable
-      :close-label="t('history.filter.clearChore')"
+      close-label="history.filter.clearChore"
       class="chore-chip"
       data-testid="history-chore-chip"
       @click:close="emit('change', null)"

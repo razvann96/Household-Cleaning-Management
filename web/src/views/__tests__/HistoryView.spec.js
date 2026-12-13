@@ -78,16 +78,27 @@ function answer(first, more = async () => PAGE_2) {
 }
 
 // A memory router with the real routes, opened at `url`: the view reads the filter from it.
-async function mountHistory(locale = "ro", url = "/history") {
+// `appVuetify` gives Vuetify the app's i18n, as main.js does, for the texts Vuetify translates.
+async function mountHistory(
+  locale = "ro",
+  url = "/history",
+  appVuetify = false,
+) {
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
   const router = createRouter({ history: createMemoryHistory(), routes });
+  const i18n = createAppI18n(locale);
   router.push(url);
   await router.isReady();
   const wrapper = mount(HistoryView, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n(locale), createAppVuetify(), pinia, router],
+      plugins: [
+        i18n,
+        createAppVuetify(appVuetify ? i18n : undefined),
+        pinia,
+        router,
+      ],
     },
   });
   await flushPromises();
@@ -305,6 +316,19 @@ describe("HistoryView", () => {
       expect(wrapper.find('[data-testid="history-chore-chip"]').exists()).toBe(
         false,
       );
+    });
+
+    it("the chip's close button is labelled once, through Vuetify's translation (R10)", async () => {
+      answer(PAGE_1);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const { wrapper } = await mountHistory("ro", "/history?choreId=a", true);
+
+      expect(wrapper.get(".v-chip__close").attributes("aria-label")).toBe(
+        ro.history.filter.clearChore,
+      );
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
     });
 
     it("a filter with no completions shows the filter's empty message (R9)", async () => {

@@ -1,0 +1,7 @@
+/* App-wide utility classes. Unlayered, so they win over Vuetify's layered rules. */
+
+/* A list without bullets or indentation, for lists of rows and cards. */
+.plain-list {
+  list-style: none;
+  padding: 0;
+}

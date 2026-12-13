@@ -1,10 +1,18 @@
 // The chore dialog's pure logic: the form from a chore, the API's checks (VUE-7), the POST body,
 // the PATCH diff and the mapping of the API's field errors. Same limits as api/src/validation/chores.js.
 import { addDays, isDay } from "@/days.js";
+import {
+  WEEKDAYS,
+  buildRule,
+  defaultFixed,
+  parseFixedRule,
+} from "@/fixedRule.js";
 
 const MAX_TITLE_LENGTH = 80;
 const MAX_EVERY_DAYS = 365;
 const MAX_MINUTES = 240;
+const MAX_WEEK_INTERVAL = 4;
+const LAST_DAY = -1; // BYMONTHDAY=-1
 export const LEVELS = [1, 2, 3]; // effort and importance
 export const NOTIFY = ["never", "digest", "push"];
 export const MAX_DAYS_AHEAD = 730;
@@ -19,18 +27,37 @@ export const MORE_FIELDS = [
 
 // One translation key per form field.
 export const ERROR = Object.fromEntries(
-  ["title", "everyDays", "minutes", "assignee", ...MORE_FIELDS].map((field) => [
-    field,
-    `rooms.chore.form.error.${field}`,
-  ]),
+  [
+    "title",
+    "everyDays",
+    "minutes",
+    "assignee",
+    "weekdays",
+    "weekInterval",
+    "monthDay",
+    "fixedRule",
+    ...MORE_FIELDS,
+  ].map((field) => [field, `rooms.chore.form.error.${field}`]),
 );
 
 // Numbers typed in a field are kept as text: a type="number" field gives strings, and "" or "0" must
 // reach the check (R2). Effort and importance are toggle values, so numbers. The due day starts empty,
-// also on edit: empty keeps the schedule, so an overdue chore never blocks a save.
-export function toForm(chore) {
+// also on edit: empty keeps the schedule, so an overdue chore never blocks a save. The fixed
+// fields hold the stored rule, or start from the household's today (a day key); a fixed rule the
+// form cannot edit is locked (R7).
+export function toForm(chore, today) {
+  const parsed = parseFixedRule(chore?.recurrence?.rule);
+  const { mode, weekdays, interval, monthDay } = parsed ?? defaultFixed(today);
+  const fixed = {
+    fixedMode: mode,
+    weekdays,
+    weekInterval: interval,
+    monthDay,
+    fixedLocked: chore?.recurrence?.type === "fixed" && parsed === null,
+  };
   if (!chore) {
     return {
+      ...fixed,
       title: "",
       repeat: "elastic",
       everyDays: "7",
@@ -44,6 +71,7 @@ export function toForm(chore) {
     };
   }
   return {
+    ...fixed,
     title: chore.title,
     repeat: chore.recurrence?.type ?? "elastic",
     everyDays: String(chore.recurrence?.everyDays ?? 7),
@@ -86,6 +114,7 @@ export function checkForm(form, members, { applianceTypes = [], today } = {}) {
   ) {
     errors.everyDays = ERROR.everyDays;
   }
+  Object.assign(errors, checkFixed(form));
   if (!inRange(form.minutes, 1, MAX_MINUTES)) {
     errors.minutes = ERROR.minutes;
   }
@@ -114,11 +143,46 @@ export function checkForm(form, members, { applianceTypes = [], today } = {}) {
   return errors;
 }
 
+// The fixed fields' errors: only those of the shown mode, and none for a locked rule (R5, R7).
+function checkFixed(form) {
+  if (form.repeat !== "fixed" || form.fixedLocked) {
+    return {};
+  }
+  if (form.fixedMode === "monthly") {
+    const day = form.monthDay;
+    return day === LAST_DAY || inRange(day ?? "", 1, 31)
+      ? {}
+      : { monthDay: ERROR.monthDay };
+  }
+  const errors = {};
+  const days = form.weekdays ?? [];
+  if (days.length === 0 || !days.every((day) => WEEKDAYS.includes(day))) {
+    errors.weekdays = ERROR.weekdays;
+  }
+  if (!inRange(form.weekInterval ?? "", 1, MAX_WEEK_INTERVAL)) {
+    errors.weekInterval = ERROR.weekInterval;
+  }
+  return errors;
+}
+
+const fixedOf = (form) => ({
+  mode: form.fixedMode,
+  weekdays: form.weekdays,
+  interval: form.weekInterval,
+  monthDay: form.monthDay,
+});
+
 function recurrenceOf(form) {
+  if (form.repeat === "fixed") {
+    return { type: "fixed", rule: buildRule(fixedOf(form)) };
+  }
   return form.repeat === "once"
     ? { type: "once" }
     : { type: "elastic", everyDays: Number(form.everyDays) };
 }
+
+const sameRecurrence = (a, b) =>
+  a.type === b.type && a.everyDays === b.everyDays && a.rule === b.rule;
 
 // Exactly the nine fields of R7, plus dueOn only when a day is picked; the title trimmed, as the
 // API stores it; null is the shared pool, and no appliance.
@@ -137,17 +201,21 @@ export function newChoreBody(roomId, form) {
   };
 }
 
-// Only what differs from the stored chore (R5, R8); a fixed rule is never sent (R6).
+// Only what differs from the stored chore (R5, R8); a locked fixed rule is never sent (R7).
 export function choreChanges(chore, form) {
   const changes = {};
   const title = form.title.trim();
   if (title !== chore.title) {
     changes.title = title;
   }
-  const old = chore.recurrence;
-  if (old?.type !== "fixed") {
+  if (!form.fixedLocked) {
     const next = recurrenceOf(form);
-    if (next.type !== old?.type || next.everyDays !== old?.everyDays) {
+    // toForm rebuilds a stored supported rule in canonical form (BYDAY order, no INTERVAL=1), so
+    // an equal schedule written differently is no change (R6).
+    if (
+      !chore.recurrence ||
+      !sameRecurrence(next, recurrenceOf(toForm(chore)))
+    ) {
       changes.recurrence = next;
     }
   }
@@ -173,7 +241,7 @@ export function choreChanges(chore, form) {
 }
 
 // The API's field errors as form errors. The API's text is developer text (VUE-5), so the
-// translated key is shown; recurrence maps to the days field only when that field is shown.
+// translated key is shown; recurrence maps to the shown repeat field: the days or the fixed rule (R9).
 // Empty when no field of the form is named: the caller then shows the general message.
 export function apiFieldErrors(fields, form) {
   const errors = {};
@@ -184,6 +252,9 @@ export function apiFieldErrors(fields, form) {
   }
   if (fields.recurrence && form.repeat === "elastic") {
     errors.everyDays = ERROR.everyDays;
+  }
+  if (fields.recurrence && form.repeat === "fixed") {
+    errors.fixedRule = ERROR.fixedRule;
   }
   return errors;
 }

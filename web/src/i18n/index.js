@@ -4,6 +4,26 @@ export const DEFAULT_LOCALE = "ro";
 export const SUPPORTED_LOCALES = ["ro", "en"];
 const STORAGE_KEY = "household-cleaning.locale";
 
+const ROMANIAN_PLURAL = new Intl.PluralRules("ro");
+// Form names by number of forms; any other count keeps vue-i18n's default rule.
+const ROMANIAN_FORMS = {
+  4: ["zero", "one", "few", "other"],
+  3: ["one", "few", "other"],
+};
+
+// Romanian plural messages: "zero | one | few | other" or "one | few | other".
+// "other" (20–100, 120–200…) takes "de": "20 de aparate"; CLDR, as the API digest.
+function romanianPluralRule(choice, choicesLength, defaultRule) {
+  const forms = ROMANIAN_FORMS[choicesLength];
+  if (!forms) {
+    return defaultRule(choice, choicesLength);
+  }
+  const count = Math.abs(choice);
+  const form =
+    choicesLength === 4 && count === 0 ? "zero" : ROMANIAN_PLURAL.select(count);
+  return forms.indexOf(form);
+}
+
 // Each feature's locales/<feature>/<locale>.json; one top-level key per file, so a shallow merge is enough.
 const localeFiles = import.meta.glob("./locales/*/*.json", {
   eager: true,
@@ -51,6 +71,7 @@ export function createAppI18n(locale = readSavedLocale()) {
     legacy: false,
     locale,
     fallbackLocale: DEFAULT_LOCALE,
+    pluralRules: { ro: romanianPluralRule },
     messages: buildMessages(localeFiles),
   });
 }

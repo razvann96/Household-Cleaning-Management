@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { DUE_ICONS, iconOf, META_ICONS, UI_ICONS } from "@/icons.js";
 // Imported, not global: ChoreRow.spec.js mounts the row without a router.
@@ -15,6 +15,13 @@ const props = defineProps({
 const emit = defineEmits(["edit", "delete", "history"]);
 
 const { t, locale } = useI18n();
+
+// A touch long-press opens the ⋮ menu (R1); the button stays the path for keyboard,
+// screen readers and mouse, so the hold is touch-only on purpose.
+const menuOpen = ref(false);
+function openMenu() {
+  menuOpen.value = true;
+}
 
 // The text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
@@ -85,6 +92,7 @@ const meta = computed(() =>
     rounded="lg"
     border
     class="pa-3 mb-2"
+    v-touch-hold="overview ? null : openMenu"
   >
     <div class="d-flex flex-wrap align-center ga-2">
       <v-icon
@@ -104,7 +112,7 @@ const meta = computed(() =>
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
       <v-spacer />
-      <v-menu v-if="!overview">
+      <v-menu v-if="!overview" v-model="menuOpen">
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"

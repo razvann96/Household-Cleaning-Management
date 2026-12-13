@@ -1,0 +1,26 @@
+{
+  "account": {
+    "title": "Datele tale",
+    "export": {
+      "download": "Descarcă datele tale",
+      "saveFile": "Salvează fișierul",
+      "error": "Datele tale nu au putut fi descărcate."
+    },
+    "delete": {
+      "button": "Șterge contul",
+      "title": "Îți ștergi contul?",
+      "rules": {
+        "sole": "Gospodăriile în care ești singurul membru sunt șterse, cu fotografiile lor.",
+        "shared": "Părăsești gospodăriile comune: proprietatea trece la alt membru, treburile tale devin treburi comune, iar treburile făcute de tine rămân în Istoric ca „Fost membru”.",
+        "final": "Acțiunea nu poate fi anulată.",
+        "download": "Descarcă-ți mai întâi datele dacă vrei să păstrezi o copie."
+      },
+      "cancel": "Renunță",
+      "confirm": "Șterge contul",
+      "error": "Contul tău nu a putut fi șters.",
+      "mismatch": "Alege același cont Google cu care te-ai conectat."
+    },
+    "deleted": "Contul tău a fost șters.",
+    "formerMember": "Fost membru"
+  }
+}

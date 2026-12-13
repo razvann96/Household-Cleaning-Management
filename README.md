@@ -151,6 +151,8 @@ npm --prefix web run format                 # rewrites the web files in Prettier
 npm --prefix web run test:e2e               # Playwright smoke test of the main journey (see Usage → Smoke test)
 ```
 
+The web lint rejects static `style="…"` attributes in templates (`vue/no-static-inline-styles`): put a shared rule in `web/src/styles/utilities.css` as a class, such as `.plain-list` for a list without bullets or indentation.
+
 ### Manual checks
 
 #### Web app

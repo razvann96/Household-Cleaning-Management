@@ -1,8 +1,9 @@
 <script setup>
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { DUE_ICONS, iconOf, UI_ICONS } from "@/icons.js";
 
-defineProps({
+const props = defineProps({
   chore: { type: Object, required: true },
   pending: { type: Boolean, default: false },
 });
@@ -16,6 +17,17 @@ const DUE_COLORS = { overdue: "error", today: "warning" };
 
 // The other states of a check-off, behind ⋮ so Done stays one tap (D96).
 const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
+
+// A touch long-press opens the ⋮ menu (R2); the buttons stay the path for keyboard,
+// screen readers and mouse, so the hold is touch-only on purpose.
+const menuOpen = ref(false);
+function openMenu() {
+  // R5: the check-off is still in progress.
+  if (props.pending) {
+    return;
+  }
+  menuOpen.value = true;
+}
 </script>
 
 <template>
@@ -26,6 +38,7 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
     rounded="lg"
     border
     class="pa-3 mb-2"
+    v-touch-hold="openMenu"
   >
     <div class="d-flex flex-wrap align-center ga-2">
       <v-icon
@@ -45,6 +58,7 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
       <v-spacer />
+      <!-- The press stops here: a slow tap on Done must record Done, not reach the row's long-press. -->
       <v-btn
         color="primary"
         variant="tonal"
@@ -55,10 +69,11 @@ const ACTIONS = ["partial", "skipped", "postponed", "yesterday"];
         :aria-label="t('today.doneLabel', { title: chore.title })"
         data-testid="done"
         @click="emit('done')"
+        @touchstart.stop
       >
         {{ t("today.done") }}
       </v-btn>
-      <v-menu>
+      <v-menu v-model="menuOpen">
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"

@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned, done or postponed.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–67 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–68 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 65 | history-filters-ui | Stage 10 · History filters in the web app (the follow-up of item 34, closes TD-history-infinite-scroll-1): a clearable room select and person select on History and a closable chore chip, one filter at a time (D116) kept in the URL query with `router.replace` (D211) and sent with every infinite-scroll page; a History item in the Room page's chore ⋮ menu opens `/history?choreId=<id>`; the filter bar stays outside the loading and error states (D212); filtered-empty text in RO and EN; no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/64 |
 | 66 | no-inline-styles | Stage 10 · UI code only, no visible change (the follow-up of ui-themes): a global `web/src/styles/utilities.css`, imported once in `main.js` after Vuetify, defines `.plain-list` (no bullets, no padding; unlayered, so it beats Vuetify's layered rules without `!important`, D213); the six lists that used `pa-0` and `style="list-style: none"` use it; `vue/no-static-inline-styles` as an error in the web ESLint config, `:style` bindings still allowed | done | https://github.com/razvann96/Household-Cleaning-Management/pull/65 |
 | 67 | romanian-plurals | Stage 10 · Romanian plural form with "de" (the follow-up of rooms-chores-views and ui-ux-polish, closes TD-rooms-chores-views-F2 and TD-ui-ux-polish-F3): a vue-i18n `pluralRules.ro` over `Intl.PluralRules("ro")` (CLDR one / few / other, as the API digest), Romanian plural messages with 4 forms (zero \| one \| few \| other) or 3 (one \| few \| other); the Rooms cards, the room and appliance delete dialogs and the onboarding templates read "20 de aparate", "20 de întârziate", while "101 aparate" stays; English unchanged | done | https://github.com/razvann96/Household-Cleaning-Management/pull/66 |
+| 68 | ui-gestures | Stage 10 · Touch gestures on chore and plan rows (the follow-up of ui-ux-polish, the rest of item 48): a 500 ms `v-touch-hold` on a Room page chore row or a Today plan row opens its ⋮ menu (D215); a rightward `v-touch` swipe on a plan row follows the finger over a Done backdrop and records Done past 40% of the width, with the existing Undo (D216); short, leftward and vertical swipes record nothing, pending rows ignore both, reduced motion snaps back without animation; touch only, no new dependency; appliance-chip long-press dropped (a tap already opens their menu) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/67 |
 
 ## Follow-ups
 
@@ -80,7 +81,6 @@ Items found while working on other tasks, not yet scheduled.
 
 | Slug | Description | Found in |
 | --- | --- | --- |
-| ui-gestures | Long-press on appliance chips and chore rows opens their menu (`v-touch-hold`); swipe right on a plan row records Done (`v-touch`), with the existing Undo; the rest of roadmap item 48 | `ui-ux-polish` |
 | room-freshness-tiles | Room cards coloured by how up to date they are | `web-theme` (`docs/PRODUCT_BRIEF.md`, v2) |
 | e2e-ci | Run the smoke test (`npm --prefix web run test:e2e`) in a GitHub Actions workflow, if CI is added | `e2e-smoke` |
 | pwa-standalone-sign-in | Google sign-in inside the iPhone home-screen app (`signInWithRedirect` when standalone, KI-pwa-install-1), with or after `deploy`; add `/^\/__\//` to the worker's navigation-fallback denylist at the latest here or in `deploy` (TD-pwa-install-F1) | `pwa-install` |

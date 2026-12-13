@@ -52,7 +52,7 @@ Extract `async function thisDeviceSubscription()` (registration → `getSubscrip
 ### Step 3. `accountExport.js`
 
 - `exportFileName(disposition, today = new Date())`: `/filename="([^"]+)"/` on the header; else `household-cleaning-export-<YYYY-MM-DD>.json` from the local date (`getFullYear`, `getMonth() + 1`, `getDate()`, `padStart(2, "0")`).
-- `saveExport(blob, name)` and `shareFile(file)`: result `{ result: "saved" | "cancelled" | "tap", file? }`. `"tap"`: the share was refused for lack of a user gesture after the fetch; the page offers a second tap.
+- `saveExport(blob, name)` and `shareFile(file)`: result `{ result: "saved" | "cancelled" | "tap", file? }`. `shareFile` awaits `navigator.share({ files: [file] })` → `saved`; `AbortError` → `cancelled` (no error, R3); `NotAllowedError` (no user activation left after the fetch) → `tap` with the file; other errors are rethrown.
 
 ```js
 const REVOKE_DELAY_MS = 10_000; // a revoke right after click() can cancel the download
@@ -72,17 +72,6 @@ export async function saveExport(blob, name) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
   return { result: "saved" };
-}
-
-export async function shareFile(file) {
-  try {
-    await navigator.share({ files: [file] });
-    return { result: "saved" };
-  } catch (error) {
-    if (error?.name === "AbortError") return { result: "cancelled" }; // no error (R3)
-    if (error?.name === "NotAllowedError") return { result: "tap", file };
-    throw error;
-  }
 }
 ```
 
@@ -160,6 +149,7 @@ function confirmDelete() {
 - `http.js`: `getFile(path): Promise<{ blob: Blob, disposition: string | null }>`.
 - `push.js`: `unsubscribeThisDevice(): Promise<void>`, never rejects.
 - `accountExport.js`: `exportFileName(disposition, today?)`, `saveExport(blob, name)`, `shareFile(file)` → `{ result, file? }`.
+- Decision beyond the scope's list: a "Save the file" button after a `tap` result, the mitigation for the activation risk (Risks); it reuses R3's share path.
 - Auth store: `deleteAccount(): Promise<void>`, `accountDeleted` ref, exported `POPUP_ERRORS`.
 - No API, data model or configuration change; no new dependency.
 
@@ -175,7 +165,7 @@ function confirmDelete() {
 | T6 | `web/src/stores/__tests__/auth.spec.js` | `deleteAccount()` not awaited: `reauthenticateWithPopup` already called, `del` not yet; after it resolves `del("/me")` called once | R6 | existing file |
 | T7 | `auth.spec.js` | popup rejects `auth/popup-closed-by-user`: no `del`, user kept, rejects | R7 | existing file |
 | T8 | `AccountDataSettings.spec.js` | `deleteAccount` rejects `auth/user-mismatch`: dialog open with the mismatch reason, confirm enabled | R7 | new |
-| T9 | `auth.spec.js` | after a 204: `user` null, `accountDeleted` true, `sessionEnded` false (also after the listener reports null), `forgetThisDevice` not called, `unsubscribeThisDevice` called | R8 | existing file |
+| T9 | `auth.spec.js` | after a 204: `user` null, `accountDeleted` true, `sessionEnded` false (also after the listener reports null), `forgetThisDevice` not called, `unsubscribeThisDevice` called; `endSession()` while `del` is pending leaves `sessionEnded` false | R8 | existing file |
 | T10 | `AccountDataSettings.spec.js` | `deleteAccount` resolves: route is `sign-in` | R8 | new |
 | T11 | `web/src/views/__tests__/SignInView.spec.js` | `accountDeleted` true: `account-deleted` shown, `session-ended` not | R8 | existing file |
 | T12 | `web/src/components/__tests__/HistoryRow.spec.js` | `by: { uid: null, name: null }`: details contain "Former member" | R9 | new |
@@ -198,10 +188,10 @@ Commands: `npm --prefix api test && npm --prefix web run test:unit -- --run`; `n
 ## Risks
 
 - `navigator.share` after the awaited fetch may have lost the user activation on iOS (`NotAllowedError`): handled by the "Save the file" second tap (`tap`); checked manually on an iPhone home-screen app in task-testing, else recorded in `KNOWN_ISSUES.md`.
-- A background request in the DELETE window answering 401 or 403 "Not a member": `leaving` silences the 401 path; Settings starts no household request during the dialog, so `watchRemoval` does not fire. A later 401 sees no user (`watchSession` checks `auth.user`).
+- A background request in the DELETE window answering 401 or 403 "Not a member": `leaving` silences the 401 path; the only live household listener is `useLivePlan` in `TodayView.vue` (none on Settings, no focus or interval refetch in `web/src`), so `watchRemoval` gets no household 403 while the dialog runs. A later 401 sees no user (`watchSession` checks `auth.user`).
 - An irreversible action: two deliberate steps (dialog, then Google popup); Cancel has the focus.
 - `reauthenticateWithPopup` with another Google account fails with `auth/user-mismatch` and keeps the original user (Firebase docs): T8.
 
 ## Changes since the previous version
 
--
+- (first version)

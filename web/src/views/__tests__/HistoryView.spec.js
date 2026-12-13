@@ -260,6 +260,19 @@ describe("HistoryView", () => {
       expect(firstPageRequests().at(-1)).toEqual([`${FIRST}?uid=u1`]);
     });
 
+    it("clearing the room select empties the URL and loads the whole history (R8)", async () => {
+      answer(PAGE_1);
+      const { wrapper, router } = await mountHistory("ro", "/history?roomId=k");
+
+      await change(router, () =>
+        select(wrapper, "history-room").vm.$emit("update:modelValue", null),
+      );
+
+      expect(router.currentRoute.value.query).toEqual({});
+      expect(select(wrapper, "history-room").props("modelValue")).toBeNull();
+      expect(firstPageRequests()).toEqual([[`${FIRST}?roomId=k`], [FIRST]]);
+    });
+
     it("a filtered list asks for the later pages with the same filter (R5)", async () => {
       answer(PAGE_1);
       const { wrapper } = await mountHistory("ro", "/history?roomId=k");
@@ -272,7 +285,7 @@ describe("HistoryView", () => {
       expect(rowIds(wrapper)).toEqual(["a", "b", "c"]);
     });
 
-    it("a chore filter shows a chip with the chore; closing it shows the whole history (R7, R8)", async () => {
+    it("a chore filter shows a chip with the chore; closing it shows the whole history (R7)", async () => {
       answer(PAGE_1);
       const { wrapper, router } = await mountHistory(
         "en",

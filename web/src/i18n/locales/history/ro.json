@@ -13,6 +13,16 @@
     "error": {
       "load": "Istoricul nu a putut fi încărcat.",
       "more": "Următoarele treburi nu au putut fi încărcate."
+    },
+    "filter": {
+      "room": "Cameră",
+      "person": "Persoană",
+      "chore": "Treabă: {title}",
+      "someChore": "o treabă",
+      "clearChore": "Arată tot istoricul",
+      "unknown": "Nu mai există",
+      "noName": "Fără nume",
+      "empty": "Nicio treabă pentru acest filtru."
     }
   }
 }

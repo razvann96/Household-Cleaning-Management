@@ -12,7 +12,7 @@ const props = defineProps({
   overview: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["edit", "delete"]);
+const emit = defineEmits(["edit", "delete", "history"]);
 
 const { t, locale } = useI18n();
 
@@ -132,6 +132,14 @@ const meta = computed(() =>
             @click="emit('delete')"
           >
             {{ t("rooms.actions.delete") }}
+          </v-list-item>
+          <v-list-item
+            min-height="44"
+            :prepend-icon="UI_ICONS.history"
+            data-testid="chore-history"
+            @click="emit('history')"
+          >
+            {{ t("nav.history") }}
           </v-list-item>
         </v-list>
       </v-menu>

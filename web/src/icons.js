@@ -26,6 +26,7 @@ import {
   mdiFeather,
   mdiFlagOutline,
   mdiFridgeOutline,
+  mdiHistory,
   mdiHomeOutline,
   mdiInboxOutline,
   mdiKettleOutline,
@@ -108,6 +109,7 @@ export const UI_ICONS = {
   today: mdiCalendarToday,
   empty: mdiInboxOutline,
   error: mdiAlertCircleOutline,
+  history: mdiHistory,
 };
 
 // The details of a chore row, each a short text after its icon (R6, R7).

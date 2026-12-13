@@ -1,17 +1,21 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 import { reasonOf, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import HistoryFilters from "@/components/HistoryFilters.vue";
 import HistoryRow from "@/components/HistoryRow.vue";
 import { formatDay } from "@/planActions.js";
-import { useHistoryStore } from "@/stores/history.js";
-
-// TODO(TD-history-infinite-scroll-1): the room and person filters and the chore link come in history-filters-ui.
+import { filterOf, useHistoryStore } from "@/stores/history.js";
 
 const { t, locale } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const history = useHistoryStore();
+// The URL is the filter, so a reload or a shared link keeps it (R4).
+const filter = computed(() => filterOf(route.query));
 
 const moreFailure = ref(null); // why the last later page failed
 // The page snackbar for photo outcomes (R7): { type, key, reason? }. A new key remounts it, so
@@ -19,10 +23,28 @@ const moreFailure = ref(null); // why the last later page failed
 const notice = ref(null);
 const noticeOpen = ref(false);
 const noticeKey = ref(0);
-// "idle" counts as loading: the first render runs before onMounted calls load().
+// "idle" counts as loading: the first render runs before the watch's load() sets the state.
 const loading = computed(() => ["idle", "loading"].includes(history.state));
 
-onMounted(() => history.load());
+// One load per filter (R1, R2, R4): the source is a string, so a new query object with the same
+// filter does not reload. The guard: leaving History changes the route before unmount.
+watch(
+  () => (filter.value ? `${filter.value.key}=${filter.value.value}` : ""),
+  () => {
+    if (route.name !== "history") {
+      return;
+    }
+    moreFailure.value = null;
+    history.load(filter.value);
+  },
+  { immediate: true },
+);
+
+// Replacing the whole query keeps one filter (R3); null clears it (R7, R8). Replace, not push:
+// Back leaves History instead of stepping through the filters (R4).
+function applyFilter(wanted) {
+  router.replace({ query: wanted ? { [wanted.key]: wanted.value } : {} });
+}
 
 function show(message) {
   notice.value = message;
@@ -49,6 +71,9 @@ async function onLoad({ done }) {
 
 <template>
   <BasePage :title="t('pages.history.title')">
+    <!-- Outside the state chain: shown while loading, on an error and on an empty result, so a bad
+         filter can always be cleared. -->
+    <HistoryFilters :filter="filter" @change="applyFilter" />
     <BaseState v-if="loading" type="loading" />
     <template v-else-if="history.state === 'error'">
       <BaseState
@@ -59,7 +84,7 @@ async function onLoad({ done }) {
       <v-btn
         min-height="44"
         data-testid="history-retry"
-        @click="history.load()"
+        @click="history.load(filter)"
       >
         {{ t("history.retry") }}
       </v-btn>
@@ -67,7 +92,7 @@ async function onLoad({ done }) {
     <BaseState
       v-else-if="history.completions.length === 0"
       type="empty"
-      :message="t('history.empty')"
+      :message="filter ? t('history.filter.empty') : t('history.empty')"
     />
     <v-infinite-scroll v-else @load="onLoad">
       <section v-for="group in history.days" :key="group.day" class="mb-4">

@@ -671,6 +671,21 @@ describe("RoomView", () => {
       );
     });
 
+    it("History in a chore's menu opens the History page filtered by that chore (R6)", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      const router = wrapper.vm.$router;
+      const push = vi.spyOn(router, "push");
+
+      await click(wrapper.get('[data-testid="chore-actions"]'));
+      await click(inBody('[data-testid="chore-history"]'));
+      await push.mock.results.at(-1)?.value;
+
+      expect(router.currentRoute.value.name).toBe("history");
+      expect(router.currentRoute.value.query).toEqual({ choreId: "c1" });
+    });
+
     describe("delete", () => {
       const others = [
         { ...CHORE, id: "c2", title: "Wipe the hob" },

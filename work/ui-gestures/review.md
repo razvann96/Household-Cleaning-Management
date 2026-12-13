@@ -28,7 +28,7 @@ verdict: approved
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
 | F1 | nit | `web/src/components/PlanRow.vue` (217 lines) | Slightly over "about 200" lines; about 25 are scoped CSS and the swipe has one caller | VUE-1 | none; split into a composable if the row grows again |
-| F2 | minor | `web/src/components/PlanRow.vue:206` | `touch-action: pan-y` also turns off pinch-zoom for gestures that start on a plan row, which covers most of Today on a phone | VUE-6 | `touch-action: pan-y pinch-zoom` (accepted as debt) |
+| F2 | minor | `web/src/components/PlanRow.vue:204` | `touch-action: pan-y` also turns off pinch-zoom for gestures that start on a plan row, which covers most of Today on a phone | VUE-6 | `touch-action: pan-y pinch-zoom` (accepted as debt) |
 | F3 | minor | `web/src/components/PlanRow.vue:51-90` | The swipe ignores multi-touch: a second finger's `touchstart` restarts the drag from that finger (`v-touch` reads `changedTouches[0]`), so a two-finger rightward drag can record Done; `v-touch-hold` already cancels on two fingers | — | `start`/`move`: `reset()` and return when `originalEvent.touches.length > 1` (accepted as debt) |
 
 ## Previous findings

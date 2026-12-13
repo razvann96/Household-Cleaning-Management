@@ -1,16 +1,17 @@
 ---
 task: account-data-ui
 artifact: test-report
-round: 1
-tested_commit: 818c932
-verdict: fail            # pass | fail
+round: 2
+tested_commit: ab65685
+verdict: pass            # pass | fail
 ---
 
-# Test report: account-data-ui, round 1
+# Test report: account-data-ui, round 2
 
 ## Environment
 
-- Node 24.15.0, OpenJDK 21.0.13, Windows 11 Pro; Firebase emulators (Firestore, Auth, Storage) in memory, project `demo-household-cleaning`, `seed:catalog` + `seed`; API and Vite dev server started with the `.env.example` values as process environment; Chromium through the Playwright MCP browser
+- Node 24.15.0, OpenJDK 21.0.13, Windows 11 Pro; Firebase emulators (Firestore, Auth, Storage) in memory, project `demo-household-cleaning`, `seed:catalog` + `seed`; API and Vite dev server with the `.env.example` values as process environment; Chromium through the Playwright MCP browser
+- Code since round 1: only `1be7361` (`web/src/accountExport.js`, `exportFileName`, and its test). The other code is unchanged, so round 1's checks of it (E1–E13) still hold; this round re-ran the suite and the download checks
 
 ## Automated tests
 
@@ -19,8 +20,8 @@ verdict: fail            # pass | fail
 
 | Plan test | Exists | Result |
 | --- | --- | --- |
-| T1 | yes (`AccountDataSettings.spec.js`, `it.each` ro/en) | pass |
-| T2 | yes (`accountExport.spec.js`) | pass (checks only a quoted `filename="…"`, see X1) |
+| T1 | yes (`AccountDataSettings.spec.js`) | pass |
+| T2 | yes (`accountExport.spec.js`; now also the unquoted `filename=`) | pass |
 | T3 | yes (`accountExport.spec.js`) | pass |
 | T4 | yes | pass |
 | T5 | yes | pass |
@@ -36,46 +37,40 @@ verdict: fail            # pass | fail
 
 | Requirement | Verified by | Result |
 | --- | --- | --- |
-| R1 | T1, E1, E2 | pass |
-| R2 | T2, E3, E4, E5 | fail (X1) |
-| R3 | T3, E6 (simulated `navigator.standalone`/`share`) | pass in the simulation; on a real iPhone home-screen app not verified |
-| R4 | T4, E7 | pass |
-| R5 | T5, E8 | pass |
-| R6 | T6, E11 | pass |
-| R7 | T7, T8, E9, E10 | pass |
-| R8 | T9, T10, T11, E11, E12 | pass |
-| R9 | T12, E13 | pass |
+| R1 | T1, round 1 E1, E2 | pass |
+| R2 | T2, E3, E4, E5, E14 | pass (X1 fixed) |
+| R3 | T3, round 1 E6 (simulated `navigator.standalone`/`share`) | pass in the simulation; a real iPhone home-screen app is not verified: it is blocked by KI-pwa-install-1 (no sign-in there) and needs HTTPS (deploy). The user accepted the simulation for this task (2026-12-13) |
+| R4 | T4, round 1 E7 | pass |
+| R5 | T5, round 1 E8 | pass |
+| R6 | T6, round 1 E11 | pass |
+| R7 | T7, T8, round 1 E9, E10 | pass |
+| R8 | T9, T10, T11, round 1 E11, E12 | pass |
+| R9 | T12, round 1 E13 | pass |
 
 ## Exploratory checks
 
+E1, E2 and E6–E13 are from round 1 (code unchanged); see that report in the history of this file.
+
 | ID | Action | Expected | Actual | Result |
 | --- | --- | --- | --- | --- |
-| E1 | Sign in as `demo-apartment-3`, open Settings (RO) | "Datele tale" with both buttons, before System status; red delete; 44 px | "Datele tale / Descarcă datele tale / Șterge contul"; section order `…invites, account-data, system-status`; delete text `rgb(179,38,30)`; both 44 px | pass |
-| E2 | Switch to EN | EN texts | "Your data / Download your data / Delete account" | pass |
-| E3 | `curl -D -` `GET /api/me/export` through the dev proxy | 200, attachment name, `no-store` | 200, `content-disposition: attachment; filename=household-cleaning-export-2026-12-13.json` (**no quotes**), `cache-control: no-store`; no token → 401 | pass |
-| E4 | Download in the UI | file `household-cleaning-export-2026-12-13.json`, the answer's content | that name; content equals the curl export apart from `exportedAt` and the fields the sign-in and language switch changed | pass (today) |
-| E5 | Download with the answer's header rewritten to `filename=household-cleaning-export-2026-12-12.json` (unquoted, as the API sends it), then to the quoted form | the server's name `…-12-12.json` both times | unquoted → `…-2026-12-13.json` (local-date fallback); quoted → `…-2026-12-12.json` | fail (X1) |
-| E6 | Settings with mocked `navigator.standalone = true`, `canShare`, `share`: Download; again with `AbortError`; again with `NotAllowedError`, then tap again | one JSON file shared, no download; cancel shows no error; `tap` → "Salvează fișierul", second tap shares | one file `…-2026-12-13.json:application/json`, 0 downloads; no error after cancel; label "Salvează fișierul", the second tap shared and the label returned to "Descarcă datele tale" | pass |
-| E7 | Download with `/api/me/export` answering 500 | translated error, button enabled | "Your data could not be downloaded. The server had a problem. Try again later."; button enabled | pass |
-| E8 | Open Delete account | rules text, Cancel focused, Cancel / Download / red Delete | four rule sentences ("Fost membru", cannot be undone, download first); focus on "Renunță"; the three buttons | pass |
-| E9 | Confirm, close the Google popup | no DELETE; reason in the dialog; button usable again | 0 DELETE requests; "Fereastra Google s-a închis sau a fost blocată" after about 10 s (SDK delay); a second click while pending opens no second popup; retry works | pass |
-| E10 | Confirm, choose another account (`demo-apartment-2`) in the popup | mismatch reason, still signed in | "Alege același cont Google cu care te-ai conectat."; still "Darius Tester" on `/settings`; 0 DELETE | pass |
-| E11 | Confirm, choose the same account | one DELETE after the popup, then sign-in | `DELETE /api/me` → 204, the only API request; route `/sign-in` (no `redirect`) | pass |
-| E12 | Sign-in page and server state after E11 | only the deleted notice; Auth user gone; no push DELETE | "Contul tău a fost șters."; no `session-ended`; `run token demo-apartment-3` → "does not exist"; no `/me/push…` request | pass |
-| E13 | Sign in as `demo-apartment-1`, open History (RO, EN) | the deleted member's completions as "Fost membru" / "Former member" | API: 19 of 50 completions `by: {uid: null, name: null}`; UI: "Bucătărie · Fost membru · gata · 5 min", EN "Former member · done" | pass |
+| E3 | `curl -D -` `GET /api/me/export` through the dev proxy, with and without a token | 200, attachment name, `no-store`; without a token 401 | 200, `content-disposition: attachment; filename=household-cleaning-export-2026-12-13.json` (unquoted), `cache-control: no-store`; no token → 401 | pass |
+| E4 | Settings (RO) → "Descarcă datele tale" | file under the server's name, with the answer's content | `household-cleaning-export-2026-12-13.json`, 40 324 bytes, valid JSON | pass |
+| E5 | Download with the answer's header rewritten to `filename=household-cleaning-export-2026-12-12.json` (unquoted), then `filename="…-2026-12-11.json"` (quoted) | the server's name both times | `…-2026-12-12.json`, then `…-2026-12-11.json` | pass |
+| E14 | Download with the header rewritten to `attachment` (no file name) | local-date fallback | `household-cleaning-export-2026-12-13.json` | pass |
 
 ## Failures
 
 | ID | Description | Steps to reproduce | Severity |
 | --- | --- | --- | --- |
-| X1 | `exportFileName` matches only `filename="…"` (`web/src/accountExport.js:9`), but the API sends the name unquoted (Express `res.attachment` quotes only when needed), so the server's name is never used and the local-date fallback always applies. The name differs from the server's (UTC day) whenever the local and UTC dates differ, e.g. 00:00–02:00 in Bucharest. T2 tests only the quoted form | E5; or `exportFileName("attachment; filename=household-cleaning-export-2026-12-12.json", new Date(2026, 11, 13))` returns `…-2026-12-13.json` | minor |
+| None | | | |
 
 ## Known issues to record
 
 | Description | Severity |
 | --- | --- |
-| A closed Google popup is reported about 10 s later (the Firebase SDK's closed-popup delay); meanwhile the delete button shows its spinner. The same as at sign-in | low |
+| A closed Google popup is reported about 10 s later (the Firebase SDK's closed-popup delay); meanwhile the delete button shows its spinner. The same as at sign-in (round 1) | low |
+| R3 (the share sheet in an iPhone home-screen app) is checked only with a simulated `navigator.share`; a real device check needs the deploy and `pwa-standalone-sign-in` (KI-pwa-install-1) | low |
 
 ## Decision
 
-Fail: back to task-development for X1 (accept the unquoted and the quoted `filename`, and add the unquoted case to T2). The next round should also have R3 checked on a real iPhone home-screen app, if one is available, or record it as not verified.
+Pass: continue with task-gitops.

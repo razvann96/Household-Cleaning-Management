@@ -122,4 +122,12 @@ function pick(key, value) {
   min-width: 44px;
   min-height: 44px;
 }
+/* The clear icon is the only way to clear a select (VUE-6): 24px glyph, 44px target. The click
+   handler is on the icon, so the padding enlarges what it catches; the negative block margin keeps
+   the field's height. */
+.filter :deep(.v-field__clearable .v-icon) {
+  box-sizing: content-box;
+  padding: 10px;
+  margin-block: -10px;
+}
 </style>

@@ -14,7 +14,7 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const history = useHistoryStore();
-// The URL is the filter, so a reload or a shared link keeps it (R2).
+// The URL is the filter, so a reload or a shared link keeps it (R4).
 const filter = computed(() => filterOf(route.query));
 
 const moreFailure = ref(null); // why the last later page failed

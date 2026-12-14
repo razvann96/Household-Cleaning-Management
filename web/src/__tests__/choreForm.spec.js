@@ -18,6 +18,7 @@ const CHORE = {
   minutes: 15,
   assignee: null,
 };
+const withRule = (rule) => ({ ...CHORE, recurrence: { type: "fixed", rule } });
 
 describe("choreForm", () => {
   it("checkForm gives the title, days and minutes errors for empty, 0 and 241, and refuses an unknown assignee", () => {
@@ -97,12 +98,72 @@ describe("choreForm", () => {
     });
   });
 
-  it("choreChanges gives only the changed fields, nothing for a trailing space, and never a fixed rule", () => {
-    const form = toForm(CHORE);
-    const fixed = {
-      ...CHORE,
-      recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
+  it("toForm seeds the fixed fields from today, fills them from a stored rule and locks another rule", () => {
+    // 2026-12-13 is a Sunday.
+    expect(toForm(null, "2026-12-13")).toMatchObject({
+      fixedMode: "weekly",
+      weekdays: ["SU"],
+      weekInterval: 1,
+      monthDay: 13,
+      fixedLocked: false,
+    });
+    expect(
+      toForm(withRule("FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,MO"), "2026-12-13"),
+    ).toMatchObject({
+      repeat: "fixed",
+      fixedMode: "weekly",
+      weekdays: ["MO", "TH"],
+      weekInterval: 2,
+      fixedLocked: false,
+    });
+    expect(toForm(withRule("FREQ=MONTHLY;BYDAY=FR,1FR"))).toMatchObject({
+      repeat: "fixed",
+      fixedLocked: true,
+    });
+  });
+
+  it("checkForm checks only the shown fixed fields and not a locked rule", () => {
+    const weekly = {
+      ...toForm(null, "2026-12-13"),
+      title: "Wipe",
+      repeat: "fixed",
     };
+    const monthly = { ...weekly, fixedMode: "monthly" };
+
+    expect(checkForm(weekly, MEMBERS)).toEqual({});
+    expect(
+      checkForm({ ...weekly, weekdays: [], weekInterval: 5 }, MEMBERS),
+    ).toEqual({ weekdays: ERROR.weekdays, weekInterval: ERROR.weekInterval });
+    expect(checkForm({ ...monthly, monthDay: 32 }, MEMBERS)).toEqual({
+      monthDay: ERROR.monthDay,
+    });
+    expect(checkForm({ ...monthly, monthDay: -1 }, MEMBERS)).toEqual({});
+    // The hidden weekly fields of the monthly mode, and the fields of a locked rule.
+    expect(checkForm({ ...monthly, weekdays: [] }, MEMBERS)).toEqual({});
+    expect(
+      checkForm({ ...weekly, weekdays: [], fixedLocked: true }, MEMBERS),
+    ).toEqual({});
+  });
+
+  it("newChoreBody sends a weekly rule every 2 weeks and a monthly rule on the last day", () => {
+    const form = {
+      ...toForm(null, "2026-12-13"),
+      title: "Mop",
+      repeat: "fixed",
+    };
+
+    expect(
+      newChoreBody("a", { ...form, weekdays: ["TH", "MO"], weekInterval: 2 })
+        .recurrence,
+    ).toEqual({ type: "fixed", rule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH" });
+    expect(
+      newChoreBody("a", { ...form, fixedMode: "monthly", monthDay: -1 })
+        .recurrence,
+    ).toEqual({ type: "fixed", rule: "FREQ=MONTHLY;BYMONTHDAY=-1" });
+  });
+
+  it("choreChanges gives only the changed fields, no recurrence for the same fixed days written differently, and never a locked rule", () => {
+    const form = toForm(CHORE);
 
     expect(choreChanges(CHORE, { ...form, minutes: "20" })).toEqual({
       minutes: 20,
@@ -110,7 +171,29 @@ describe("choreForm", () => {
     expect(choreChanges(CHORE, { ...form, title: "Wipe the hob " })).toEqual(
       {},
     );
-    expect(choreChanges(fixed, { ...toForm(fixed), title: "Mop" })).toEqual({
+    for (const rule of [
+      "FREQ=WEEKLY;BYDAY=TH,MO",
+      "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO",
+    ]) {
+      const fixed = withRule(rule);
+      expect(choreChanges(fixed, { ...toForm(fixed), title: "Mop" })).toEqual({
+        title: "Mop",
+      });
+    }
+    const monday = withRule("FREQ=WEEKLY;BYDAY=MO");
+    expect(
+      choreChanges(monday, { ...toForm(monday), weekdays: ["MO", "FR"] }),
+    ).toEqual({
+      recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO,FR" },
+    });
+    expect(
+      choreChanges(CHORE, {
+        ...toForm(CHORE, "2026-12-13"),
+        repeat: "fixed",
+      }),
+    ).toEqual({ recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=SU" } });
+    const locked = withRule("FREQ=MONTHLY;BYDAY=FR,1FR");
+    expect(choreChanges(locked, { ...toForm(locked), title: "Mop" })).toEqual({
       title: "Mop",
     });
   });
@@ -133,7 +216,7 @@ describe("choreForm", () => {
     ).toEqual({ dueOn: "2027-01-10" });
   });
 
-  it("apiFieldErrors maps recurrence to the days field only while it is shown", () => {
+  it("apiFieldErrors maps recurrence to the shown repeat field: the days or the fixed rule", () => {
     const form = toForm(CHORE);
 
     expect(apiFieldErrors({ recurrence: "x", minutes: "y" }, form)).toEqual({
@@ -142,6 +225,15 @@ describe("choreForm", () => {
     });
     expect(
       apiFieldErrors({ recurrence: "x" }, { ...form, repeat: "once" }),
+    ).toEqual({});
+    expect(
+      apiFieldErrors({ recurrence: "x" }, { ...form, repeat: "fixed" }),
+    ).toEqual({ fixedRule: ERROR.fixedRule });
+    expect(
+      apiFieldErrors(
+        { recurrence: "x" },
+        { ...form, repeat: "fixed", fixedLocked: true },
+      ),
     ).toEqual({});
     expect(apiFieldErrors({ roomId: "x" }, form)).toEqual({});
     expect(apiFieldErrors({ dueOn: "x", applianceType: "y" }, form)).toEqual({

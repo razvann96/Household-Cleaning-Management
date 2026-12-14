@@ -36,7 +36,6 @@ const more = ref(null); // the "More options" section: "more" when expanded
 const today = ref(""); // the household's day at the opening (D29)
 const appliances = computed(() => props.room.appliances ?? []);
 
-const fixed = computed(() => props.chore?.recurrence?.type === "fixed");
 // A null item is the shared pool; Vuetify shows it as selected for a null model.
 const assigneeItems = computed(() => [
   { value: null, title: t("rooms.chore.form.pool") },
@@ -52,11 +51,12 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      form.value = toForm(props.chore);
+      // Today first: a new fixed rule starts from the household's day.
+      today.value = todayIn(chores.timezone);
+      form.value = toForm(props.chore, today.value);
       errors.value = {};
       message.value = null;
       more.value = null; // collapsed at every opening (R1)
-      today.value = todayIn(chores.timezone);
     }
   },
 );
@@ -132,8 +132,12 @@ async function submit() {
           <ChoreRepeatFields
             v-model:repeat="form.repeat"
             v-model:every-days="form.everyDays"
-            :fixed="fixed"
-            :error="errors.everyDays"
+            v-model:fixed-mode="form.fixedMode"
+            v-model:weekdays="form.weekdays"
+            v-model:week-interval="form.weekInterval"
+            v-model:month-day="form.monthDay"
+            :locked="form.fixedLocked"
+            :errors="errors"
           />
           <v-text-field
             v-model="form.minutes"

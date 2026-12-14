@@ -2,6 +2,9 @@
 // the PATCH diff and the mapping of the API's field errors. Same limits as api/src/validation/chores.js.
 import { addDays, isDay } from "@/days.js";
 import {
+  MAX_MONTH_INTERVAL,
+  MAX_WEEK_INTERVAL,
+  ORDINALS,
   WEEKDAYS,
   buildRule,
   defaultFixed,
@@ -11,7 +14,6 @@ import {
 const MAX_TITLE_LENGTH = 80;
 const MAX_EVERY_DAYS = 365;
 const MAX_MINUTES = 240;
-const MAX_WEEK_INTERVAL = 4;
 const LAST_DAY = -1; // BYMONTHDAY=-1
 export const LEVELS = [1, 2, 3]; // effort and importance
 export const NOTIFY = ["never", "digest", "push"];
@@ -35,6 +37,8 @@ export const ERROR = Object.fromEntries(
     "weekdays",
     "weekInterval",
     "monthDay",
+    "monthInterval",
+    "monthWeekday",
     "fixedRule",
     ...MORE_FIELDS,
   ].map((field) => [field, `rooms.chore.form.error.${field}`]),
@@ -43,16 +47,16 @@ export const ERROR = Object.fromEntries(
 // Numbers typed in a field are kept as text: a type="number" field gives strings, and "" or "0" must
 // reach the check (R2). Effort and importance are toggle values, so numbers. The due day starts empty,
 // also on edit: empty keeps the schedule, so an overdue chore never blocks a save. The fixed
-// fields hold the stored rule, or start from the household's today (a day key); a fixed rule the
-// form cannot edit is locked (R7).
+// fields hold the stored rule laid over the defaults of the household's today (a day key), so the
+// other shapes' fields start from today too; a fixed rule the form cannot edit is locked (R7).
 export function toForm(chore, today) {
   const parsed = parseFixedRule(chore?.recurrence?.rule);
-  const { mode, weekdays, interval, monthDay } = parsed ?? defaultFixed(today);
+  const { mode, interval, ...fields } = { ...defaultFixed(today), ...parsed };
   const fixed = {
     fixedMode: mode,
-    weekdays,
-    weekInterval: interval,
-    monthDay,
+    ...fields,
+    weekInterval: mode === "weekly" ? interval : 1,
+    monthInterval: mode === "monthly" ? interval : 1,
     fixedLocked: chore?.recurrence?.type === "fixed" && parsed === null,
   };
   if (!chore) {
@@ -149,10 +153,7 @@ function checkFixed(form) {
     return {};
   }
   if (form.fixedMode === "monthly") {
-    const day = form.monthDay;
-    return day === LAST_DAY || inRange(day ?? "", 1, 31)
-      ? {}
-      : { monthDay: ERROR.monthDay };
+    return checkMonthly(form);
   }
   const errors = {};
   const days = form.weekdays ?? [];
@@ -165,11 +166,30 @@ function checkFixed(form) {
   return errors;
 }
 
+// The monthly fields' errors: the interval, and the day or the nth weekday of the shown kind.
+function checkMonthly(form) {
+  const errors = {};
+  if (!inRange(form.monthInterval ?? "", 1, MAX_MONTH_INTERVAL)) {
+    errors.monthInterval = ERROR.monthInterval;
+  }
+  if (form.monthlyKind === "weekday") {
+    if (!ORDINALS.includes(form.ordinal) || !WEEKDAYS.includes(form.weekday)) {
+      errors.monthWeekday = ERROR.monthWeekday;
+    }
+  } else if (
+    form.monthDay !== LAST_DAY &&
+    !inRange(form.monthDay ?? "", 1, 31)
+  ) {
+    errors.monthDay = ERROR.monthDay;
+  }
+  return errors;
+}
+
 const fixedOf = (form) => ({
+  ...form,
   mode: form.fixedMode,
-  weekdays: form.weekdays,
-  interval: form.weekInterval,
-  monthDay: form.monthDay,
+  interval:
+    form.fixedMode === "weekly" ? form.weekInterval : form.monthInterval,
 });
 
 function recurrenceOf(form) {

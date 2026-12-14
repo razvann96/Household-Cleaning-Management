@@ -75,7 +75,7 @@ describe("ChoreRow", () => {
       recurrence: { type: "fixed", rule: "FREQ=WEEKLY;BYDAY=MO" },
     });
     const other = mountRow({
-      recurrence: { type: "fixed", rule: "FREQ=MONTHLY;BYDAY=1FR" },
+      recurrence: { type: "fixed", rule: "FREQ=MONTHLY;BYDAY=FR,1FR" },
     });
 
     expect(once.text()).toContain("One-off");

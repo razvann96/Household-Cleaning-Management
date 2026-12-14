@@ -20,8 +20,16 @@
       "once": "One-off",
       "fixed": "On fixed days",
       "fixedWeekly": "Every week on {days} | Every {n} weeks on {days}",
-      "fixedMonthly": "Monthly on day {day}",
-      "fixedMonthlyLast": "Monthly on the last day",
+      "fixedMonthly": "Monthly on day {day} | Every {n} months on day {day}",
+      "fixedMonthlyLast": "Monthly on the last day | Every {n} months on the last day",
+      "fixedMonthlyWeekday": "Monthly on the {ordinal} {weekday} | Every {n} months on the {ordinal} {weekday}",
+      "ordinal": {
+        "first": "first",
+        "second": "second",
+        "third": "third",
+        "fourth": "fourth",
+        "last": "last"
+      },
       "edit": "Edit",
       "add": "Add chore",
       "actionsLabel": "Actions for {title}",
@@ -46,6 +54,13 @@
         "monthDay": "Day of the month",
         "lastDay": "Last day",
         "monthDayHint": "Months without day {day} are skipped.",
+        "monthlyKind": {
+          "day": "On day N",
+          "weekday": "On the nth weekday"
+        },
+        "monthInterval": "Every how many months",
+        "ordinal": "Which one",
+        "monthWeekday": "Day of the week",
         "everyDays": "Every how many days",
         "minutes": "Minutes",
         "assignee": "Who does it",
@@ -84,6 +99,8 @@
           "weekdays": "Pick at least one day of the week.",
           "weekInterval": "Pick every 1 to 4 weeks.",
           "monthDay": "Pick a day from 1 to 31 or the last day.",
+          "monthInterval": "Pick every 1 to 12 months.",
+          "monthWeekday": "Pick which weekday of the month.",
           "fixedRule": "These days cannot be scheduled. Pick other days.",
           "save": "The chore could not be saved."
         }

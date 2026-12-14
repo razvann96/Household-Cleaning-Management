@@ -14,12 +14,10 @@ answers_critique_round: 0   # the critique round this version answers; 0 for the
 
 ## Context
 
-- `web/src/fixedRule.js`: parse (strict, else `null` → read-only), canonical build, `defaultFixed(today)`, `weekdayNames`, `fixedRuleText`. Parse returns `{ mode, weekdays, interval, monthDay }` today.
-- `web/src/choreForm.js`: `toForm` spreads the parse or the defaults into `fixedMode`, `weekdays`, `weekInterval`, `monthDay`, `fixedLocked`; `checkFixed`; `recurrenceOf` → `buildRule`; `choreChanges` compares canonical rules (R7 already holds once parse and build know the shape); `apiFieldErrors` maps `recurrence` → `fixedRule` (R10 holds).
-- `ChoreRepeatFields.vue` (140 lines): repeat toggle, days field, locked text, then the fixed block (~90 lines). `ChoreFormDialog.vue` (194 lines) binds its six v-models.
-- `api/src/validation/rrule.js`: accepts `BYDAY=-1FR`/`2TU` for MONTHLY, `BYMONTH`, `INTERVAL` 1–99; `recurrence.js` counts `INTERVAL` in months from the anchor. No API change.
-- `ChoreRow.vue`: `fixedRuleText(...) ?? t("rooms.chore.fixed")`, unchanged.
-- TD-completions-api-1: a rule with no day in 731 days is never due again, so 29 February stays out (scope).
+- `web/src/fixedRule.js` (D219): strict parse (else `null` → read-only), canonical build, `defaultFixed`, `weekdayNames`, `fixedRuleText`; parse returns `{ mode, weekdays, interval, monthDay }`.
+- `web/src/choreForm.js`: `toForm`, `checkFixed`, `recurrenceOf` → `buildRule`; `choreChanges` compares canonical rules (D220), so R7 holds once parse and build know the shape; `apiFieldErrors` maps `recurrence` → `fixedRule` (R10 holds).
+- `ChoreRepeatFields.vue` (140 lines) holds the fixed block (~90 lines); `ChoreFormDialog.vue` (194 lines) binds its models. `ChoreRow.vue` uses `fixedRuleText`, unchanged.
+- API (D69, D70, D76): `rrule.js` accepts ordinal `BYDAY` for MONTHLY, `BYMONTH`, `INTERVAL` 1–99; `INTERVAL` counts months from `since`. No API change. 29 February stays out (TD-completions-api-1).
 
 ## Files
 
@@ -79,19 +77,9 @@ function parseYearly({ interval, BYDAY, BYMONTHDAY, BYMONTH }) {
 
 Canonical order: `FREQ`, `INTERVAL` (only above 1), then `BYDAY` / `BYMONTHDAY`; yearly `FREQ`, `BYMONTH`, `BYMONTHDAY` (R2–R4, R7).
 
+`buildRule(fixed)` switches on `mode`; a helper `every(interval)` gives `""` for 1, else `;INTERVAL=<n>`.
+
 ```js
-const every = (interval) => (Number(interval) === 1 ? "" : `;INTERVAL=${interval}`);
-export function buildRule(fixed) {
-  if (fixed.mode === "yearly") {
-    return `FREQ=YEARLY;BYMONTH=${fixed.yearMonth};BYMONTHDAY=${fixed.yearDay}`;
-  }
-  if (fixed.mode === "monthly") {
-    const day = fixed.monthlyKind === "weekday"
-      ? `BYDAY=${fixed.ordinal}${fixed.weekday}` : `BYMONTHDAY=${fixed.monthDay}`;
-    return `FREQ=MONTHLY${every(fixed.monthInterval)};${day}`;
-  }
-  return `FREQ=WEEKLY${every(fixed.weekInterval)};BYDAY=${byWeek(fixed.weekdays).join(",")}`;
-}
 // All fields from the household's today (R5); without today 2024-01-01, a Monday, day 1.
 export function defaultFixed(today) {
   const date = new Date(`${today || "2024-01-01"}T00:00:00Z`);
@@ -114,29 +102,9 @@ export function defaultFixed(today) {
 - `toForm`: `const { mode, ...fields } = { ...defaultFixed(today), ...parsed };` then `{ fixedMode: mode, ...fields, fixedLocked }`. A weekly chore opened for edit now also gets today's month day, ordinal and yearly fields if the user switches mode.
 - `recurrenceOf`: `buildRule({ ...form, mode: form.fixedMode })`; drop `fixedOf`.
 - `ERROR`: add `monthInterval`, `monthWeekday`, `yearDay`.
-- `checkFixed` dispatches to `checkWeekly` (today's body, `MAX_WEEK_INTERVAL` imported), `checkMonthly`, `checkYearly`; only the shown fields are checked (VUE-7):
-
-```js
-function checkMonthly(form) {
-  const errors = {};
-  if (!inRange(form.monthInterval ?? "", 1, MAX_MONTH_INTERVAL)) {
-    errors.monthInterval = ERROR.monthInterval;
-  }
-  if (form.monthlyKind === "weekday") {
-    if (!ORDINALS.includes(form.ordinal) || !WEEKDAYS.includes(form.weekday)) {
-      errors.monthWeekday = ERROR.monthWeekday;
-    }
-  } else if (form.monthDay !== LAST_DAY && !inRange(form.monthDay ?? "", 1, 31)) {
-    errors.monthDay = ERROR.monthDay;
-  }
-  return errors;
-}
-function checkYearly({ yearMonth, yearDay }) {
-  const valid = inRange(yearMonth ?? "", 1, 12)
-    && inRange(yearDay ?? "", 1, maxYearDay(Number(yearMonth)));
-  return valid ? {} : { yearDay: ERROR.yearDay };
-}
-```
+- `checkFixed` dispatches on `fixedMode` to `checkWeekly` (today's body, `MAX_WEEK_INTERVAL` imported), `checkMonthly`, `checkYearly`; only the shown fields are checked (VUE-7):
+  - monthly: `monthInterval` not `inRange(…, 1, MAX_MONTH_INTERVAL)` → `monthInterval`; kind `weekday`: `ordinal` not in `ORDINALS` or `weekday` not in `WEEKDAYS` → `monthWeekday`; kind `day`: today's `monthDay` check;
+  - yearly: `yearMonth` not `inRange(…, 1, 12)` or `yearDay` not `inRange(…, 1, maxYearDay(Number(yearMonth)))` → `yearDay`.
 
 ### Step 5. `ChoreFixedFields.vue` (new, about 190 lines)
 
@@ -159,21 +127,21 @@ watch(yearMonth, (month) => {
 ### Step 6. `ChoreRepeatFields.vue` and `ChoreFormDialog.vue`
 
 - `ChoreRepeatFields.vue`: delete the `repeat === 'fixed'` block, the four fixed models, `days`, `intervals`, `monthDays`, `monthDayHint` and the `weekdayNames` import; update the header comment.
-- `ChoreFormDialog.vue`: import `ChoreFixedFields`; remove the four fixed v-models from `ChoreRepeatFields`; add `<ChoreFixedFields v-if="form.repeat === 'fixed' && !form.fixedLocked" …>` right after it with the ten v-models and `:errors="errors"` (the file ends near 204 lines; acceptable for VUE-1's "about 200").
+- `ChoreFormDialog.vue`: import `ChoreFixedFields`; remove the four fixed v-models from `ChoreRepeatFields`; add `<ChoreFixedFields v-if="form.repeat === 'fixed' && !form.fixedLocked" …>` right after it with the ten v-models and `:errors="errors"` (about 204 lines).
+- VUE-1 fallback: if `ChoreFixedFields.vue` passes about 200 lines, move its select item lists (ordinals, months, year days, month days) into a pure `fixedItems(locale, t)` in `fixedRule.js`.
 
 ### Step 7. Locales (`rooms/en.json`, `rooms/ro.json`)
 
-| Key (under `rooms.chore`) | en | ro |
-| --- | --- | --- |
-| `fixedMonthly` (changed) | `Monthly on day {day} \| Every {n} months on day {day}` | `Lunar, în ziua {day} \| La {n} luni, în ziua {day}` |
-| `fixedMonthlyLast` (changed) | `Monthly on the last day \| Every {n} months on the last day` | `Lunar, în ultima zi \| La {n} luni, în ultima zi` |
-| `fixedMonthlyWeekday` | `Monthly on the {ordinal} {weekday} \| Every {n} months on the {ordinal} {weekday}` | `Lunar, în {ordinal} {weekday} \| La {n} luni, în {ordinal} {weekday}` |
-| `fixedYearly` | `Every year on {day} {month}` | `Anual, pe {day} {month}` |
-| `ordinal.first…last` | first, second, third, fourth, last | prima, a doua, a treia, a patra, ultima (weekdays are feminine) |
-| `form.fixedMode.weekly/monthly/yearly` (replaces `form.fixedWeekly`, `form.fixedMonthly`) | Weekly, Monthly, Yearly | Săptămânal, Lunar, Anual |
-| `form.monthlyKind.day/weekday` | On day N, On the nth weekday | În ziua N, În a N-a zi a săptămânii |
-| `form.monthInterval`, `form.ordinal`, `form.monthWeekday`, `form.yearMonth`, `form.yearDay` | Every how many months, Which one, Day of the week, Month, Day | La câte luni, A câta, Ziua săptămânii, Luna, Ziua |
-| `form.error.monthInterval`, `.monthWeekday`, `.yearDay` | Pick every 1 to 12 months. / Pick which weekday of the month. / Pick a month and one of its days. | Alege la 1 până la 12 luni. / Alege a câta zi a săptămânii din lună. / Alege o lună și o zi din ea. |
+Under `rooms.chore`; the R9 strings are pinned, the rest may be reworded in review:
+
+- `fixedMonthly`, `fixedMonthlyLast` gain a plural form: en `… | Every {n} months on day {day}`, ro `… | La {n} luni, în ziua {day}` (last day alike).
+- New `fixedMonthlyWeekday`: en `Monthly on the {ordinal} {weekday} | Every {n} months on the {ordinal} {weekday}`, ro `Lunar, în {ordinal} {weekday} | La {n} luni, în {ordinal} {weekday}`.
+- New `fixedYearly`: en `Every year on {day} {month}`, ro `Anual, pe {day} {month}`.
+- New `ordinal.first…last`: first, second, third, fourth, last / prima, a doua, a treia, a patra, ultima (weekdays are feminine).
+- `form.fixedMode.weekly|monthly|yearly` replaces `form.fixedWeekly`, `form.fixedMonthly`: Weekly, Monthly, Yearly / Săptămânal, Lunar, Anual.
+- `form.monthlyKind.day|weekday`: On day N, On the nth weekday / În ziua N, În a N-a zi a săptămânii.
+- Labels `form.monthInterval`, `ordinal`, `monthWeekday`, `yearMonth`, `yearDay`: Every how many months, Which one, Day of the week, Month, Day / La câte luni, A câta, Ziua săptămânii, Luna, Ziua.
+- Errors `form.error.monthInterval`, `monthWeekday`, `yearDay`: Pick every 1 to 12 months. / Pick which weekday of the month. / Pick a month and one of its days. — ro: Alege la 1 până la 12 luni. / Alege a câta zi a săptămânii din lună. / Alege o lună și o zi din ea.
 
 ## Interfaces and data
 
@@ -185,7 +153,7 @@ watch(yearMonth, (month) => {
 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
-| T1 | `web/src/__tests__/fixedRule.spec.js` | parse + build: `BYDAY=2TU`, `-1FR`, `INTERVAL=3;BYMONTHDAY=1`, `INTERVAL=1` dropped, `BYMONTHDAY=14;BYMONTH=12` → canonical yearly | R2, R3, R4, R7 | existing, extended |
+| T1 | `web/src/__tests__/fixedRule.spec.js` | parse + build: `BYDAY=2TU`, `-1FR`, `INTERVAL=3;BYMONTHDAY=1`, `INTERVAL=1` dropped, `BYMONTHDAY=14;BYMONTH=12` → canonical yearly; the weekly/monthly `toEqual` results and `buildRule` calls updated to the new fields (`interval` → `weekInterval`, no `monthDay: null`) | R2, R3, R4, R7 | existing, updated |
 | T2 | same | refused list: `BYDAY=FR,1FR`, `BYDAY=FR`, `BYDAY=5FR`, `INTERVAL=13`, both `BYDAY` and `BYMONTHDAY`, `BYMONTH` with MONTHLY, yearly `2/29`, `4/31`, `-1`, `INTERVAL=2`, `BYMONTH=1,7`, `BYSETPOS`, no `BYMONTH` | R8 | existing, updated (1FR and monthly interval 2 leave the list) |
 | T3 | same | text en/ro: `INTERVAL=3;BYDAY=2TU`, `BYDAY=-1FR`, yearly 12/14, monthly day every 2 months | R9 | existing, extended |
 | T4 | same | `defaultFixed`: 2026-12-14 → 2nd Monday, 12/14; 2026-12-29 → last; 2028-02-29 → yearDay 28 | R5 | new |
@@ -206,15 +174,15 @@ None. 29 February stays out under TD-completions-api-1, as the scope says.
 
 ## Size
 
-- Production code: about 270 new lines in 7 files (`fixedRule.js` ~75, `choreForm.js` ~30, `ChoreFixedFields.vue` ~100 beyond the ~90 moved lines, `ChoreRepeatFields.vue` −95, dialog ~12, locales ~50); new runtime dependencies: none
-- Increment budget: fits (moved lines counted once)
+- Production code: about 290 new or changed lines in 7 files (`fixedRule.js` ~100, `choreForm.js` ~30, `ChoreFixedFields.vue` ~100 new, dialog ~10, locales ~50), plus ~90 lines moved verbatim from `ChoreRepeatFields.vue` into `ChoreFixedFields.vue`, not counted; new runtime dependencies: none
+- Increment budget: fits, near the limit
 
 ## Risks
 
 - The existing RoomView fixed tests find the first `VSelect` of `ChoreRepeatFields`: they break by design; the helper by test ID fixes them.
-- The R6 watch also runs when the dialog reopens with another chore's month: harmless, the stored and default days are always valid for their month.
-- `Intl` month and weekday names depend on ICU in Node and the browser: Node ships full ICU and the weekday names already rely on it.
-- Lowercase ordinal words in the select ("second", "a doua"): read naturally next to the "Which one" label; no capitalization code.
+- `Intl` month names need full ICU: Node ships it and the weekday names already rely on it.
+- Lowercase ordinals in the select ("second", "a doua"): kept, next to the "Which one" label.
+- D219 (two shapes only) is extended by this task; task-doc-updates records the change.
 
 ## Changes since the previous version
 

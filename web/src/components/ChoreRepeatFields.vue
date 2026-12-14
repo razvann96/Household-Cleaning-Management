@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import ChoreMonthlyFields from "@/components/ChoreMonthlyFields.vue";
 import { weekdayNames } from "@/fixedRule.js";
 
 // The chore dialog's repeat fields: after N days, once, or on fixed days (weekly or monthly).
@@ -10,7 +11,14 @@ const everyDays = defineModel("everyDays", { required: true });
 const fixedMode = defineModel("fixedMode", { type: String, required: true });
 const weekdays = defineModel("weekdays", { type: Array, required: true });
 const weekInterval = defineModel("weekInterval", { required: true });
+const monthlyKind = defineModel("monthlyKind", {
+  type: String,
+  required: true,
+});
 const monthDay = defineModel("monthDay", { required: true });
+const ordinal = defineModel("ordinal", { required: true });
+const weekday = defineModel("weekday", { required: true });
+const monthInterval = defineModel("monthInterval", { required: true });
 
 defineProps({
   locked: { type: Boolean, default: false },
@@ -21,19 +29,6 @@ const { t, locale } = useI18n();
 
 const days = computed(() => weekdayNames(locale.value));
 const intervals = [1, 2, 3, 4];
-const monthDays = computed(() => [
-  ...Array.from({ length: 31 }, (_, index) => ({
-    value: index + 1,
-    title: String(index + 1),
-  })),
-  { value: -1, title: t("rooms.chore.form.lastDay") },
-]);
-// Days 29 to 31 are missing in some months; the API skips those months (R4).
-const monthDayHint = computed(() =>
-  monthDay.value >= 29
-    ? t("rooms.chore.form.monthDayHint", { day: monthDay.value })
-    : undefined,
-);
 </script>
 
 <template>
@@ -116,15 +111,14 @@ const monthDayHint = computed(() =>
           data-testid="chore-week-interval"
         />
       </template>
-      <v-select
+      <ChoreMonthlyFields
         v-else
-        v-model="monthDay"
-        :items="monthDays"
-        :label="t('rooms.chore.form.monthDay')"
-        :hint="monthDayHint"
-        persistent-hint
-        :error-messages="errors.monthDay ? [t(errors.monthDay)] : []"
-        data-testid="chore-month-day"
+        v-model:monthly-kind="monthlyKind"
+        v-model:month-day="monthDay"
+        v-model:ordinal="ordinal"
+        v-model:weekday="weekday"
+        v-model:month-interval="monthInterval"
+        :errors="errors"
       />
       <!-- The weekday toggle has no error-messages slot: one line under the fields (R5, R9). -->
       <p

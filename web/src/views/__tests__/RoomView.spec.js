@@ -315,6 +315,11 @@ describe("RoomView", () => {
     // The shown select of the fixed fields: the week interval or the day of the month.
     const fixedSelect = (wrapper) =>
       wrapper.findComponent(ChoreRepeatFields).findComponent(VSelect);
+    // A select of the fixed fields by its test ID: chore-<name>.
+    const selectById = (wrapper, name) =>
+      wrapper
+        .findAllComponents(VSelect)
+        .find((select) => select.attributes("data-testid") === `chore-${name}`);
 
     // A picked due day is checked against the household's today: the clock is fixed to 2026-12-07.
     function fixToday() {
@@ -525,6 +530,94 @@ describe("RoomView", () => {
       await fixedSelect(wrapper).setValue(15);
       await flushPromises();
       expect(field("month-day").text()).not.toContain("are skipped");
+    });
+
+    it("adds a chore on the nth weekday every 3 months, starting from today's week and weekday", async () => {
+      fixToday(); // 2026-12-07, the first Monday
+      mockApi();
+      post.mockResolvedValue({ ...CHORE, id: "c9", title: "Descale" });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Descale");
+      await click(field("repeat-fixed"));
+      await click(field("fixed-monthly"));
+      await click(field("monthly-weekday"));
+      expect(
+        document.body.querySelector('[data-testid="chore-month-day"]'),
+      ).toBeNull();
+      expect(selectById(wrapper, "ordinal").props("modelValue")).toBe(1);
+      expect(selectById(wrapper, "month-weekday").props("modelValue")).toBe(
+        "MO",
+      );
+      await selectById(wrapper, "ordinal").setValue(2);
+      await selectById(wrapper, "month-weekday").setValue("TU");
+      await selectById(wrapper, "month-interval").setValue(3);
+      await save();
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores",
+        expect.objectContaining({
+          recurrence: {
+            type: "fixed",
+            rule: "FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU",
+          },
+        }),
+      );
+      expect(choreDialogOpen(wrapper)).toBe(false);
+    });
+
+    it("shows the fixed-days message under the monthly fields when the POST answers 400 for recurrence", async () => {
+      mockApi();
+      post.mockRejectedValue(
+        new ApiError(400, "invalid", { recurrence: "developer text" }),
+      );
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Descale");
+      await click(field("repeat-fixed"));
+      await click(field("fixed-monthly"));
+      await click(field("monthly-weekday"));
+      await save();
+
+      expect(post).toHaveBeenCalledOnce();
+      expect(field("fixed-error").text()).toBe(
+        en.rooms.chore.form.error.fixedRule,
+      );
+      expect(choreDialogOpen(wrapper)).toBe(true);
+    });
+
+    it("edits an nth-weekday chore: its rule is shown, and only the changed title is sent", async () => {
+      const monthly = {
+        ...CHORE,
+        recurrence: {
+          type: "fixed",
+          rule: "FREQ=MONTHLY;BYDAY=2TU;INTERVAL=3",
+        },
+      };
+      mockApi({ chores: [monthly] });
+      patch.mockResolvedValue({ ...monthly, title: "Mop" });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      await openMenu(wrapper, "edit");
+      expect(selected("fixed-monthly")).toBe(true);
+      expect(selected("monthly-weekday")).toBe(true);
+      expect(selectById(wrapper, "ordinal").props("modelValue")).toBe(2);
+      expect(selectById(wrapper, "month-weekday").props("modelValue")).toBe(
+        "TU",
+      );
+      expect(selectById(wrapper, "month-interval").props("modelValue")).toBe(3);
+      await input("title").setValue("Mop");
+      await save();
+
+      expect(patch).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/chores/c1",
+        { title: "Mop" },
+      );
     });
 
     it("edits a weekly chore: its days are shown, and a 400 for recurrence shows the fixed-days message, not the general one", async () => {

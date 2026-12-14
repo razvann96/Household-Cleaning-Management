@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createAppI18n } from "@/i18n";
-import { buildRule, fixedRuleText, parseFixedRule } from "@/fixedRule.js";
+import {
+  buildRule,
+  defaultFixed,
+  fixedRuleText,
+  parseFixedRule,
+} from "@/fixedRule.js";
 
 describe("fixedRule", () => {
   it("parseFixedRule reads the weekly and monthly shapes in canonical form and buildRule writes them back", () => {
@@ -8,19 +13,17 @@ describe("fixedRule", () => {
       mode: "weekly",
       weekdays: ["MO", "TH"],
       interval: 2,
-      monthDay: null,
     });
     const once = parseFixedRule("FREQ=WEEKLY;INTERVAL=1;BYDAY=MO");
     expect(once).toEqual({
       mode: "weekly",
       weekdays: ["MO"],
       interval: 1,
-      monthDay: null,
     });
     const last = parseFixedRule("FREQ=MONTHLY;BYMONTHDAY=-1");
     expect(last).toEqual({
       mode: "monthly",
-      weekdays: [],
+      monthlyKind: "day",
       interval: 1,
       monthDay: -1,
     });
@@ -32,13 +35,66 @@ describe("fixedRule", () => {
     expect(buildRule(last)).toBe("FREQ=MONTHLY;BYMONTHDAY=-1");
   });
 
+  it("parseFixedRule reads the monthly nth weekday and intervals up to 12, and buildRule writes them in canonical form", () => {
+    expect(parseFixedRule("FREQ=MONTHLY;BYDAY=2TU;INTERVAL=3")).toEqual({
+      mode: "monthly",
+      monthlyKind: "weekday",
+      interval: 3,
+      ordinal: 2,
+      weekday: "TU",
+    });
+    for (const [rule, canonical] of [
+      [
+        "FREQ=MONTHLY;BYDAY=2TU;INTERVAL=3",
+        "FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU",
+      ],
+      ["FREQ=MONTHLY;BYDAY=-1FR", "FREQ=MONTHLY;BYDAY=-1FR"],
+      ["FREQ=MONTHLY;INTERVAL=1;BYDAY=4SU", "FREQ=MONTHLY;BYDAY=4SU"],
+      [
+        "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+        "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1",
+      ],
+      [
+        "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1",
+        "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1",
+      ],
+    ]) {
+      expect(buildRule(parseFixedRule(rule))).toBe(canonical);
+    }
+  });
+
+  it("defaultFixed starts every shape from today: the weekday, the day and its week of the month", () => {
+    // 2026-12-14 is a Monday in the second week; 2026-12-29 a Tuesday after day 28.
+    expect(defaultFixed("2026-12-14")).toMatchObject({
+      weekdays: ["MO"],
+      monthDay: 14,
+      monthlyKind: "day",
+      ordinal: 2,
+      weekday: "MO",
+    });
+    expect(defaultFixed("2026-12-29")).toMatchObject({
+      ordinal: -1,
+      weekday: "TU",
+    });
+    expect(defaultFixed()).toMatchObject({
+      monthDay: 1,
+      ordinal: 1,
+      weekday: "MO",
+    });
+  });
+
   it("parseFixedRule refuses every other rule, so the form keeps it read-only", () => {
     for (const rule of [
-      "FREQ=MONTHLY;BYDAY=1FR",
+      "FREQ=MONTHLY;BYDAY=FR,1FR",
+      "FREQ=MONTHLY;BYDAY=FR",
+      "FREQ=MONTHLY;BYDAY=5FR",
+      "FREQ=MONTHLY;BYDAY=2TU;BYMONTHDAY=1",
+      "FREQ=MONTHLY;INTERVAL=13;BYMONTHDAY=1",
       "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=1",
+      "FREQ=MONTHLY;BYMONTH=1;BYMONTHDAY=1",
       "FREQ=YEARLY;BYMONTHDAY=1",
+      "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=14",
       "FREQ=WEEKLY;INTERVAL=5;BYDAY=MO",
-      "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=1",
       "FREQ=MONTHLY;BYMONTHDAY=1,15",
       "FREQ=MONTHLY;BYMONTHDAY=-2",
       "FREQ=WEEKLY;BYDAY=MO,MO",
@@ -63,6 +119,24 @@ describe("fixedRule", () => {
     expect(text("FREQ=MONTHLY;BYMONTHDAY=-1", "en")).toBe(
       "Monthly on the last day",
     );
-    expect(text("FREQ=MONTHLY;BYDAY=1FR", "en")).toBeNull();
+    expect(text("FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU", "en")).toBe(
+      "Every 3 months on the second Tuesday",
+    );
+    expect(text("FREQ=MONTHLY;INTERVAL=3;BYDAY=2TU", "ro")).toBe(
+      "La 3 luni, în a doua marți",
+    );
+    expect(text("FREQ=MONTHLY;BYDAY=-1FR", "en")).toBe(
+      "Monthly on the last Friday",
+    );
+    expect(text("FREQ=MONTHLY;BYDAY=-1FR", "ro")).toBe(
+      "Lunar, în ultima vineri",
+    );
+    expect(text("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=1", "en")).toBe(
+      "Every 2 months on day 1",
+    );
+    expect(text("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1", "ro")).toBe(
+      "La 2 luni, în ultima zi",
+    );
+    expect(text("FREQ=MONTHLY;BYDAY=FR,1FR", "en")).toBeNull();
   });
 });

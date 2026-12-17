@@ -2,13 +2,13 @@
 task: freshness-elsewhere
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
 # Development log: freshness-elsewhere
 
-Production code: 121 changed lines in 9 files (`git diff --numstat main`, tests excluded); no new dependency.
+Production code: 121 changed lines (round 1) in 9 files (`git diff --numstat main`, tests excluded); no new dependency.
 
 ## Increment 1: plan step "1. API helper"
 
@@ -55,14 +55,23 @@ Production code: 121 changed lines in 9 files (`git diff --numstat main`, tests 
 - Review focus: none
 - Deviation from the plan: none
 
+## Increment 6: test report round 1, F1 (the freshness line is not compact)
+
+- Commit: `a06d21a` fix(today): drop the paragraph margin so the freshness line stays compact
+- Changes: `web/src/components/FreshnessLine.vue`: `ma-0` on the `<p>`, so it loses the browser's 16 px top and bottom margin
+- Decisions: the fix the report suggests; one class, in the shared component, so Today and the Room page both lose the gap
+- Tests: none added: jsdom does not lay out, so a height check would not run there; T6 to T10 still pass. Retest E12 (about 48 px on Today) and the Room page
+- Review focus: none
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix api test` | 262 passed, 0 failed |
-| test: `npm --prefix web run test:unit -- --run` | 495 passed, 0 failed |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | succeeded |
+| test: `npm --prefix api test` | 262 passed, 0 failed (round 1; not rerun in round 2, no API change) |
+| test: `npm --prefix web run test:unit -- --run` | 495 passed, 0 failed (round 2) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (round 2: web only) |
+| build: `npm --prefix web run build` | succeeded (round 2) |
 
 ## Notes for testing
 

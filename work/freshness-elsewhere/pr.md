@@ -4,7 +4,7 @@ artifact: pr
 branch: freshness-elsewhere
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/73
 ---
 
 # feat(today): show the home's freshness on Today and the room's on its page

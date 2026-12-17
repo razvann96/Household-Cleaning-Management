@@ -10,6 +10,17 @@
       "overdue": "{n} overdue",
       "today": "{n} today"
     },
+    "freshness": {
+      "score": "{score} % · {level}",
+      "none": "No scheduled chores",
+      "levels": {
+        "fresh": "Fresh",
+        "okay": "Okay",
+        "attention": "Needs attention"
+      },
+      "home": "Whole home",
+      "attention": "No rooms need attention | {n} room needs attention | {n} rooms need attention"
+    },
     "sections": { "appliances": "Appliances", "chores": "Chores" },
     "chore": {
       "minutes": "{n} min",

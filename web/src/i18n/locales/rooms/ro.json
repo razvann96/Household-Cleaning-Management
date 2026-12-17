@@ -12,6 +12,17 @@
       "overdue": "{n} întârziată | {n} întârziate | {n} de întârziate",
       "today": "{n} azi"
     },
+    "freshness": {
+      "score": "{score} % · {level}",
+      "none": "Nicio treabă programată",
+      "levels": {
+        "fresh": "Proaspătă",
+        "okay": "În regulă",
+        "attention": "Necesită atenție"
+      },
+      "home": "Toată casa",
+      "attention": "Nicio cameră nu necesită atenție | {n} cameră necesită atenție | {n} camere necesită atenție | {n} de camere necesită atenție"
+    },
     "sections": { "appliances": "Aparate", "chores": "Treburi" },
     "chore": {
       "minutes": "{n} min",

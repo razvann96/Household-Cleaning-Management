@@ -5,3 +5,23 @@
   list-style: none;
   padding: 0;
 }
+
+/* Freshness tint: 12 % of the level's status colour over the surface (D173). The text carries the level. */
+.fresh-tint {
+  background: color-mix(
+    in srgb,
+    rgb(var(--fresh-color)) 12%,
+    rgb(var(--v-theme-surface))
+  );
+  /* Medium emphasis on the tint is 4.1:1 in light; full emphasis keeps AA (R8). */
+  --v-card-subtitle-opacity: 1;
+}
+.fresh-fresh {
+  --fresh-color: var(--v-theme-success);
+}
+.fresh-okay {
+  --fresh-color: var(--v-theme-warning);
+}
+.fresh-attention {
+  --fresh-color: var(--v-theme-error);
+}

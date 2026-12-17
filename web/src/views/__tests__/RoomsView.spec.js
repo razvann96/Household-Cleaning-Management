@@ -154,6 +154,67 @@ describe("RoomsView", () => {
     );
   });
 
+  it("shows each room's freshness and its level tint, and no score without scheduled chores", async () => {
+    const room = (id) => ({ id, name: id });
+    mockApi(ROOMS, [
+      { id: "c1", room: room("a"), due: "overdue", importance: 3 },
+      { id: "c2", room: room("a"), due: "upcoming", importance: 1 },
+      { id: "c3", room: room("b"), due: null },
+    ]);
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    const cards = wrapper.findAll(".v-card");
+    expect(cards[0].get('[data-testid="room-freshness"]').text()).toBe(
+      "25 % · Needs attention",
+    );
+    expect(cards[0].classes()).toEqual(
+      expect.arrayContaining(["fresh-tint", "fresh-attention"]),
+    );
+    expect(cards[1].get('[data-testid="room-freshness"]').text()).toBe(
+      "No scheduled chores",
+    );
+    expect(cards[1].classes()).not.toContain("fresh-tint");
+  });
+
+  it("shows the whole home's freshness over all chores and the rooms needing attention", async () => {
+    const room = (id) => ({ id, name: id });
+    mockApi(ROOMS, [
+      { id: "c1", room: room("a"), due: "upcoming", importance: 2 },
+      { id: "c2", room: room("a"), due: "upcoming", importance: 2 },
+      { id: "c3", room: room("b"), due: "overdue", importance: 2 },
+    ]);
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    const home = wrapper.get('[data-testid="home-freshness"]');
+    expect(home.text()).toContain("Whole home");
+    expect(home.text()).toContain("67 % · Okay"); // weighted over the chores, not 50 (the rooms' mean)
+    expect(home.text()).toContain("1 room needs attention");
+    expect(wrapper.findAll("a")).toHaveLength(2);
+  });
+
+  it("lists the rooms without scores or the home card when the chores fail to load", async () => {
+    get.mockImplementation(async (path) => {
+      if (path === "/households/h1/chores") {
+        throw new ApiError(500, "boom");
+      }
+      return path === "/households/h1/rooms"
+        ? ROOMS
+        : { timezone: "Europe/Bucharest" };
+    });
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    expect(wrapper.findAll(".v-card")).toHaveLength(2);
+    expect(wrapper.find('[data-testid="room-freshness"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="home-freshness"]').exists()).toBe(false);
+    expect(wrapper.find(".fresh-tint").exists()).toBe(false);
+  });
+
   it("shows loading on the first render and while the request is pending", async () => {
     get.mockReturnValue(new Promise(() => {}));
 

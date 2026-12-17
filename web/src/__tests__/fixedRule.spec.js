@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAppI18n } from "@/i18n";
 import {
   buildRule,
+  daysInMonth,
   defaultFixed,
   fixedRuleText,
   parseFixedRule,
@@ -63,6 +64,26 @@ describe("fixedRule", () => {
     }
   });
 
+  it("parseFixedRule reads one day of one month every 1 or 2 years, and buildRule writes it in canonical form", () => {
+    const yearly = parseFixedRule(
+      "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=15",
+    );
+    expect(yearly).toEqual({
+      mode: "yearly",
+      interval: 2,
+      yearMonth: 3,
+      yearDay: 15,
+    });
+    expect(buildRule(yearly)).toBe(
+      "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=15",
+    );
+    expect(
+      buildRule(
+        parseFixedRule("FREQ=YEARLY;BYMONTHDAY=15;BYMONTH=3;INTERVAL=1"),
+      ),
+    ).toBe("FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15");
+  });
+
   it("defaultFixed starts every shape from today: the weekday, the day and its week of the month", () => {
     // 2026-12-14 is a Monday in the second week; 2026-12-29 a Tuesday after day 28.
     expect(defaultFixed("2026-12-14")).toMatchObject({
@@ -76,6 +97,17 @@ describe("fixedRule", () => {
       ordinal: -1,
       weekday: "TU",
     });
+    expect(defaultFixed("2026-12-15")).toMatchObject({
+      yearMonth: 12,
+      yearDay: 15,
+    });
+    // No 29 February in the yearly shape: the 28th.
+    expect(defaultFixed("2028-02-29")).toMatchObject({
+      yearMonth: 2,
+      yearDay: 28,
+    });
+    expect(daysInMonth(4)).toBe(30);
+    expect(daysInMonth(2)).toBe(28);
     expect(defaultFixed()).toMatchObject({
       monthDay: 1,
       ordinal: 1,
@@ -93,7 +125,15 @@ describe("fixedRule", () => {
       "FREQ=MONTHLY;BYDAY=FR;BYSETPOS=1",
       "FREQ=MONTHLY;BYMONTH=1;BYMONTHDAY=1",
       "FREQ=YEARLY;BYMONTHDAY=1",
-      "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=14",
+      "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+      "FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=31",
+      "FREQ=YEARLY;BYMONTH=3,6;BYMONTHDAY=1",
+      "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1,15",
+      "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=-1",
+      "FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+      "FREQ=YEARLY;INTERVAL=3;BYMONTH=3;BYMONTHDAY=1",
+      "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1;BYSETPOS=1",
+      "FREQ=WEEKLY;BYMONTH=1;BYDAY=MO",
       "FREQ=WEEKLY;INTERVAL=5;BYDAY=MO",
       "FREQ=MONTHLY;BYMONTHDAY=1,15",
       "FREQ=MONTHLY;BYMONTHDAY=-2",
@@ -104,7 +144,7 @@ describe("fixedRule", () => {
     }
   });
 
-  it("fixedRuleText formats weekly and monthly rules in English and Romanian, and null for another rule", () => {
+  it("fixedRuleText formats weekly, monthly and yearly rules in English and Romanian, and null for another rule", () => {
     const text = (rule, locale) =>
       fixedRuleText(rule, locale, createAppI18n(locale).global.t);
 
@@ -136,6 +176,15 @@ describe("fixedRule", () => {
     );
     expect(text("FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=-1", "ro")).toBe(
       "La 2 luni, în ultima zi",
+    );
+    expect(text("FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=15", "en")).toBe(
+      "Every 2 years on March 15",
+    );
+    expect(text("FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYMONTHDAY=15", "ro")).toBe(
+      "La 2 ani, pe 15 martie",
+    );
+    expect(text("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=1", "en")).toBe(
+      "Every year on December 1",
     );
     expect(text("FREQ=MONTHLY;BYDAY=FR,1FR", "en")).toBeNull();
   });

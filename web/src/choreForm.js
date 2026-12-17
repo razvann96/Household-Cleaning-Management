@@ -4,9 +4,11 @@ import { addDays, isDay } from "@/days.js";
 import {
   MAX_MONTH_INTERVAL,
   MAX_WEEK_INTERVAL,
+  MAX_YEAR_INTERVAL,
   ORDINALS,
   WEEKDAYS,
   buildRule,
+  daysInMonth,
   defaultFixed,
   parseFixedRule,
 } from "@/fixedRule.js";
@@ -39,6 +41,8 @@ export const ERROR = Object.fromEntries(
     "monthDay",
     "monthInterval",
     "monthWeekday",
+    "yearDay",
+    "yearInterval",
     "fixedRule",
     ...MORE_FIELDS,
   ].map((field) => [field, `rooms.chore.form.error.${field}`]),
@@ -57,6 +61,7 @@ export function toForm(chore, today) {
     ...fields,
     weekInterval: mode === "weekly" ? interval : 1,
     monthInterval: mode === "monthly" ? interval : 1,
+    yearInterval: mode === "yearly" ? interval : 1,
     fixedLocked: chore?.recurrence?.type === "fixed" && parsed === null,
   };
   if (!chore) {
@@ -152,6 +157,9 @@ function checkFixed(form) {
   if (form.repeat !== "fixed" || form.fixedLocked) {
     return {};
   }
+  if (form.fixedMode === "yearly") {
+    return checkYearly(form);
+  }
   if (form.fixedMode === "monthly") {
     return checkMonthly(form);
   }
@@ -185,11 +193,30 @@ function checkMonthly(form) {
   return errors;
 }
 
+// The yearly fields' errors: a day that exists in the picked month, every 1 or 2 years.
+function checkYearly(form) {
+  const errors = {};
+  const month = Number(form.yearMonth);
+  if (
+    !inRange(form.yearMonth ?? "", 1, 12) ||
+    !inRange(form.yearDay ?? "", 1, daysInMonth(month))
+  ) {
+    errors.yearDay = ERROR.yearDay;
+  }
+  if (!inRange(form.yearInterval ?? "", 1, MAX_YEAR_INTERVAL)) {
+    errors.yearInterval = ERROR.yearInterval;
+  }
+  return errors;
+}
+
 const fixedOf = (form) => ({
   ...form,
   mode: form.fixedMode,
-  interval:
-    form.fixedMode === "weekly" ? form.weekInterval : form.monthInterval,
+  interval: {
+    weekly: form.weekInterval,
+    monthly: form.monthInterval,
+    yearly: form.yearInterval,
+  }[form.fixedMode],
 });
 
 function recurrenceOf(form) {

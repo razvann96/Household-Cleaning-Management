@@ -23,6 +23,7 @@
       "fixedMonthly": "Monthly on day {day} | Every {n} months on day {day}",
       "fixedMonthlyLast": "Monthly on the last day | Every {n} months on the last day",
       "fixedMonthlyWeekday": "Monthly on the {ordinal} {weekday} | Every {n} months on the {ordinal} {weekday}",
+      "fixedYearly": "Every year on {date} | Every {n} years on {date}",
       "ordinal": {
         "first": "first",
         "second": "second",
@@ -101,6 +102,8 @@
           "monthDay": "Pick a day from 1 to 31 or the last day.",
           "monthInterval": "Pick every 1 to 12 months.",
           "monthWeekday": "Pick which weekday of the month.",
+          "yearDay": "Pick a day that exists in that month.",
+          "yearInterval": "Pick every 1 or 2 years.",
           "fixedRule": "These days cannot be scheduled. Pick other days.",
           "save": "The chore could not be saved."
         }

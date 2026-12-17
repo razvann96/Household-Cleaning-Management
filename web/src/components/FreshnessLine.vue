@@ -35,7 +35,7 @@ const score = computed(
     :min-height="home ? 44 : undefined"
     data-testid="freshness-line"
   >
-    <p class="font-weight-medium">
+    <p class="font-weight-medium ma-0">
       {{
         home
           ? t("rooms.freshness.homeLine", { score })

@@ -118,13 +118,18 @@ async function seed() {
     displayName: uid,
     email: `${uid}@example.com`,
     locale: "ro",
-    householdIds: [HOUSEHOLD, QUARTER, UNSCHEDULED],
+    householdIds: [HOUSEHOLD],
     ...extra,
   });
   await db()
     .collection("users")
     .doc(CALLER)
-    .set(profile(CALLER, { timeBudget: BUDGET }));
+    .set(
+      profile(CALLER, {
+        timeBudget: BUDGET,
+        householdIds: [HOUSEHOLD, QUARTER, UNSCHEDULED],
+      }),
+    );
   await db().collection("users").doc(NO_BUDGET).set(profile(NO_BUDGET));
 }
 

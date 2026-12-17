@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import FreshnessLine from "@/components/FreshnessLine.vue";
 import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
@@ -146,6 +147,12 @@ function onAction(chore, action) {
       >
         {{ t(message.key) }} {{ message.reason && t(message.reason) }}
       </v-alert>
+      <!-- Every loaded plan, away and empty too; none without a scheduled chore (R4, R5). -->
+      <FreshnessLine
+        v-if="plan.plan.freshness"
+        :freshness="plan.plan.freshness"
+        home
+      />
       <!-- An away plan has no chores: before the empty state (R6). load(), not refresh(): a failed
            reload shows the error state with Retry, never a stale away state. -->
       <TodayAway

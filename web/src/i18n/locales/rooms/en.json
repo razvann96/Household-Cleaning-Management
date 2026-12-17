@@ -13,6 +13,7 @@
     "freshness": {
       "score": "{score} % · {level}",
       "none": "No scheduled chores",
+      "homeLine": "Home: {score}",
       "levels": {
         "fresh": "Fresh",
         "okay": "Okay",

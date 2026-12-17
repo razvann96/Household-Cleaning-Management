@@ -15,6 +15,7 @@
     "freshness": {
       "score": "{score} % · {level}",
       "none": "Nicio treabă programată",
+      "homeLine": "Casa: {score}",
       "levels": {
         "fresh": "Proaspătă",
         "okay": "În regulă",

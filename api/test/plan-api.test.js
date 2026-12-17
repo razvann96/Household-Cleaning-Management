@@ -12,12 +12,15 @@ const OTHER = "plan-api-other";
 const NO_BUDGET = "plan-api-no-budget";
 const OUTSIDER = "plan-api-outsider";
 const HOUSEHOLD = "plan-api-home";
+// The caller's other households, for the freshness score alone.
+const QUARTER = "plan-api-quarter";
+const UNSCHEDULED = "plan-api-unscheduled";
 // Saturday 5 December 00:30 in Bucharest, while UTC is still Friday the 4th: a UTC bug fails.
 const NOW = new Date("2026-12-04T22:30:00Z");
 const ZONE = "Europe/Bucharest";
 const TODAY = "2026-12-05";
 const BUDGET = { mon: 0, tue: 0, wed: 0, thu: 0, fri: 10, sat: 90, sun: 0 };
-const PATH = `/api/households/${HOUSEHOLD}/plan/today`;
+const pathOf = (household) => `/api/households/${household}/plan/today`;
 
 let server;
 let baseUrl;
@@ -54,7 +57,28 @@ const completion = (id, uid, doneAt, minutes) => ({
   minutes,
 });
 
+// A household of the caller alone with these chores.
+async function seedOwn(id, chores) {
+  const ref = db().collection("households").doc(id);
+  await db().recursiveDelete(ref);
+  await ref.set({
+    name: id,
+    timezone: ZONE,
+    ownerId: CALLER,
+    members: { [CALLER]: { name: "Caller", role: "owner" } },
+    memberIds: [CALLER],
+  });
+  for (const { id: choreId, ...data } of chores) {
+    await ref.collection("chores").doc(choreId).set(data);
+  }
+}
+
 async function seed() {
+  await seedOwn(QUARTER, [
+    chore("overdue-3", { nextDueAt: day(-1), importance: 3 }),
+    chore("upcoming-1", { nextDueAt: day(3), importance: 1 }),
+  ]);
+  await seedOwn(UNSCHEDULED, [chore("never", { nextDueAt: null })]);
   const ref = db().collection("households").doc(HOUSEHOLD);
   await db().recursiveDelete(ref);
   await ref.set({
@@ -94,7 +118,7 @@ async function seed() {
     displayName: uid,
     email: `${uid}@example.com`,
     locale: "ro",
-    householdIds: [HOUSEHOLD],
+    householdIds: [HOUSEHOLD, QUARTER, UNSCHEDULED],
     ...extra,
   });
   await db()
@@ -128,9 +152,11 @@ after(async () => {
   await closeDb();
 });
 
-async function getPlan(uid) {
+async function getPlan(uid, household = HOUSEHOLD) {
   const headers = uid ? { Authorization: `Bearer ${tokens[uid]}` } : {};
-  const response = await fetch(`${baseUrl}${PATH}`, { headers });
+  const response = await fetch(`${baseUrl}${pathOf(household)}`, {
+    headers,
+  });
   return { status: response.status, body: await response.json() };
 }
 
@@ -164,6 +190,25 @@ test("GET /plan/today packs the caller's and the pool's due chores into today's 
     assert.equal(entry.previous, undefined);
     assert.equal(entry.applied, undefined);
   }
+});
+
+test("GET /plan/today scores the home's freshness over every scheduled chore of the household", async () => {
+  // Shared seed: the plan's own chores and those outside it (upcoming, other-member) count;
+  // "never" does not. (0.5·2 + 0 + 0 + 0.5·2 + 1·2) / 10 = 40 %.
+  assert.deepEqual((await getPlan(CALLER)).body.freshness, {
+    percent: 40,
+    level: "attention",
+  });
+  const quarter = await getPlan(CALLER, QUARTER);
+  assert.equal(quarter.status, 200);
+  assert.deepEqual(quarter.body.freshness, { percent: 25, level: "attention" });
+});
+
+test("GET /plan/today gives no freshness when no chore of the household is scheduled", async () => {
+  const { status, body } = await getPlan(CALLER, UNSCHEDULED);
+
+  assert.equal(status, 200);
+  assert.equal(body.freshness, null);
 });
 
 test("GET /plan/today gives a member without a time budget 30 minutes", async () => {

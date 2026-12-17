@@ -26,7 +26,7 @@ Production code: 121 changed lines in 9 files (`git diff --numstat main`, tests 
 - Decisions: none
 - Tests: T3 (`plan-api.test.js`): the shared seed scores `{ 40, attention }` (counts `upcoming` and `other-member`, outside the caller's plan), and the caller's own household `plan-api-quarter` (overdue importance 3 + upcoming importance 1) scores `{ 25, attention }`; T4: household `plan-api-unscheduled` gives `freshness: null`; T5 (`plan-away-api.test.js`): the away plan has `{ 50, okay }`
 - Review focus: `dated` is every household chore, not the plan's; `buildPlan` and `plan.test.js` are unchanged
-- Deviation from the plan: none. T3 and T4 kept their extra households (critique suggestion 2 not taken) so the scope's 25 % and `null` criteria are checked over HTTP; `getPlan` takes an optional household and `PATH` became `pathOf(household)`
+- Deviation from the plan: T3's 40 % assertion is in the new freshness test, not in the first test as the plan says; same check, one concern per test. T3 and T4 kept their extra households (critique suggestion 2 not taken) so the scope's 25 % and `null` criteria are checked over HTTP; `getPlan` takes an optional household and `PATH` became `pathOf(household)`
 
 ## Increment 3: plan steps "3. FreshnessLine.vue", "4. Today" and "6. Messages and store comment"
 
@@ -35,7 +35,7 @@ Production code: 121 changed lines in 9 files (`git diff --numstat main`, tests 
 - Decisions: steps 3, 4 and 6 share one commit, because the component is unused and `homeLine` is missing without them; "Casa" kept (critique suggestion 3)
 - Tests: T6 (`TodayView.spec.js`): on a plan with chores, an empty plan and an away plan, the line reads "Casa: 72 % · În regulă", has `fresh-tint` and `fresh-okay` and an href `/rooms`; T7: `freshness: null` and a load error show no line; T8: 50 % before Done, 75 % after the refresh GET, same mount; T9: the English test reads "Home: 72 % · Okay"
 - Review focus: the `v-if` chain `TodayAway` / `BaseState v-else-if` / `template v-else` is intact; `min-height` and `to` are `undefined` without `home`
-- Deviation from the plan: none
+- Deviation from the plan: the plan says `TodayView.vue` stays "under TD-realtime-today-F2", but `docs/TECH_DEBT.md` marks that entry resolved (190 lines) and no open row covers the view's size. Why: the file had grown back to 215 lines since. Impact: the size is now recorded as TD-freshness-elsewhere-1, with `RoomView.vue`; no code change
 
 ## Increment 4: plan step "5. Room page"
 
@@ -44,6 +44,15 @@ Production code: 121 changed lines in 9 files (`git diff --numstat main`, tests 
 - Decisions: none
 - Tests: T10 (`RoomView.spec.js`): room `a` with an overdue importance 3 and an upcoming importance 1 chore reads "25 % · Needs attention" with `fresh-attention` and is not a link; a room whose only chore is unscheduled reads "No scheduled chores" without `fresh-tint`
 - Review focus: the score is computed in the template from the store, so chore and room changes follow
+- Deviation from the plan: none
+
+## Increment 5: test seed tidy-up (no plan step)
+
+- Commit: `9b7a306` test(plan): list the freshness households only in the caller's profile
+- Changes: `api/test/plan-api.test.js`: the profile helper lists only `HOUSEHOLD` again; `CALLER`'s profile adds `QUARTER` and `UNSCHEDULED`, the households it belongs to
+- Decisions: none
+- Tests: T3 and T4 unchanged; API suite rerun
+- Review focus: none
 - Deviation from the plan: none
 
 ## Commands

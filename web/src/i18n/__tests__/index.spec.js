@@ -73,6 +73,10 @@ describe("Romanian plurals", () => {
     expect(t("rooms.card.overdue", 1)).toBe("1 întârziată");
     expect(t("rooms.card.overdue", 2)).toBe("2 întârziate");
     expect(t("rooms.card.overdue", 20)).toBe("20 de întârziate");
+    expect(t("rooms.freshness.attention", 1)).toBe("1 cameră necesită atenție");
+    expect(t("rooms.freshness.attention", 20)).toBe(
+      "20 de camere necesită atenție",
+    );
   });
 
   it("keeps the English plural texts", () => {

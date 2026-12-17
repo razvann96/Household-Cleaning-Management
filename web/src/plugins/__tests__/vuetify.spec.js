@@ -58,6 +58,23 @@ describe("Vuetify theme", () => {
 
       expect(low).toEqual([]);
     });
+
+    // .fresh-tint raises the card subtitle to full opacity, so all card text is on-surface at high emphasis.
+    it("keeps the card text readable on each freshness tint", () => {
+      const { variables } = theme.computedThemes.value[choice.mode];
+      const surface = rgbOf(colors.surface);
+      const low = ["success", "warning", "error"].filter((role) => {
+        const tint = over(rgbOf(colors[role]), surface, 0.12);
+        const text = over(
+          rgbOf(colors["on-surface"]),
+          tint,
+          Number(variables["high-emphasis-opacity"]),
+        );
+        return contrast(text, tint) < 4.5;
+      });
+
+      expect(low).toEqual([]);
+    });
   });
 
   it("applies a chosen palette and mode, and the default for unknown names", () => {

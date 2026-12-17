@@ -154,6 +154,23 @@ describe("choreForm", () => {
     // A hidden field is not checked: the nth weekday in kind day, the day in kind weekday.
     expect(checkForm({ ...monthly, ordinal: 5 }, MEMBERS)).toEqual({});
     expect(checkForm({ ...nth, monthDay: 32 }, MEMBERS)).toEqual({});
+    const yearly = {
+      ...weekly,
+      fixedMode: "yearly",
+      yearMonth: 3,
+      yearDay: 15,
+      yearInterval: 2,
+    };
+    expect(checkForm(yearly, MEMBERS)).toEqual({});
+    expect(
+      checkForm({ ...yearly, yearMonth: 4, yearDay: 31 }, MEMBERS),
+    ).toEqual({ yearDay: ERROR.yearDay });
+    expect(checkForm({ ...yearly, yearInterval: 3 }, MEMBERS)).toEqual({
+      yearInterval: ERROR.yearInterval,
+    });
+    expect(
+      checkForm({ ...weekly, yearDay: 31, yearMonth: 4 }, MEMBERS),
+    ).toEqual({});
     // The hidden weekly fields of the monthly mode, and the fields of a locked rule.
     expect(checkForm({ ...monthly, weekdays: [] }, MEMBERS)).toEqual({});
     expect(

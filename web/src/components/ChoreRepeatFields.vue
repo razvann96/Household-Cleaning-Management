@@ -2,9 +2,10 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import ChoreMonthlyFields from "@/components/ChoreMonthlyFields.vue";
+import ChoreYearlyFields from "@/components/ChoreYearlyFields.vue";
 import { weekdayNames } from "@/fixedRule.js";
 
-// The chore dialog's repeat fields: after N days, once, or on fixed days (weekly or monthly).
+// The chore dialog's repeat fields: after N days, once, or on fixed days (weekly, monthly or yearly).
 // A fixed rule the form cannot edit is shown, not edited (R7).
 const repeat = defineModel("repeat", { type: String, required: true });
 const everyDays = defineModel("everyDays", { required: true });
@@ -19,6 +20,9 @@ const monthDay = defineModel("monthDay", { required: true });
 const ordinal = defineModel("ordinal", { required: true });
 const weekday = defineModel("weekday", { required: true });
 const monthInterval = defineModel("monthInterval", { required: true });
+const yearMonth = defineModel("yearMonth", { required: true });
+const yearDay = defineModel("yearDay", { required: true });
+const yearInterval = defineModel("yearInterval", { required: true });
 
 defineProps({
   locked: { type: Boolean, default: false },
@@ -81,6 +85,9 @@ const intervals = [1, 2, 3, 4];
         >
           {{ t("rooms.chore.form.fixedMonthly") }}
         </v-btn>
+        <v-btn value="yearly" min-height="44" data-testid="chore-fixed-yearly">
+          {{ t("rooms.chore.form.fixedYearly") }}
+        </v-btn>
       </v-btn-toggle>
       <template v-if="fixedMode === 'weekly'">
         <v-btn-toggle
@@ -112,12 +119,19 @@ const intervals = [1, 2, 3, 4];
         />
       </template>
       <ChoreMonthlyFields
-        v-else
+        v-else-if="fixedMode === 'monthly'"
         v-model:monthly-kind="monthlyKind"
         v-model:month-day="monthDay"
         v-model:ordinal="ordinal"
         v-model:weekday="weekday"
         v-model:month-interval="monthInterval"
+        :errors="errors"
+      />
+      <ChoreYearlyFields
+        v-else
+        v-model:year-month="yearMonth"
+        v-model:year-day="yearDay"
+        v-model:year-interval="yearInterval"
         :errors="errors"
       />
       <!-- The weekday toggle has no error-messages slot: one line under the fields (R5, R9). -->

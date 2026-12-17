@@ -25,6 +25,7 @@
       "fixedMonthly": "Lunar, în ziua {day} | La {n} luni, în ziua {day}",
       "fixedMonthlyLast": "Lunar, în ultima zi | La {n} luni, în ultima zi",
       "fixedMonthlyWeekday": "Lunar, în {ordinal} {weekday} | La {n} luni, în {ordinal} {weekday}",
+      "fixedYearly": "Anual, pe {date} | La {n} ani, pe {date}",
       "ordinal": {
         "first": "prima",
         "second": "a doua",
@@ -51,6 +52,7 @@
         "repeatFixed": "În zile fixe",
         "fixedWeekly": "Săptămânal",
         "fixedMonthly": "Lunar",
+        "fixedYearly": "Anual",
         "weekdays": "Zilele săptămânii",
         "weekInterval": "La câte săptămâni",
         "monthDay": "Ziua din lună",
@@ -63,6 +65,9 @@
         "monthInterval": "La câte luni",
         "ordinal": "A câta",
         "monthWeekday": "Ziua săptămânii",
+        "yearMonth": "Luna",
+        "yearDay": "Ziua",
+        "yearInterval": "La câți ani",
         "everyDays": "La câte zile",
         "minutes": "Minute",
         "assignee": "Cine o face",
@@ -103,6 +108,8 @@
           "monthDay": "Alege o zi de la 1 la 31 sau ultima zi.",
           "monthInterval": "Alege la 1 până la 12 luni.",
           "monthWeekday": "Alege a câta zi a săptămânii din lună.",
+          "yearDay": "Alege o zi care există în luna aleasă.",
+          "yearInterval": "Alege la 1 sau 2 ani.",
           "fixedRule": "Aceste zile nu pot fi programate. Alege alte zile.",
           "save": "Treaba nu a putut fi salvată."
         }

@@ -140,6 +140,9 @@ async function submit() {
             v-model:ordinal="form.ordinal"
             v-model:weekday="form.weekday"
             v-model:month-interval="form.monthInterval"
+            v-model:year-month="form.yearMonth"
+            v-model:year-day="form.yearDay"
+            v-model:year-interval="form.yearInterval"
             :locked="form.fixedLocked"
             :errors="errors"
           />

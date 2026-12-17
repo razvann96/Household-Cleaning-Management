@@ -8,10 +8,12 @@ import ApplianceDeleteDialog from "@/components/ApplianceDeleteDialog.vue";
 import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
+import FreshnessLine from "@/components/FreshnessLine.vue";
 import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
+import { freshnessOf } from "@/freshness.js";
 import { iconOf, UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -118,6 +120,7 @@ function openDelete(appliance) {
           {{ t("rooms.actions.delete") }}
         </v-btn>
       </div>
+      <FreshnessLine :freshness="freshnessOf(chores.byRoom(room.id))" />
       <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
       <p v-if="!room.appliances?.length" class="mb-2">
         {{ t("rooms.noAppliances") }}

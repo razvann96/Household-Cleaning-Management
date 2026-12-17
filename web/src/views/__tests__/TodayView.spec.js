@@ -72,6 +72,7 @@ const planOf = (chores, later = []) => ({
   later,
 });
 const PLAN = planOf([HOB, PLANTS]);
+const OKAY = { percent: 72, level: "okay" };
 const completionOf = (chore) => ({
   completion: {
     id: `${chore.id}--2026-12-07`,
@@ -426,10 +427,14 @@ describe("TodayView", () => {
     expect(empty.get('[role="status"]').text()).toBe(ro.today.empty);
   });
 
-  it("shows the summary, the Done label and the later header in English", async () => {
-    get.mockResolvedValue(planOf([HOB], [PLANTS]));
+  it("shows the summary, the Done label, the later header and the home line in English", async () => {
+    get.mockResolvedValue({ ...planOf([HOB], [PLANTS]), freshness: OKAY });
 
     const wrapper = await mountToday("en");
+
+    expect(wrapper.get('[data-testid="freshness-line"]').text()).toBe(
+      "Home: 72 % · Okay",
+    );
 
     expect(wrapper.get('[data-testid="plan-summary"]').text()).toBe(
       "20 of 30 min left · 10 min done",
@@ -440,6 +445,59 @@ describe("TodayView", () => {
     expect(wrapper.get('[data-testid="later"]').text()).toContain(
       en.today.later.replace("{n}", "1"),
     );
+  });
+
+  describe("the home freshness", () => {
+    const line = (wrapper) => wrapper.find('[data-testid="freshness-line"]');
+
+    it("shows a tinted home line linking to Rooms on a plan with chores, an empty plan and an away plan", async () => {
+      for (const plan of [
+        PLAN,
+        planOf([], []),
+        { ...planOf([], []), away: { from: "2026-12-04", to: "2026-12-20" } },
+      ]) {
+        get.mockResolvedValue({ ...plan, freshness: OKAY });
+
+        const wrapper = await mountToday();
+
+        expect(line(wrapper).text()).toBe(
+          `Casa: 72 % · ${roRooms.rooms.freshness.levels.okay}`,
+        );
+        expect(line(wrapper).classes()).toEqual(
+          expect.arrayContaining(["fresh-tint", "fresh-okay"]),
+        );
+        expect(line(wrapper).attributes("href")).toBe("/rooms");
+        wrapper.unmount();
+      }
+    });
+
+    it("shows no home line without a score or when the plan failed to load", async () => {
+      get.mockResolvedValue({ ...PLAN, freshness: null });
+      expect(line(await mountToday()).exists()).toBe(false);
+
+      get.mockRejectedValue(new ApiError(500, "boom"));
+      expect(line(await mountToday()).exists()).toBe(false);
+    });
+
+    it("follows the plan: after Done the refreshed score shows without a remount", async () => {
+      get
+        .mockResolvedValueOnce({
+          ...PLAN,
+          freshness: { percent: 50, level: "okay" },
+        })
+        .mockResolvedValue({
+          ...planOf([PLANTS]),
+          freshness: { percent: 75, level: "okay" },
+        });
+      post.mockResolvedValue(completionOf(HOB));
+      const wrapper = await mountToday();
+      expect(line(wrapper).text()).toContain("50 %");
+
+      await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(line(wrapper).text()).toContain("75 %");
+    });
   });
 
   describe("the other states", () => {

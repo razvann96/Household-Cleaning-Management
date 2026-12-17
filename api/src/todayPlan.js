@@ -1,4 +1,5 @@
 import { addDays, dayKey, dueState, startOfDay } from "./dates.js";
+import { freshnessOf } from "./freshness.js";
 import { buildPlan } from "./plan.js";
 
 // The chore as the chores list returns it. new Date(null) is the epoch, so a never-due chore
@@ -50,16 +51,20 @@ export async function loadTodayPlan({
   ];
   const othersAway =
     others.length > 0 ? await userStore.getAwayPeriods(others) : {};
-  return buildPlan({
-    chores: dated,
-    completions,
-    uid,
-    timeBudget: profile?.timeBudget,
-    today: day,
-    timezone,
-    absences: {
-      ...othersAway,
-      ...(profile?.away && { [uid]: profile.away }),
-    },
-  });
+  return {
+    ...buildPlan({
+      chores: dated,
+      completions,
+      uid,
+      timeBudget: profile?.timeBudget,
+      today: day,
+      timezone,
+      absences: {
+        ...othersAway,
+        ...(profile?.away && { [uid]: profile.away }),
+      },
+    }),
+    // Over every chore of the household, not only the caller's plan: the same home score as Rooms.
+    freshness: freshnessOf(dated),
+  };
 }

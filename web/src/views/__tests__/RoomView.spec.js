@@ -148,6 +148,31 @@ describe("RoomView", () => {
     }
   });
 
+  it("shows the room's freshness under its buttons, or no scheduled chores without a tint", async () => {
+    mockApi({
+      chores: [
+        { ...CHORE, importance: 3 },
+        { ...CHORE, id: "c2", due: "upcoming", importance: 1 },
+      ],
+    });
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    const line = wrapper.get('[data-testid="freshness-line"]');
+    expect(line.text()).toBe("25 % · Needs attention");
+    expect(line.classes()).toContain("fresh-attention");
+    expect(line.element.tagName).not.toBe("A");
+
+    wrapper.unmount();
+    mockApi({ chores: [{ ...CHORE, due: null }] });
+    const unscheduled = await mountView("a");
+    await flushPromises();
+
+    const none = unscheduled.get('[data-testid="freshness-line"]');
+    expect(none.text()).toBe("No scheduled chores");
+    expect(none.classes()).not.toContain("fresh-tint");
+  });
+
   it("shows loading, not the not-found heading, on the first render and while pending", async () => {
     get.mockReturnValue(new Promise(() => {}));
 

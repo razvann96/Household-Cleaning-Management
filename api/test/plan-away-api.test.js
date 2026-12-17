@@ -135,6 +135,8 @@ test("GET /plan/today reads the away period by each household's local day", asyn
   assert.deepEqual(ro.body.chores, []);
   assert.deepEqual(ro.body.later, []);
   assert.equal(ro.body.budget, 30);
+  // The home keeps ageing while the member is away: two chores due today, importance 2 (R3).
+  assert.deepEqual(ro.body.freshness, { percent: 50, level: "okay" });
 
   const ny = await getPlan(TRAVELER, HOME_NY);
   assert.equal(ny.status, 200);

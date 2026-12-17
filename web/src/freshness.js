@@ -1,4 +1,5 @@
 // Room and home freshness: a 0–100 % score from the chores' due states, weighted by importance.
+// api/src/freshness.js mirrors it for the today plan's home score: change both together (D223).
 
 const DUE_SCORES = { upcoming: 1, today: 0.5, overdue: 0 };
 

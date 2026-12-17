@@ -7,7 +7,7 @@ const householdPath = () => `/households/${useHouseholdStore().currentId}`;
 
 // Today's plan of the signed-in member; the API ranks and packs it (D80–D82).
 export const usePlanStore = defineStore("plan", () => {
-  const plan = ref(null); // { day, budget, used, left, chores, later }
+  const plan = ref(null); // { day, budget, used, left, chores, later, away?, freshness }
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null);
   const pending = ref([]); // IDs of the chores whose POST is running

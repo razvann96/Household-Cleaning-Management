@@ -11,7 +11,8 @@
     },
     "update": {
       "message": "Este disponibilă o versiune nouă",
-      "reload": "Reîncarcă"
+      "reload": "Reîncarcă",
+      "later": "Mai târziu"
     }
   }
 }

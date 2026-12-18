@@ -9,7 +9,7 @@ const { needRefresh, updateServiceWorker } = useRegisterSW();
 
 <template>
   <!-- Stays until the member acts; at the top, so it never covers Today's Undo snackbar.
-       Closed without a reload, the new version loads at the next visit. -->
+       Later closes it without a reload; the new version loads at the next visit. -->
   <v-snackbar
     v-model="needRefresh"
     timeout="-1"
@@ -18,6 +18,13 @@ const { needRefresh, updateServiceWorker } = useRegisterSW();
   >
     {{ t("install.update.message") }}
     <template #actions>
+      <v-btn
+        min-height="44"
+        data-testid="update-later"
+        @click="needRefresh = false"
+      >
+        {{ t("install.update.later") }}
+      </v-btn>
       <v-btn
         min-height="44"
         data-testid="update-reload"

@@ -47,6 +47,7 @@ before(async () => {
     await setDoc(doc(db, `${household}/completions/c1--2026-12-07`), {
       doneAt: new Date("2026-12-07T08:00:00Z"),
     });
+    await setDoc(doc(db, `${household}/rooms/r1`), { name: "Kitchen" });
     await setDoc(doc(db, `${household}/stats/2026-12`), { done: 1 });
     await setDoc(doc(db, `users/${MEMBER}`), { householdIds: [householdId] });
   });
@@ -104,5 +105,23 @@ test("firestore.rules deny a member every write and every other path", async () 
     `catalogRoomTypes/${householdId}`, // not seeded: other test files share the catalog
   ]) {
     await assertFails(getDoc(doc(db, path)));
+  }
+});
+
+// The same list as the rooms listener of web/src/householdListener.js (Rooms, Room, All chores).
+const rooms = (db) =>
+  getDocs(collection(db, "households", householdId, "rooms"));
+
+test("firestore.rules let a member get and list the rooms, deny them to others and deny a member every room write", async () => {
+  const member = dbOf(MEMBER);
+  const room = `households/${householdId}/rooms/r1`;
+
+  await assertSucceeds(getDoc(doc(member, room)));
+  const answer = await assertSucceeds(rooms(member));
+  assert.equal(answer.size, 1);
+  await assertFails(setDoc(doc(member, room), { name: "x" }));
+
+  for (const db of [dbOf(STRANGER), dbOf(null)]) {
+    await assertFails(rooms(db));
   }
 });

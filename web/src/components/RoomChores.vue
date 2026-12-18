@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
@@ -9,7 +9,7 @@ import { UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 
 // The chores section of the Room page: the list, Add chore, the add/edit dialog and the delete dialog.
-defineProps({
+const props = defineProps({
   room: { type: Object, required: true },
 });
 
@@ -20,6 +20,10 @@ const formOpen = ref(false);
 const selected = ref(null); // the chore being edited; null means add
 const deleteOpen = ref(false);
 const toDelete = ref(null); // kept after close, so the title stays during the leave transition
+const rows = new Map(); // chore id -> ChoreRow instance; a v-for ref array does not keep the order
+const setRow = (id, row) => (row ? rows.set(id, row) : rows.delete(id));
+const addButton = ref(null);
+let deletedIndex = -1;
 
 function openForm(chore = null) {
   selected.value = chore;
@@ -27,8 +31,23 @@ function openForm(chore = null) {
 }
 
 function openDelete(chore) {
+  deletedIndex = chores
+    .byRoom(props.room.id)
+    .findIndex((c) => c.id === chore.id);
   toDelete.value = chore;
   deleteOpen.value = true;
+}
+
+// The ⋮ that opened the dialog left with its row (KI-chore-delete-ui-1): next, else previous, else Add chore.
+async function focusAfterDelete() {
+  await nextTick();
+  const list = chores.byRoom(props.room.id);
+  const next = list[deletedIndex] ?? list[deletedIndex - 1];
+  if (next && rows.has(next.id)) {
+    rows.get(next.id).focusMenu();
+  } else {
+    addButton.value?.$el.focus();
+  }
 }
 
 // Push, not replace: Back returns to this room (R6).
@@ -43,6 +62,7 @@ function openHistory(chore) {
     <ChoreRow
       v-for="chore in chores.byRoom(room.id)"
       :key="chore.id"
+      :ref="(row) => setRow(chore.id, row)"
       :chore="chore"
       :timezone="chores.timezone"
       @edit="openForm(chore)"
@@ -52,6 +72,7 @@ function openHistory(chore) {
   </ul>
   <p v-else>{{ t("rooms.noChores") }}</p>
   <v-btn
+    ref="addButton"
     variant="tonal"
     min-height="44"
     class="mt-2"
@@ -65,5 +86,9 @@ function openHistory(chore) {
        the delete dialog stays when the last row goes. A chore save or delete never reloads the
        chores store, so this branch stays shown while a dialog is open. -->
   <ChoreFormDialog v-model="formOpen" :room="room" :chore="selected" />
-  <ChoreDeleteDialog v-model="deleteOpen" :chore="toDelete" />
+  <ChoreDeleteDialog
+    v-model="deleteOpen"
+    :chore="toDelete"
+    @deleted="focusAfterDelete"
+  />
 </template>

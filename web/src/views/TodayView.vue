@@ -6,11 +6,11 @@ import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import FreshnessLine from "@/components/FreshnessLine.vue";
 import LiveChip from "@/components/LiveChip.vue";
-import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
 import TodayAway from "@/components/TodayAway.vue";
 import TodayNotice from "@/components/TodayNotice.vue";
+import TodayPlanList from "@/components/TodayPlanList.vue";
 import { useLivePlan } from "@/liveUpdates.js";
 import { completionBody } from "@/planActions.js";
 import { useHouseholdStore } from "@/stores/household.js";
@@ -32,10 +32,8 @@ const roomOpen = ref(false);
 
 // "idle" counts as loading: the first render runs before onMounted calls load().
 const loading = computed(() => ["idle", "loading"].includes(plan.state));
-const chores = computed(() => plan.plan?.chores ?? []);
-const later = computed(() => plan.plan?.later ?? []);
 const empty = computed(
-  () => chores.value.length === 0 && later.value.length === 0,
+  () => !plan.plan?.chores?.length && !plan.plan?.later?.length,
 );
 
 onMounted(() => plan.load());
@@ -153,47 +151,11 @@ function onAction(chore, action) {
         @back="plan.load()"
       />
       <BaseState v-else-if="empty" type="empty" :message="t('today.empty')" />
-      <template v-else>
-        <p class="mb-4" data-testid="plan-summary">
-          {{
-            t("today.summary", {
-              left: plan.plan.left,
-              budget: plan.plan.budget,
-              used: plan.plan.used,
-            })
-          }}
-        </p>
-        <ul v-if="chores.length" class="plain-list">
-          <PlanRow
-            v-for="chore in chores"
-            :key="chore.id"
-            :chore="chore"
-            :pending="plan.isPending(chore.id)"
-            @done="onRecord(chore, 'done')"
-            @record="(action) => onAction(chore, action)"
-          />
-        </ul>
-        <p v-else>{{ t("today.noneFits") }}</p>
-        <v-expansion-panels v-if="later.length" class="mt-4">
-          <v-expansion-panel data-testid="later">
-            <v-expansion-panel-title>
-              {{ t("today.later", { n: later.length }) }}
-            </v-expansion-panel-title>
-            <v-expansion-panel-text>
-              <ul class="plain-list">
-                <PlanRow
-                  v-for="chore in later"
-                  :key="chore.id"
-                  :chore="chore"
-                  :pending="plan.isPending(chore.id)"
-                  @done="onRecord(chore, 'done')"
-                  @record="(action) => onAction(chore, action)"
-                />
-              </ul>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
-      </template>
+      <TodayPlanList
+        v-else
+        @done="(chore) => onRecord(chore, 'done')"
+        @record="onAction"
+      />
     </template>
     <!-- Outside the state branches: a refresh never unmounts them (R6). -->
     <PostponeDialog

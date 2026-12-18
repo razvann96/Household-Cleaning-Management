@@ -156,6 +156,33 @@ describe("AwayPeriodSettings", () => {
     ]);
   });
 
+  it("hides Saved and an earlier failure when a new Save stops at a field error", async () => {
+    patch.mockResolvedValue({ locale: "ro", away: PERIOD });
+    const wrapper = await mountSection();
+    const field = () => wrapper.get('[data-testid="away-range"]').text();
+
+    await pick(wrapper, PERIOD.from, PERIOD.to);
+    await save(wrapper);
+    expect(find(wrapper, "away-saved").exists()).toBe(true);
+
+    await pick(wrapper, "2026-12-20", "2027-03-20");
+    await save(wrapper);
+    expect(field()).toContain(text.errors.tooLong);
+    expect(find(wrapper, "away-saved").exists()).toBe(false);
+    expect(patch).toHaveBeenCalledTimes(1);
+
+    patch.mockRejectedValue(new ApiError(500, "Server down"));
+    await pick(wrapper, PERIOD.from, PERIOD.to);
+    await save(wrapper);
+    expect(find(wrapper, "away-failure").exists()).toBe(true);
+
+    await pick(wrapper, "2026-12-20", "2027-03-20");
+    await save(wrapper);
+    expect(field()).toContain(text.errors.tooLong);
+    expect(find(wrapper, "away-failure").exists()).toBe(false);
+    expect(patch).toHaveBeenCalledTimes(2);
+  });
+
   it("clears the period with one PATCH away: null and then shows no period", async () => {
     patch.mockResolvedValue({ locale: "ro" });
     const wrapper = await mountSection({ away: PERIOD });

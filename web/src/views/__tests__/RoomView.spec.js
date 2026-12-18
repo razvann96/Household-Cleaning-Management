@@ -1189,6 +1189,25 @@ describe("RoomView", () => {
       );
     });
 
+    it('cuts a long appliance name with "…", keeps it whole in the title and still opens the menu', async () => {
+      const name = "B".repeat(60);
+      mockApi({
+        rooms: [{ ...ROOM, appliances: [{ type: "oven", name }] }],
+        chores: [],
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      const chip = wrapper.get('[data-testid="appliance-oven"]');
+      expect(chip.attributes("title")).toBe(name);
+      expect(chip.get("span.text-truncate").text()).toBe(name);
+
+      await chip.trigger("click");
+      await flushPromises();
+      expect(inBody('[data-testid="rename-appliance"]').exists()).toBe(true);
+      expect(inBody('[data-testid="delete-appliance"]').exists()).toBe(true);
+    });
+
     it("deletes an appliance with its 2 chores after confirming: the chip and chores go, the type is offered again", async () => {
       const secondChore = {
         ...FRIDGE_CHORE,

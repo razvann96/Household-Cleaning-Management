@@ -144,8 +144,15 @@ const freshClass = (roomId) => {
             ]"
           >
             <v-card-title class="d-flex align-center ga-2">
-              <v-icon :icon="iconOf('room', room.type)" />
-              {{ room.name }}
+              <v-icon class="flex-shrink-0" :icon="iconOf('room', room.type)" />
+              <!-- A long name ends in "…"; hover shows it whole (R1). -->
+              <span
+                class="text-truncate"
+                :title="room.name"
+                data-testid="room-card-name"
+              >
+                {{ room.name }}
+              </span>
             </v-card-title>
             <v-card-subtitle>{{ typeLabel(room.type) }}</v-card-subtitle>
             <v-card-text>

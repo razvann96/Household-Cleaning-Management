@@ -140,6 +140,21 @@ describe("RoomsView", () => {
     expect(cards[1].classes()).not.toContain("need-today");
   });
 
+  it('cuts a long room name with "…" and keeps it whole in the title', async () => {
+    const name = "A".repeat(60);
+    mockApi([{ id: "a", name, type: "kitchen", appliances: [] }], []);
+
+    const wrapper = await mountView();
+    await flushPromises();
+
+    const title = wrapper.get(".v-card-title");
+    const span = title.get('[data-testid="room-card-name"]');
+    expect(span.classes()).toContain("text-truncate");
+    expect(span.attributes("title")).toBe(name);
+    expect(span.text()).toBe(name);
+    expect(title.find("svg path").attributes("d")).toBe(mdiSilverwareForkKnife);
+  });
+
   it('writes 20 appliances, chores and overdue chores with "de" in Romanian', async () => {
     const room = { id: "a", name: "Bucătărie", type: "kitchen" };
     mockApi(

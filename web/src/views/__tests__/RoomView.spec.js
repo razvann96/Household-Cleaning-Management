@@ -1103,6 +1103,34 @@ describe("RoomView", () => {
         );
       });
 
+      it("returns the focus to the opening row's menu after Cancel and after Escape", async () => {
+        const wrapper = await mountWithThree();
+        const openSecond = async () => {
+          await click(menuButtons(wrapper)[1]);
+          await click(inBody('[data-testid="delete-chore"]'));
+          expect(deleteDialogOpen(wrapper)).toBe(true);
+        };
+
+        await openSecond();
+        const cancel = wrapper
+          .findComponent(ChoreDeleteDialog)
+          .findAllComponents({ name: "VBtn" })
+          .find((button) => button.text() === en.rooms.delete.cancel);
+        await click(cancel);
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[1].element);
+
+        document.activeElement.blur();
+        expect(document.activeElement).toBe(document.body);
+        await openSecond();
+        // VOverlay listens on window while it is active.
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        await flushPromises();
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[1].element);
+        expect(del).not.toHaveBeenCalled();
+      });
+
       it("treats a 404 as deleted: the dialog closes, the row goes and the count drops", async () => {
         del.mockRejectedValue(new ApiError(404, "chore not found"));
         const wrapper = await mountWithThree();

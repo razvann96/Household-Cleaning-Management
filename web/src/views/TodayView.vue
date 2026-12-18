@@ -10,7 +10,7 @@ import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
 import TodayAway from "@/components/TodayAway.vue";
 import TodayNotice from "@/components/TodayNotice.vue";
-import { useLivePlan } from "@/livePlan.js";
+import { useLivePlan } from "@/liveUpdates.js";
 import { completionBody } from "@/planActions.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { usePlanStore } from "@/stores/plan.js";

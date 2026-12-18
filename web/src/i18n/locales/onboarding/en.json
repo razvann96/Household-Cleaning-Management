@@ -3,6 +3,8 @@
     "title": "Set up your home",
     "intro": "Choose the home that looks most like yours. Its rooms and chores are created for you, and you can change them later.",
     "rooms": "no rooms | {n} room | {n} rooms",
+    "empty": "No home templates are available yet.",
+    "emptyHint": "If someone already uses the app, ask them for an invite link to join their household.",
     "nameLabel": "Household name",
     "create": "Create household",
     "back": "Back to Rooms",

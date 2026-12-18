@@ -115,6 +115,13 @@ async function submit() {
       :message="t('onboarding.error.templates')"
       :reason="loadReason"
     />
+    <!-- No templates: no cards and no form; joining by invite is the other way in (R8). -->
+    <template v-else-if="templates.length === 0">
+      <BaseState type="empty" :message="t('onboarding.empty')" />
+      <p class="text-center" data-testid="onboarding-invite-hint">
+        {{ t("onboarding.emptyHint") }}
+      </p>
+    </template>
     <template v-else>
       <v-row>
         <v-col

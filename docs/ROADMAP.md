@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned, done or postponed.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–76 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–78 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -83,6 +83,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 75 | realtime-other-pages | Stage 10 · Live updates on Rooms, a Room page and All chores (the follow-up of realtime-today): the rules also let members read the household's room documents (D225); `watchHousehold` gains `rooms: true` (chores and rooms listeners); `livePlan.js` becomes `liveUpdates.js` with one generic `useLiveHousehold`, `useLivePlan` and `useLiveLists` (D226); silent `refresh()` in the rooms and chores stores; the shared `LiveChip` on all four live pages; a room deleted elsewhere shows "not found", All chores keeps its URL sort and filters | done | https://github.com/razvann96/Household-Cleaning-Management/pull/74 |
 | 76 | ui-known-issue-fixes | Stage 10 · Three web known-issue fixes: one picked day in Settings › Away saves as a one-day period, with a RO / EN hint (KI-vacation-mode-ui-2); `/rooms` and `/rooms/:roomId` nested under one parent route, so Rooms is the current navigation item on a Room page (KI-rooms-chores-views-1, D227); after a chore delete the focus moves to the next or previous row's ⋮, else Add chore (KI-chore-delete-ui-1, D228); no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/75 |
 | 77 | known-issue-cleanup | Stage 10 · Five web known-issue fixes: long room and appliance names end in "…" with the full name as `title` (KI-ui-ux-polish-1, KI-appliances-crud-ui-1); Settings › Away hides an earlier "Saved." or failure on Save (KI-vacation-mode-ui-1); focus back on the opener's ⋮ after a cancelled chore delete (KI-ui-known-issue-fixes-1, D229); a "Later" action on the update snackbar and `/__/` in the worker's navigation-fallback denylist (KI-pwa-install-3, TD-pwa-install-F1, TD-pwa-install-F2); an empty state with an invite hint on Onboarding without templates (KI-onboarding-ui-1); no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/76 |
+| 78 | view-splits | Stage 10 · Split two pages back under VUE-1 (follow-ups `room-view-split` and `today-header-component`, the latter replaced by the plan list): the Room page's appliance section into `RoomAppliances.vue` (`RoomView.vue` 220 → 169 lines) and Today's loaded plan into `TodayPlanList.vue` (`TodayView.vue` 213 → 175); no visible change, the dialogs stay in the views (D230) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/77 |
 
 ## Follow-ups
 
@@ -102,8 +103,6 @@ Items found while working on other tasks, not yet scheduled.
 | chores-history-link | A History link for each chore on the All chores page, which has no row menu | `history-filters-ui` |
 | today-notice-household-check | Skip the Undo and photo-upload errors of Today's snackbar (`TodayNotice`) when the household changed during the request, as Done already does (TD-removed-member-redirect-F4, KI-removed-member-redirect-1) | `removed-member-redirect` |
 | history-live | Live History: the same listen-then-refetch, with a "New entries" button or a first-page refetch (History is paged) | `realtime-other-pages` |
-| room-view-split | Move the Room page's appliance chips and their menu into a component, so `RoomView.vue` (220 lines since known-issue-cleanup) is back under VUE-1 (TD-realtime-other-pages-1) | `realtime-other-pages` |
-| today-header-component | Split Today's loaded-branch header (Room button; the live chip is `LiveChip.vue` since `realtime-other-pages`) into a component, only if still wanted: `TodayView.vue` is 213 lines since `realtime-other-pages` (TD-freshness-elsewhere-1) | `realtime-today` |
 | room-chores-sort | The same sort builder on the Room page, without the room criterion; could reuse `ChoreFilters.vue` without the room select | `chores-multi-sort` |
 | onboarding-exclusions | `POST /api/households` accepts unticked rooms, appliances and chores (needed before `onboarding-tick-list`) | `households-write-api`, `onboarding-ui` |
 | onboarding-tick-list | Untick rooms, appliances and chores on the onboarding page (`v-treeview`), sent with the create; the rest of roadmap item 22 | `onboarding-ui` |
@@ -115,7 +114,7 @@ Items found while working on other tasks, not yet scheduled.
 | chore-form-action | An Action select (None and the catalog actions) in the chore form's More options; a new chore has no action until then, an edit keeps the stored one | `chore-form-more-options` |
 | today-past-days | Record a completion on Today for any of the last 7 days (the API's limit), not only yesterday | `today-more-states` |
 | validation-on-blur | Run each form's client checks when a field loses focus, not only on Save | `validation-messages` |
-| member-preferences-form | Extract the preferences form from `SettingsView.vue` (263 lines) into `MemberPreferencesForm.vue` (TD-member-settings-ui-F1) | `member-settings-ui` |
+| member-preferences-form | Extract the preferences form from `SettingsView.vue` (283 lines; the last view over VUE-1 since view-splits) into `MemberPreferencesForm.vue` (TD-member-settings-ui-F1) | `member-settings-ui` |
 | room-page-checkoff | The same whole-room check-off from the Room page (only if wanted) | `today-room-checkoff` |
 | recovery-mode | Spread a large backlog realistically over several days instead of one day's plan | `daily-plan-api` (`docs/PRODUCT_BRIEF.md`, v2) |
 | adaptive-frequencies | Frequency suggestions from the real intervals and skips, applied only after confirmation; a minimum hygiene threshold | `docs/PRODUCT_BRIEF.md` (v2) |

@@ -5,6 +5,7 @@ import { failureMessage, reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import FreshnessLine from "@/components/FreshnessLine.vue";
+import LiveChip from "@/components/LiveChip.vue";
 import PlanRow from "@/components/PlanRow.vue";
 import PostponeDialog from "@/components/PostponeDialog.vue";
 import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
@@ -106,17 +107,7 @@ function onAction(chore, action) {
       </v-btn>
     </template>
     <template v-else>
-      <!-- Text only, no touch target: it says whether other sessions' changes arrive (R8). -->
-      <v-chip
-        v-if="liveStatus !== 'off'"
-        size="small"
-        variant="tonal"
-        :color="liveStatus === 'live' ? 'success' : 'warning'"
-        class="mb-4 mr-2"
-        data-testid="live-chip"
-      >
-        {{ t(liveStatus === "live" ? "today.live.on" : "today.live.paused") }}
-      </v-chip>
+      <LiveChip :status="liveStatus" class="mb-4 mr-2" />
       <v-btn
         variant="tonal"
         min-height="44"

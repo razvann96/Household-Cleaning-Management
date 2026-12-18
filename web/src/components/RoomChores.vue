@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
@@ -24,6 +24,7 @@ const rows = new Map(); // chore id -> ChoreRow instance; a v-for ref array does
 const setRow = (id, row) => (row ? rows.set(id, row) : rows.delete(id));
 const addButton = ref(null);
 let deletedIndex = -1;
+let openerId = null; // the chore whose ⋮ opened the delete dialog
 
 function openForm(chore = null) {
   selected.value = chore;
@@ -34,9 +35,20 @@ function openDelete(chore) {
   deletedIndex = chores
     .byRoom(props.room.id)
     .findIndex((c) => c.id === chore.id);
+  openerId = chore.id;
   toDelete.value = chore;
   deleteOpen.value = true;
 }
+
+// Cancel, Escape or an outside click: the ⋮ that opened the dialog is still there (R4).
+// After a delete its row is gone, so focusAfterDelete moves the focus instead (R5).
+watch(deleteOpen, async (open) => {
+  if (open) {
+    return;
+  }
+  await nextTick();
+  rows.get(openerId)?.focusMenu();
+});
 
 // The ⋮ that opened the dialog left with its row (KI-chore-delete-ui-1): next, else previous, else Add chore.
 async function focusAfterDelete() {

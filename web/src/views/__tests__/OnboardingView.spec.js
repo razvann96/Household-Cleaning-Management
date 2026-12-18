@@ -6,6 +6,7 @@ import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/onboarding/en.json";
+import ro from "@/i18n/locales/onboarding/ro.json";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useHouseholdStore } from "@/stores/household.js";
@@ -27,8 +28,12 @@ const TEMPLATES = [
   { id: "studio", roomTypes: rooms(4) },
 ];
 
-async function mountView({ householdIds = [] } = {}) {
-  get.mockResolvedValue(TEMPLATES);
+async function mountView({
+  householdIds = [],
+  templates = TEMPLATES,
+  locale = "en",
+} = {}) {
+  get.mockResolvedValue(templates);
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push("/onboarding");
   await router.isReady();
@@ -36,7 +41,7 @@ async function mountView({ householdIds = [] } = {}) {
   useHouseholdStore(pinia).householdIds = householdIds;
   const wrapper = mount(OnboardingView, {
     global: {
-      plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
+      plugins: [createAppI18n(locale), createAppVuetify(), router, pinia],
     },
   });
   await flushPromises();
@@ -75,6 +80,26 @@ describe("OnboardingView", () => {
       "7 rooms",
       "11 rooms",
     ]);
+  });
+
+  it("shows an empty state with the invite hint, and no cards or form, without templates", async () => {
+    for (const [locale, texts] of [
+      ["en", en],
+      ["ro", ro],
+    ]) {
+      const { wrapper } = await mountView({ templates: [], locale });
+
+      expect(wrapper.get('[role="status"]').text()).toBe(
+        texts.onboarding.empty,
+      );
+      expect(wrapper.get('[data-testid="onboarding-invite-hint"]').text()).toBe(
+        texts.onboarding.emptyHint,
+      );
+      expect(wrapper.find('[data-testid^="template-"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="household-name"]').exists()).toBe(
+        false,
+      );
+    }
   });
 
   it("shows the name message next to the field for a blank name or an API name error, and sends nothing blank", async () => {

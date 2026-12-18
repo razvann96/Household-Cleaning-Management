@@ -37,4 +37,26 @@ describe("UpdateSnackbar", () => {
     expect(updateServiceWorker).toHaveBeenCalledTimes(1);
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
   });
+
+  it("closes without a reload on Later", async () => {
+    const updateServiceWorker = vi.fn();
+    const needRefresh = ref(true);
+    vi.mocked(useRegisterSW).mockReturnValueOnce({
+      needRefresh,
+      offlineReady: ref(false),
+      updateServiceWorker,
+    });
+    mount(UpdateSnackbar, {
+      attachTo: document.body,
+      global: { plugins: [createAppI18n("en"), createAppVuetify()] },
+    });
+    await flushPromises();
+
+    const later = inBody('[data-testid="update-later"]');
+    expect(later.text()).toBe(en.install.update.later);
+    await later.trigger("click");
+
+    expect(needRefresh.value).toBe(false);
+    expect(updateServiceWorker).not.toHaveBeenCalled();
+  });
 });

@@ -3,6 +3,8 @@
     "title": "Configurează-ți locuința",
     "intro": "Alege locuința care seamănă cel mai mult cu a ta. Camerele și treburile ei sunt create pentru tine și le poți schimba mai târziu.",
     "rooms": "nicio cameră | {n} cameră | {n} camere | {n} de camere",
+    "empty": "Încă nu sunt disponibile modele de locuință.",
+    "emptyHint": "Dacă cineva folosește deja aplicația, cere-i un link de invitație ca să te alături gospodăriei lui.",
     "nameLabel": "Numele locuinței",
     "create": "Creează locuința",
     "back": "Înapoi la Camere",

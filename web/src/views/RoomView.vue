@@ -139,10 +139,11 @@ function openDelete(appliance) {
             <v-chip
               v-bind="menu"
               class="appliance-chip"
+              :title="label(appliance)"
               :prepend-icon="iconOf('appliance', appliance.type)"
               :data-testid="`appliance-${appliance.type}`"
             >
-              {{ label(appliance) }}
+              <span class="text-truncate">{{ label(appliance) }}</span>
             </v-chip>
           </template>
           <v-list>
@@ -210,5 +211,10 @@ function openDelete(appliance) {
 <style scoped>
 .appliance-chip {
   min-height: 44px; /* touch target (VUE-6) */
+  max-width: 100%; /* a long name is cut with "…" inside the page width (R2) */
+}
+/* Vuetify's content box is an inline-flex item; it must shrink for the span to truncate. */
+.appliance-chip :deep(.v-chip__content) {
+  min-width: 0;
 }
 </style>

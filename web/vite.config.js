@@ -38,8 +38,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"], // the app shell only
-        // API calls are never cached (no runtimeCaching) and never answered with index.html.
-        navigateFallbackDenylist: [/^\/api\//],
+        // API calls are never cached (no runtimeCaching) and never answered with index.html;
+        // neither are Firebase Hosting's reserved /__/ paths (sign-in handler, init.json).
+        navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
         // public/push-sw.js is copied as is, not bundled: the push and notificationclick handlers (R9, R10).
         importScripts: ["push-sw.js"],
       },

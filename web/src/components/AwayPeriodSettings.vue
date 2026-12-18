@@ -86,6 +86,9 @@ function save() {
   if (pending.value) {
     return;
   }
+  // An earlier result never shows next to a new field error (KI-vacation-mode-ui-1).
+  saved.value = false;
+  failure.value = null;
   error.value = checkRange(range.value, todayIn("UTC"));
   if (!error.value) {
     send(rangeBody(range.value), "away.settings.saveError");

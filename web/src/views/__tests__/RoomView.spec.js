@@ -1103,6 +1103,34 @@ describe("RoomView", () => {
         );
       });
 
+      it("returns the focus to the opening row's menu after Cancel and after Escape", async () => {
+        const wrapper = await mountWithThree();
+        const openSecond = async () => {
+          await click(menuButtons(wrapper)[1]);
+          await click(inBody('[data-testid="delete-chore"]'));
+          expect(deleteDialogOpen(wrapper)).toBe(true);
+        };
+
+        await openSecond();
+        const cancel = wrapper
+          .findComponent(ChoreDeleteDialog)
+          .findAllComponents({ name: "VBtn" })
+          .find((button) => button.text() === en.rooms.delete.cancel);
+        await click(cancel);
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[1].element);
+
+        document.activeElement.blur();
+        expect(document.activeElement).toBe(document.body);
+        await openSecond();
+        // VOverlay listens on window while it is active.
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        await flushPromises();
+        expect(deleteDialogOpen(wrapper)).toBe(false);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[1].element);
+        expect(del).not.toHaveBeenCalled();
+      });
+
       it("treats a 404 as deleted: the dialog closes, the row goes and the count drops", async () => {
         del.mockRejectedValue(new ApiError(404, "chore not found"));
         const wrapper = await mountWithThree();
@@ -1187,6 +1215,25 @@ describe("RoomView", () => {
       expect(inBody('[data-testid="delete-appliance"]').text()).toBe(
         en.rooms.actions.delete,
       );
+    });
+
+    it('cuts a long appliance name with "…", keeps it whole in the title and still opens the menu', async () => {
+      const name = "B".repeat(60);
+      mockApi({
+        rooms: [{ ...ROOM, appliances: [{ type: "oven", name }] }],
+        chores: [],
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      const chip = wrapper.get('[data-testid="appliance-oven"]');
+      expect(chip.attributes("title")).toBe(name);
+      expect(chip.get("span.text-truncate").text()).toBe(name);
+
+      await chip.trigger("click");
+      await flushPromises();
+      expect(inBody('[data-testid="rename-appliance"]').exists()).toBe(true);
+      expect(inBody('[data-testid="delete-appliance"]').exists()).toBe(true);
     });
 
     it("deletes an appliance with its 2 chores after confirming: the chip and chores go, the type is offered again", async () => {

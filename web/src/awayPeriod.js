@@ -23,7 +23,7 @@ export const spanDays = (from, to) =>
   1;
 
 // First and last of the sorted day keys: the model may hold every day of the range, or a later end
-// clicked first, and keeps working if Vuetify changes either.
+// clicked first, and keeps working if Vuetify changes either. One Date (one click) gives from = to.
 function endsOf(dates) {
   const days = dates.map(toDayKey).sort();
   return { from: days[0], to: days.at(-1) };
@@ -32,7 +32,7 @@ function endsOf(dates) {
 // The API's checks, with its UTC day (D135), so the web refuses exactly what the API refuses (VUE-7).
 // An error key under away.settings.errors, or null.
 export function checkRange(dates, utcToday) {
-  if (!Array.isArray(dates) || dates.length < 2) {
+  if (!Array.isArray(dates) || dates.length === 0) {
     return "away.settings.errors.incomplete";
   }
   const { from, to } = endsOf(dates);

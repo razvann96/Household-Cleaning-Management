@@ -123,6 +123,7 @@ describe("App shell", () => {
 
   it.each([
     ["/rooms", roNav.nav.rooms],
+    ["/rooms/a", roNav.nav.rooms],
     ["/chores", roNav.nav.chores],
   ])(
     "on %s marks only that page's link, and gives every link an icon and a label",
@@ -141,6 +142,17 @@ describe("App shell", () => {
       }
     },
   );
+
+  it("marks only Rooms in the bottom navigation on a Room page", async () => {
+    get.mockRejectedValue(new Error("Network request failed"));
+    const wrapper = await mountApp("/rooms/a", 360);
+
+    const current = navLinks(wrapper, "bottom-nav").filter(
+      (l) => l.attributes("aria-current") === "page",
+    );
+    expect(current).toHaveLength(1);
+    expect(current[0].text()).toBe(roNav.nav.rooms);
+  });
 
   it.each([
     ["/", roPages.pages.today.title],

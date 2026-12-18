@@ -10,6 +10,7 @@
         "ended": "Încheiată"
       },
       "label": "Perioada de absență",
+      "rangeHint": "Un clic alege o singură zi; două clicuri aleg prima și ultima zi.",
       "save": "Salvează",
       "saved": "Salvat.",
       "clear": "Șterge perioada",

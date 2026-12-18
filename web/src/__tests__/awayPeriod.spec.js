@@ -21,10 +21,11 @@ describe("awayPeriod", () => {
     );
   });
 
-  it("checks a range with the API's rules: complete, at most 90 days, not ended, at most 365 days ahead", () => {
+  it("checks a range with the API's rules: not empty, at most 90 days, not ended, at most 365 days ahead", () => {
     const err = (key) => `away.settings.errors.${key}`;
 
-    expect(checkRange([toDate(TODAY)], TODAY)).toBe(err("incomplete"));
+    expect(checkRange([], TODAY)).toBe(err("incomplete"));
+    expect(checkRange([toDate(TODAY)], TODAY)).toBeNull();
     expect(checkRange(dates(TODAY, addDays(TODAY, 89)), TODAY)).toBeNull();
     expect(checkRange(dates(TODAY, addDays(TODAY, 90)), TODAY)).toBe(
       err("tooLong"),
@@ -46,6 +47,12 @@ describe("awayPeriod", () => {
 
     expect(rangeBody(range)).toEqual({
       away: { from: "2026-12-12", to: "2026-12-14" },
+    });
+  });
+
+  it("sends one picked day as a period that starts and ends on that day", () => {
+    expect(rangeBody([toDate("2026-12-12")])).toEqual({
+      away: { from: "2026-12-12", to: "2026-12-12" },
     });
   });
 

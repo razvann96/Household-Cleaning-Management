@@ -11,16 +11,21 @@ export const routes = [
     meta: { requiresAuth: true },
   },
   {
+    // One parent, so the Rooms link is active on a Room page too (KI-rooms-chores-views-1).
     path: "/rooms",
-    name: "rooms",
-    component: () => import("../views/RoomsView.vue"),
     meta: { requiresAuth: true },
-  },
-  {
-    path: "/rooms/:roomId",
-    name: "room",
-    component: () => import("../views/RoomView.vue"),
-    meta: { requiresAuth: true },
+    children: [
+      {
+        path: "",
+        name: "rooms",
+        component: () => import("../views/RoomsView.vue"),
+      },
+      {
+        path: ":roomId",
+        name: "room",
+        component: () => import("../views/RoomView.vue"),
+      },
+    ],
   },
   {
     path: "/chores",

@@ -24,6 +24,10 @@ function openMenu() {
   menuOpen.value = true;
 }
 
+// The ⋮ button carries the menu's own activator ref, so the focus goes through the menu (RoomChores).
+const actionsMenu = ref(null);
+defineExpose({ focusMenu: () => actionsMenu.value?.activatorEl?.focus() });
+
 // The text carries the meaning; the colour only supports it.
 const DUE_COLORS = { overdue: "error", today: "warning", upcoming: undefined };
 const LEVEL_KEYS = { 1: "Low", 2: "Normal", 3: "High" };
@@ -116,7 +120,7 @@ const meta = computed(() =>
         {{ t(`rooms.due.${chore.due}`) }}
       </v-chip>
       <v-spacer />
-      <v-menu v-if="!overview" v-model="menuOpen">
+      <v-menu v-if="!overview" ref="actionsMenu" v-model="menuOpen">
         <template #activator="{ props: menu }">
           <v-btn
             v-bind="menu"

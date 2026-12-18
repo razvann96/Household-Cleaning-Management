@@ -119,6 +119,8 @@ function clear() {
       v-model="range"
       multiple="range"
       :label="t('away.settings.label')"
+      :hint="t('away.settings.rangeHint')"
+      persistent-hint
       :error-messages="error ? [t(error)] : []"
       data-testid="away-range"
       @update:model-value="error = null"

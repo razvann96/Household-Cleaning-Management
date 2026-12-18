@@ -1024,6 +1024,10 @@ describe("RoomView", () => {
         return wrapper;
       }
 
+      // Cancel and a failed delete leave the focus to the ⋮ menu: no deleted event (R6).
+      const deleted = (wrapper) =>
+        wrapper.findComponent(ChoreDeleteDialog).emitted("deleted");
+
       async function confirmDelete(wrapper) {
         await openMenu(wrapper, "delete");
         await click(inBody('[data-testid="confirm-chore-delete"]'));
@@ -1046,6 +1050,7 @@ describe("RoomView", () => {
         await click(cancel);
         expect(deleteDialogOpen(wrapper)).toBe(false);
         expect(del).not.toHaveBeenCalled();
+        expect(deleted(wrapper)).toBeUndefined();
 
         await confirmDelete(wrapper);
 
@@ -1056,6 +1061,46 @@ describe("RoomView", () => {
         expect(useRoomsStore().roomById("a").choreCount).toBe(2);
         // The first load's three requests (rooms, chores, household): no reload after the delete.
         expect(get).toHaveBeenCalledTimes(3);
+      });
+
+      // The focus moves to the next row's ⋮, else the previous one, else Add chore (R5).
+      const menuButtons = (wrapper) =>
+        wrapper.findAll('[data-testid="chore-actions"]');
+
+      async function deleteRow(wrapper, n) {
+        await click(menuButtons(wrapper)[n]);
+        await click(inBody('[data-testid="delete-chore"]'));
+        await click(inBody('[data-testid="confirm-chore-delete"]'));
+      }
+
+      it("moves the focus to the next row's menu after a delete, or to the previous one after the last", async () => {
+        del.mockResolvedValue(null);
+        const wrapper = await mountWithThree();
+
+        await deleteRow(wrapper, 1);
+        expect(menuButtons(wrapper)).toHaveLength(2);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[1].element);
+        expect(menuButtons(wrapper)[1].attributes("aria-label")).toContain(
+          "Mop the floor",
+        );
+
+        await deleteRow(wrapper, 1);
+        expect(menuButtons(wrapper)).toHaveLength(1);
+        expect(document.activeElement).toBe(menuButtons(wrapper)[0].element);
+      });
+
+      it("moves the focus to Add chore after the only chore is deleted", async () => {
+        del.mockResolvedValue(null);
+        mockApi();
+        const wrapper = await mountView("a");
+        await flushPromises();
+
+        await deleteRow(wrapper, 0);
+
+        expect(menuButtons(wrapper)).toHaveLength(0);
+        expect(document.activeElement).toBe(
+          wrapper.get('[data-testid="add-chore"]').element,
+        );
       });
 
       it("treats a 404 as deleted: the dialog closes, the row goes and the count drops", async () => {
@@ -1083,6 +1128,7 @@ describe("RoomView", () => {
           en.rooms.chore.delete.error,
         );
         expect(wrapper.findAll("li")).toHaveLength(3);
+        expect(deleted(wrapper)).toBeUndefined();
         expect(useChoresStore().chores).toHaveLength(3);
         expect(useRoomsStore().roomById("a").choreCount).toBe(3);
       });

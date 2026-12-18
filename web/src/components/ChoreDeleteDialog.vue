@@ -9,7 +9,7 @@ const props = defineProps({
   modelValue: { type: Boolean, required: true },
   chore: { type: Object, default: null }, // null until a Delete is chosen
 });
-const emit = defineEmits(["update:modelValue"]);
+const emit = defineEmits(["update:modelValue", "deleted"]);
 
 const { t } = useI18n();
 const chores = useChoresStore();
@@ -41,7 +41,9 @@ async function confirm() {
   message.value = null;
   try {
     await chores.remove(props.chore.id);
+    // Closed first: the parent moves the focus once the dialog is inactive, so its focus trap lets go.
     close();
+    emit("deleted");
   } catch (error) {
     message.value = failureMessage("rooms.chore.delete.error", error);
   } finally {

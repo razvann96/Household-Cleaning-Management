@@ -8,14 +8,18 @@ import BaseState from "@/components/BaseState.vue";
 import ChoreFilters from "@/components/ChoreFilters.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
 import ChoreSortBuilder from "@/components/ChoreSortBuilder.vue";
+import LiveChip from "@/components/LiveChip.vue";
 import { filterChores, parseFilters, withFilters } from "@/choreFilters.js";
 import { formatSort, parseSort, sortChores } from "@/choreSort.js";
+import { useLiveLists } from "@/liveUpdates.js";
 import { useChoresStore } from "@/stores/chores.js";
 
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const chores = useChoresStore();
+// A refetch replaces only the list: the sort and the filters stay in the URL (R6).
+const { status: liveStatus } = useLiveLists(() => chores.state === "loaded");
 
 // The URL is the only copy of the sort and the filters, so reload, back and forward keep them
 // without a watcher (R7 of chores-multi-sort, R5).
@@ -46,6 +50,8 @@ onMounted(() => chores.load());
 
 <template>
   <BasePage :title="t('pages.chores.title')">
+    <!-- Outside the state branches: with no chores and with no match too. -->
+    <LiveChip :status="liveStatus" class="mb-4 mr-2" />
     <BaseState v-if="loading" type="loading" />
     <template v-else-if="chores.state === 'error'">
       <BaseState

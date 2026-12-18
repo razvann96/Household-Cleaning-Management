@@ -6,9 +6,11 @@ import { reasonOfStatus } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import HomeFreshness from "@/components/HomeFreshness.vue";
+import LiveChip from "@/components/LiveChip.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import { freshnessOf } from "@/freshness.js";
 import { iconOf, UI_ICONS } from "@/icons.js";
+import { useLiveLists } from "@/liveUpdates.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -17,6 +19,7 @@ const router = useRouter();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
 const formOpen = ref(false);
+const { status: liveStatus } = useLiveLists(() => rooms.state === "loaded");
 
 // "idle" counts as loading: the first render runs before onMounted calls load().
 const loading = computed(() => ["idle", "loading"].includes(rooms.state));
@@ -87,6 +90,8 @@ const freshClass = (roomId) => {
 
 <template>
   <BasePage :title="t('pages.rooms.title')">
+    <!-- Outside the state branches: with no rooms too (R4). -->
+    <LiveChip :status="liveStatus" class="mb-4 mr-2" />
     <!-- Also with no rooms: the empty household gets its first one here (R2). -->
     <v-btn
       v-if="rooms.state === 'loaded'"

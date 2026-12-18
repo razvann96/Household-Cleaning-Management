@@ -85,4 +85,27 @@ describe("watchHousehold", () => {
     listeners[3].error(denied);
     expect(callbacks.onError).toHaveBeenCalledExactlyOnceWith(denied);
   });
+
+  it("with rooms, listens to the chores and to all the rooms, and refetches once per burst after the first snapshots", () => {
+    watchHousehold({ householdId: "h1", rooms: true, ...callbacks });
+    const [choreList, rooms] = listeners;
+
+    expect(listeners.map(({ target }) => target)).toEqual([
+      { db: "db", path: "households/h1/chores" },
+      { db: "db", path: "households/h1/rooms" },
+    ]);
+
+    rooms.next();
+    expect(callbacks.onReady).not.toHaveBeenCalled();
+    choreList.next();
+    expect(callbacks.onReady).toHaveBeenCalledOnce();
+
+    rooms.next();
+    vi.advanceTimersByTime(500);
+    choreList.next();
+    vi.advanceTimersByTime(999);
+    expect(callbacks.onChange).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(callbacks.onChange).toHaveBeenCalledOnce();
+  });
 });

@@ -13,8 +13,11 @@ import { ApiError, get, post } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/rooms/en.json";
+import enToday from "@/i18n/locales/today/en.json";
+import { watchHousehold } from "@/householdListener.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useAuthStore } from "@/stores/auth.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 import RoomsView from "../RoomsView.vue";
@@ -26,6 +29,9 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   patch: vi.fn(),
   del: vi.fn(),
 }));
+// No real Firestore (TEST-5): the tests call the listener callbacks themselves.
+vi.mock("@/householdListener.js");
+const stop = vi.fn();
 
 // The dialog is teleported to <body>, outside the wrapper.
 const inBody = (selector) =>
@@ -70,6 +76,7 @@ async function mountView(locale = "en") {
   await router.isReady();
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
+  useAuthStore(pinia).user = { uid: "u1" };
   return mount(RoomsView, {
     attachTo: document.body,
     global: {
@@ -81,6 +88,7 @@ async function mountView(locale = "en") {
 describe("RoomsView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    watchHousehold.mockReturnValue(stop); // resetAllMocks cleared it
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -331,5 +339,81 @@ describe("RoomsView", () => {
     expect(document.body.textContent).toContain(en.rooms.form.error.save);
     expect(useRoomsStore().rooms).toEqual(ROOMS);
     expect(wrapper.vm.$router.currentRoute.value.path).toBe("/rooms");
+  });
+
+  describe("live updates", () => {
+    const chipText = (wrapper) =>
+      wrapper.find('[data-testid="live-chip"]').exists()
+        ? wrapper.get('[data-testid="live-chip"]').text()
+        : null;
+
+    it("listens to the household's chores and rooms once loaded, shows a new room without the loading state, and stops on an error", async () => {
+      mockApi(ROOMS);
+      const wrapper = await mountView();
+      await flushPromises();
+
+      expect(watchHousehold).toHaveBeenCalledOnce();
+      const listener = watchHousehold.mock.calls[0][0];
+      expect(listener).toMatchObject({ householdId: "h1", rooms: true });
+      expect(chipText(wrapper)).toBeNull();
+      listener.onReady();
+      await flushPromises();
+      expect(chipText(wrapper)).toBe(enToday.today.live.on);
+
+      const PANTRY = {
+        id: "p",
+        name: "Pantry",
+        type: "kitchen",
+        appliances: [],
+      };
+      mockApi([...ROOMS, PANTRY]);
+      const refreshing = listener.onChange();
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find(".v-progress-circular").exists()).toBe(false);
+      await refreshing;
+      await flushPromises();
+      expect(wrapper.findAll("a").map((card) => card.text())).toEqual([
+        expect.stringContaining("Cooking corner"),
+        expect.stringContaining("Wash room"),
+        expect.stringContaining("Pantry"),
+      ]);
+      expect(watchHousehold).toHaveBeenCalledOnce(); // a refresh keeps the listeners
+
+      listener.onError(new Error("permission-denied"));
+      await flushPromises();
+      expect(chipText(wrapper)).toBe(enToday.today.live.paused);
+      expect(stop).toHaveBeenCalledOnce();
+    });
+
+    it("stops listening on unmount", async () => {
+      mockApi(ROOMS);
+      const wrapper = await mountView();
+      await flushPromises();
+      expect(stop).not.toHaveBeenCalled();
+
+      wrapper.unmount();
+
+      expect(stop).toHaveBeenCalledOnce();
+    });
+
+    it("stops on a household switch and listens to the new household after its load", async () => {
+      mockApi(ROOMS);
+      await mountView();
+      await flushPromises();
+      const rooms = useRoomsStore();
+
+      rooms.reset(); // as HouseholdSwitcher does
+      await flushPromises();
+      expect(stop).toHaveBeenCalledOnce();
+
+      get.mockResolvedValue(ROOMS);
+      useHouseholdStore().householdIds = ["h2"];
+      await rooms.load();
+      await flushPromises();
+
+      expect(get).toHaveBeenLastCalledWith("/households/h2/rooms");
+      expect(watchHousehold).toHaveBeenCalledTimes(2);
+      expect(watchHousehold.mock.lastCall[0].householdId).toBe("h2");
+    });
   });
 });

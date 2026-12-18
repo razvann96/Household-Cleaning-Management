@@ -26,6 +26,8 @@ vi.mock("firebase/auth", () => ({
   signOut: vi.fn(),
 }));
 vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));
+// The pages it reaches start live listeners: no real Firestore (TEST-5).
+vi.mock("@/householdListener.js");
 vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),

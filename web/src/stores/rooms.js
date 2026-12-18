@@ -12,6 +12,8 @@ export const useRoomsStore = defineStore("rooms", () => {
   // "idle" until the first load starts, so a page can show loading before it calls load().
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null); // the ApiError status; null for any other failure
+  // Only the newest request writes: load() and reset() bump it, so an older refresh() never lands.
+  let latest = 0;
 
   function fail(status) {
     state.value = "error";
@@ -19,6 +21,7 @@ export const useRoomsStore = defineStore("rooms", () => {
   }
 
   async function load() {
+    latest += 1;
     const householdId = useHouseholdStore().currentId;
     if (!householdId) {
       return fail(null);
@@ -30,6 +33,24 @@ export const useRoomsStore = defineStore("rooms", () => {
       state.value = "loaded";
     } catch (error) {
       fail(error instanceof ApiError ? error.status : null);
+    }
+  }
+
+  // After a change elsewhere (the live listeners): never "loading", never rejects; a failure keeps
+  // the list (KI-realtime-today-2). Only the newest request of a still-loaded store writes.
+  async function refresh() {
+    const householdId = useHouseholdStore().currentId;
+    if (state.value !== "loaded" || !householdId) {
+      return; // nothing loaded to keep in step (on Rooms, the chores may have failed)
+    }
+    const request = ++latest;
+    try {
+      const answer = await get(`/households/${householdId}/rooms`);
+      if (request === latest) {
+        rooms.value = answer;
+      }
+    } catch {
+      // the list on screen stays; the next visit loads again
     }
   }
 
@@ -106,6 +127,7 @@ export const useRoomsStore = defineStore("rooms", () => {
 
   // After a household switch: the previous household's rooms never show (R8).
   function reset() {
+    latest += 1;
     rooms.value = [];
     state.value = "idle";
     errorStatus.value = null;
@@ -116,6 +138,7 @@ export const useRoomsStore = defineStore("rooms", () => {
     state,
     errorStatus,
     load,
+    refresh,
     roomById,
     countChores,
     create,

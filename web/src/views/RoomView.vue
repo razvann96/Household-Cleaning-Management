@@ -1,4 +1,5 @@
 <script setup>
+// TODO(TD-realtime-other-pages-1): past VUE-1's 200 lines; the appliance chips move to a component.
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -9,12 +10,14 @@ import ApplianceFormDialog from "@/components/ApplianceFormDialog.vue";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import FreshnessLine from "@/components/FreshnessLine.vue";
+import LiveChip from "@/components/LiveChip.vue";
 import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { freshnessOf } from "@/freshness.js";
 import { iconOf, UI_ICONS } from "@/icons.js";
+import { useLiveLists } from "@/liveUpdates.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
@@ -22,6 +25,9 @@ const route = useRoute();
 const { t, te } = useI18n();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
+const { status: liveStatus } = useLiveLists(
+  () => rooms.state === "loaded" && chores.state === "loaded",
+);
 const renameOpen = ref(false);
 const deleteOpen = ref(false);
 // True from the delete request until the navigation: the room is gone, the page is not "not found" (R8).
@@ -88,6 +94,8 @@ function openDelete(appliance) {
 
 <template>
   <BasePage :title="title" :icon="room ? iconOf('room', room.type) : ''">
+    <!-- Outside the state branches: on "not found" too (R5). -->
+    <LiveChip :status="liveStatus" class="mb-4 mr-2" />
     <BaseState v-if="loading" type="loading" />
     <BaseState
       v-else-if="failed"

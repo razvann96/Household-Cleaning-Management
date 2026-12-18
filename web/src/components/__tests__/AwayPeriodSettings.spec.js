@@ -109,6 +109,18 @@ describe("AwayPeriodSettings", () => {
     expect(find(wrapper, "away-saved").text()).toBe(text.saved);
   });
 
+  it("explains one click and two clicks under the field in English and in Romanian", async () => {
+    const english = await mountSection();
+    expect(english.get('[data-testid="away-range"]').text()).toContain(
+      text.rangeHint,
+    );
+
+    const romanian = await mountSection({ locale: "ro" });
+    expect(romanian.get('[data-testid="away-range"]').text()).toContain(
+      ro.away.settings.rangeHint,
+    );
+  });
+
   it("refuses an empty field without a request", async () => {
     const wrapper = await mountSection();
 

@@ -10,6 +10,7 @@
         "ended": "Ended"
       },
       "label": "Away period",
+      "rangeHint": "One click picks a single day; two clicks pick the first and the last day.",
       "save": "Save",
       "saved": "Saved.",
       "clear": "Clear the period",

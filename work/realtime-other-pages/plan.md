@@ -116,7 +116,14 @@ Use `<script setup>` with the prop `status` (`off` | `live` | `paused`, required
 
 ### Step 7. Tests and existing specs
 
-Write the tests below. Add `vi.mock("@/householdListener.js")` to `RoomsView`, `RoomView` and `ChoresView` specs (TEST-5). Then grep the other specs that mount these routes with a signed-in user and loaded stores (`App`, `HouseholdSwitcher`, `OnboardingView`, `householdExit`, `sessionExit`, `guard`, `redirect`, `CalendarView`). Add the same mock wherever `watchHousehold` would otherwise reach `getAppDb()`.
+Write the tests below. Only `TodayView.vue` imports `@/livePlan.js`, so the rename touches no other file. The listener starts only for a signed-in uid, so the specs need these changes:
+
+| Spec | Today | Change |
+| --- | --- | --- |
+| `ChoresView.spec.js` | sets `uid: "u1"`, no listener mock | add `vi.mock("@/householdListener.js")` and `const stop = vi.fn()`, as in `TodayView.spec.js` (TEST-5) |
+| `RoomsView.spec.js`, `RoomView.spec.js` | no uid, no listener mock | the same mock, plus `useAuthStore(pinia).user = { uid: "u1" }` in `mountView` |
+| `App`, `householdExit`, `sessionExit`, `guard` | mock `@/firebase.js` without `getAppDb` | none if the run stays clean; if a run reports a `watchHousehold` or `getAppDb` error, add the listener mock to that file |
+| `HouseholdSwitcher`, `OnboardingView`, `redirect`, `CalendarView` | no uid, or these pages are never mounted | none |
 
 ## Interfaces and data
 
@@ -137,11 +144,11 @@ Write the tests below. Add `vi.mock("@/householdListener.js")` to `RoomsView`, `
 | T4 | `web/src/stores/__tests__/chores.spec.js` | the same for the chore list (only the chores GET is called) | R3 | new |
 | T5 | `web/src/views/__tests__/RoomsView.spec.js` | after load, `watchHousehold` is called with `{ householdId: "h1", rooms: true }`; `onChange` with a new room in the answer adds its card without a spinner; `onReady` → chip "Live"; `onError` → "Updates paused" and `stop` called; unmount → `stop` | R4, R7, R8 | new |
 | T6 | `web/src/views/__tests__/RoomsView.spec.js` | `rooms.reset()` (household switch) stops the listener, and the next load starts one for the new household ID | R8 | new |
-| T7 | `web/src/views/__tests__/RoomView.spec.js` | `onChange` with a renamed chore shows the new title; a second `onChange` without the room shows "not found" | R5 | new |
+| T7 | `web/src/views/__tests__/RoomView.spec.js` | `onReady` → chip "Live"; `onChange` with a renamed chore shows the new title; a second `onChange` without the room shows "not found" | R5, R7 | new |
 | T8 | `web/src/views/__tests__/ChoresView.spec.js` | at `/chores?room=…`, `onChange` with an edited chore updates the row; the route query stays unchanged; chip "Live" after `onReady` | R6, R7 | new |
 | T9 | `web/src/views/__tests__/TodayView.spec.js`, `householdListener.spec.js` | Today's live tests and the existing listener tests, unchanged | R9 | existing |
 
-Commands: install (no new packages), then `test`, `lint` and `build` from `AGENTS.md`. Every test passes, and lint reports nothing. Manual check in task-testing: with the emulators running, open Rooms in two sessions; adding a room in one shows its card in the other within about 2 s.
+Commands: install (no new packages), then `test`, `lint` and `build` from `AGENTS.md`. Every test passes, and lint reports nothing. Also run `e2e`: the smoke journey opens `/rooms`, and it is the only automated run where the real listener, the rules emulator and the page meet. It must pass, with the chip showing on Rooms. Manual check in task-testing: with the emulators running, open Rooms in two sessions; adding a room in one shows its card in the other within about 2 s.
 
 ## Placeholders and tech debt
 
@@ -160,6 +167,6 @@ Commands: install (no new packages), then `test`, `lint` and `build` from `AGENT
 
 - Other specs start real listeners: Step 7 adds the mock wherever a view loads with a signed-in user.
 - `rooms.addAppliance` calls `chores.load()`, so the Room page's listeners restart and the chip blinks off and back to Live. This is accepted, because Today does the same on `load()`.
-- An own write echoes back as a refetch about 1 s later, and a refetch started just before a local write can briefly drop that write's room or chore. The write's own snapshot triggers another refetch that corrects it (as D102 does for Today).
+- An own write echoes back as a refetch about 1 s later. A refetch already in flight when a local write runs can land after it and briefly drop the written room or chore: unlike Today, whose writes call `refresh()` and so bump the counter, the store mutators do not bump `latest`. The write's own snapshot triggers another refetch about 1 s later, which corrects it. This is accepted, so that each mutator does not need a counter bump.
 - The chip keys stay under `today.live.*` while three other pages use them, so that R9's Today tests stay unchanged. This is accepted; it is noted for the document phase.
 - In production, the rules must be deployed (KI-realtime-today-1); until then, all four pages show "Updates paused".

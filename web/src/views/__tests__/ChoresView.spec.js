@@ -12,6 +12,8 @@ import { ApiError, get } from "@/api/http.js";
 import { createAppI18n } from "@/i18n";
 import enErrors from "@/i18n/locales/errors/en.json";
 import enPages from "@/i18n/locales/pages/en.json";
+import enToday from "@/i18n/locales/today/en.json";
+import { watchHousehold } from "@/householdListener.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
 import { useAuthStore } from "@/stores/auth.js";
@@ -22,6 +24,9 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   ...(await importOriginal()),
   get: vi.fn(),
 }));
+// No real Firestore (TEST-5): the tests call the listener callbacks themselves.
+vi.mock("@/householdListener.js");
+const stop = vi.fn();
 
 const en = enPages.pages.chores;
 const KITCHEN = { id: "k", name: "Kitchen" };
@@ -109,14 +114,43 @@ async function settle(replace) {
   await replace.mock.results.at(-1)?.value;
   await flushPromises();
 }
+const chipText = (wrapper) =>
+  wrapper.find('[data-testid="live-chip"]').exists()
+    ? wrapper.get('[data-testid="live-chip"]').text()
+    : null;
 const toggles = (wrapper) =>
   wrapper.findAll('[data-testid^="sort-toggle-"]').map((b) => b.text());
 
 describe("ChoresView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    watchHousehold.mockReturnValue(stop); // resetAllMocks cleared it
   });
   enableAutoUnmount(afterEach);
+
+  it("follows the household's changes live: an edited chore updates its row and the filters stay", async () => {
+    mockApi();
+    const { wrapper, router } = await mountView("/chores?room=k&sort=title");
+
+    expect(watchHousehold).toHaveBeenCalledOnce();
+    const listener = watchHousehold.mock.calls[0][0];
+    expect(listener).toMatchObject({ householdId: "h1", rooms: true });
+    listener.onReady();
+    await flushPromises();
+    expect(chipText(wrapper)).toBe(enToday.today.live.on);
+    expect(rowIds(wrapper)).toEqual(["a"]);
+
+    mockApi([{ ...CHORES[0], title: "Chore a-renamed" }, ...CHORES.slice(1)]);
+    await listener.onChange();
+    await flushPromises();
+
+    expect(rowIds(wrapper)).toEqual(["a-renamed"]);
+    expect(wrapper.find(".v-progress-circular").exists()).toBe(false);
+    expect(router.currentRoute.value.query).toEqual({
+      room: "k",
+      sort: "title",
+    });
+  });
 
   it("lists every chore once with its details and room link, without the edit menu (R1)", async () => {
     mockApi();

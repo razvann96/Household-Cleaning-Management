@@ -21,8 +21,11 @@ import catalog from "@/i18n/locales/catalog/en.json";
 import { createAppI18n } from "@/i18n";
 import enErrors from "@/i18n/locales/errors/en.json";
 import en from "@/i18n/locales/rooms/en.json";
+import enToday from "@/i18n/locales/today/en.json";
+import { watchHousehold } from "@/householdListener.js";
 import { createAppVuetify } from "@/plugins/vuetify";
 import { routes } from "@/router";
+import { useAuthStore } from "@/stores/auth.js";
 import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -35,6 +38,9 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
   patch: vi.fn(),
   del: vi.fn(),
 }));
+// No real Firestore (TEST-5): the tests call the listener callbacks themselves.
+vi.mock("@/householdListener.js");
+const stop = vi.fn();
 
 // The dialogs are teleported to <body>, outside the wrapper.
 const inBody = (selector) =>
@@ -87,6 +93,7 @@ async function mountView(roomId) {
   await router.isReady();
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
+  useAuthStore(pinia).user = { uid: "u1" };
   return mount(RoomView, {
     attachTo: document.body,
     global: {
@@ -98,6 +105,7 @@ async function mountView(roomId) {
 describe("RoomView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    watchHousehold.mockReturnValue(stop); // resetAllMocks cleared it
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -1419,5 +1427,32 @@ describe("RoomView", () => {
       ).toBe(true);
       expect(useRoomsStore().roomById("a")).toEqual(ROOM);
     });
+  });
+
+  it("follows the household's changes live: a renamed chore shows its new title, a room deleted elsewhere shows not found", async () => {
+    mockApi();
+    const wrapper = await mountView("a");
+    await flushPromises();
+
+    expect(watchHousehold).toHaveBeenCalledOnce();
+    const listener = watchHousehold.mock.calls[0][0];
+    expect(listener).toMatchObject({ householdId: "h1", rooms: true });
+    listener.onReady();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="live-chip"]').text()).toBe(
+      enToday.today.live.on,
+    );
+
+    mockApi({ chores: [{ ...CHORE, title: "Defrost the freezer" }] });
+    await listener.onChange();
+    await flushPromises();
+    expect(wrapper.text()).toContain("Defrost the freezer");
+    expect(wrapper.text()).not.toContain("Defrost it all");
+
+    mockApi({ rooms: [], chores: [] });
+    await listener.onChange();
+    await flushPromises();
+    expect(wrapper.text()).toContain(en.rooms.notFound.message);
+    expect(wrapper.find('[data-testid="live-chip"]').exists()).toBe(true);
   });
 });

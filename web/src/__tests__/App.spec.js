@@ -31,6 +31,8 @@ vi.mock("@/api/http.js", async (importOriginal) => ({
 }));
 // No real Firebase (TEST-5): mountApp sets the signed-in user in the store directly.
 vi.mock("@/firebase.js", () => ({ getAppAuth: () => ({}) }));
+// The pages it reaches start live listeners: no real Firestore (TEST-5).
+vi.mock("@/householdListener.js");
 vi.mock("firebase/auth", () => ({
   GoogleAuthProvider: vi.fn(),
   onAuthStateChanged: vi.fn(),

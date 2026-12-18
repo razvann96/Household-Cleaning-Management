@@ -4,7 +4,7 @@ artifact: pr
 branch: ui-known-issue-fixes
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/75
 ---
 
 # fix(web): one-day away period, Rooms highlight on a Room page, focus after a chore delete

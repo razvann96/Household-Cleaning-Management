@@ -26,7 +26,7 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Decisions: none
 - Tests: T2 (`RoomView.spec.js`): a 60-character oven name; the chip's `title` is the name, its `span.text-truncate` holds it; a click on the chip shows Rename and Delete
 - Review focus: the `:deep` selector depends on Vuetify's `.v-chip__content` class
-- Deviation from the plan: the 360 px dev-server check of Step 2 was not done in this phase (jsdom does not lay out); it is M2 for task-testing. If the chip still overflows there, the plan's fallback is `overflow: hidden` on the same rule
+- Deviation from the plan: none; the 360 px check (M2) passed without the plan's `overflow: hidden` fallback
 
 ## Increment 3: plan step "3. Away section reset"
 
@@ -81,10 +81,14 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 | test: `npm --prefix web run test:unit -- --run` | 519 passed, 0 failed (62 files) |
 | lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
 | build: `npm --prefix web run build` | built; M1 checked |
+| M2, M3 (Playwright, emulators) | pass |
 
 ## Notes for testing
 
 - Production code: 11 files, +58/−9 lines (7 code files, 4 i18n files), as the plan estimated.
-- M2 (R1, R2) and M3 (R4) need a real browser; they were not run in this phase. M2: a room and an appliance with 60-character names at 360 px. M3: keyboard Tab to a chore's ⋮, Enter, Delete, then Cancel; again with Escape; the focus ring should be on that ⋮.
+- M2 and M3 were run in headless Chromium against the emulators and the dev server, with a throwaway Playwright script (not committed), on a Studio household:
+  - M2 (R1, R2), 360 px: a room and its appliance renamed to 60 characters. Card name span: `scrollWidth` 580 > `clientWidth` 251, icon 33 px wide; chip span: 369 > 286, `text-overflow: ellipsis`, chip right edge 344 px, icon 18 px; page `scrollWidth` 360 (no horizontal scroll); a tap on the chip opens Rename/Delete.
+  - M3 (R4), keyboard: focus the second ⋮, Enter, Delete (Enter), the dialog focuses Cancel; Enter on Cancel, and again Escape: after the close the active element is that ⋮ both times.
+- A tester repeating M3 by hand should look for the visible focus ring, which the script did not check.
 - R7 shows only on a deployed Hosting site with a registered worker (`/__/auth/handler` reaches Hosting, not `index.html`); M1 checks the generated worker instead.
 - R8: an empty catalog needs the Firestore emulator without `seed:catalog`.

@@ -42,10 +42,11 @@ async function mountSection({ away, locale = "en" } = {}) {
 const shown = (wrapper) => wrapper.get('[data-testid="away-current"]').text();
 const find = (wrapper, id) => wrapper.find(`[data-testid="${id}"]`);
 
-async function pick(wrapper, from, to) {
+// One day for one click, two for a range.
+async function pick(wrapper, ...days) {
   wrapper
     .findComponent(VDateInput)
-    .vm.$emit("update:modelValue", [toDate(from), toDate(to)]);
+    .vm.$emit("update:modelValue", days.map(toDate));
   await flushPromises();
 }
 
@@ -93,6 +94,30 @@ describe("AwayPeriodSettings", () => {
     expect(patch).toHaveBeenCalledWith("/me", { away: PERIOD });
     expect(shown(wrapper)).toContain(formatDay(PERIOD.to, "en"));
     expect(find(wrapper, "away-saved").text()).toBe(text.saved);
+  });
+
+  it("saves one picked day as a one-day period", async () => {
+    const day = { from: PERIOD.from, to: PERIOD.from };
+    patch.mockResolvedValue({ locale: "ro", away: day });
+    const wrapper = await mountSection();
+
+    await pick(wrapper, day.from);
+    await save(wrapper);
+
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch).toHaveBeenCalledWith("/me", { away: day });
+    expect(find(wrapper, "away-saved").text()).toBe(text.saved);
+  });
+
+  it("refuses an empty field without a request", async () => {
+    const wrapper = await mountSection();
+
+    await save(wrapper);
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="away-range"]').text()).toContain(
+      text.errors.incomplete,
+    );
   });
 
   it("refuses a 91-day range without a request, and shows a 400 on away under the field with the range kept", async () => {

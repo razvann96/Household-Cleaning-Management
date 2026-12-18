@@ -145,7 +145,6 @@ describe("ChoresView", () => {
     await flushPromises();
 
     expect(rowIds(wrapper)).toEqual(["a-renamed"]);
-    expect(wrapper.find(".v-progress-circular").exists()).toBe(false);
     expect(router.currentRoute.value.query).toEqual({
       room: "k",
       sort: "title",

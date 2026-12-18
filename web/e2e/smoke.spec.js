@@ -36,6 +36,8 @@ test("a new member signs in, creates a household, adds a chore and checks it off
   await expect(page).toHaveURL(/\/rooms$/);
   const roomCards = page.locator('a[href^="/rooms/"]');
   await expect(roomCards).toHaveCount(4);
+  // The real listeners pass the emulator's rules: Rooms follows other sessions' changes.
+  await expect(page.getByTestId("live-chip")).toHaveText("Actualizat live");
 
   // R4: a daily, most important, 1-minute chore, due today (the empty due day), so Today plans it
   // in the visible list within the default 30-minute budget.

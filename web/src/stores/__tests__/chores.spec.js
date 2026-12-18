@@ -128,3 +128,56 @@ describe("chores store", () => {
     expect(store.errorStatus).toBeNull();
   });
 });
+
+describe("chores store refresh", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setActivePinia(createPinia());
+    useHouseholdStore().householdIds = ["h1"];
+  });
+
+  async function loaded() {
+    get.mockImplementation(async (path) =>
+      path === "/households/h1/chores"
+        ? [chore("c1", "k")]
+        : { timezone: "Europe/Bucharest", members: {} },
+    );
+    const store = useChoresStore();
+    await store.load();
+    get.mockReset();
+    return store;
+  }
+
+  it("replaces a loaded chore list without the loading state, and keeps it when the GET fails", async () => {
+    const store = await loaded();
+    get.mockResolvedValue([chore("c1", "k"), chore("c2", "k")]);
+
+    const refreshing = store.refresh();
+    expect(store.state).toBe("loaded");
+    await refreshing;
+
+    expect(get).toHaveBeenCalledExactlyOnceWith("/households/h1/chores");
+    expect(store.chores.map(({ id }) => id)).toEqual(["c1", "c2"]);
+    expect(store.timezone).toBe("Europe/Bucharest");
+    expect(store.state).toBe("loaded");
+
+    get.mockRejectedValue(new ApiError(500, "down"));
+    await expect(store.refresh()).resolves.toBeUndefined();
+    expect(store.chores.map(({ id }) => id)).toEqual(["c1", "c2"]);
+    expect(store.state).toBe("loaded");
+  });
+
+  it("writes nothing when the answer arrives after a reset (household switch)", async () => {
+    const store = await loaded();
+    let answer;
+    get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const refreshing = store.refresh();
+    store.reset();
+    answer([chore("c2", "k")]);
+    await refreshing;
+
+    expect(store.chores).toEqual([]);
+    expect(store.state).toBe("idle");
+  });
+});

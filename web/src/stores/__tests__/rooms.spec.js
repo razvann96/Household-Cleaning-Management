@@ -211,3 +211,50 @@ describe("rooms store", () => {
     });
   });
 });
+
+describe("rooms store refresh", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setActivePinia(createPinia());
+    useHouseholdStore().householdIds = ["h1"];
+  });
+
+  async function loaded() {
+    get.mockResolvedValue([KITCHEN]);
+    const store = useRoomsStore();
+    await store.load();
+    return store;
+  }
+
+  it("replaces a loaded list without the loading state, and keeps it when the GET fails", async () => {
+    const store = await loaded();
+    get.mockResolvedValue([KITCHEN, BATH]);
+
+    const refreshing = store.refresh();
+    expect(store.state).toBe("loaded");
+    await refreshing;
+
+    expect(get).toHaveBeenLastCalledWith("/households/h1/rooms");
+    expect(store.rooms).toEqual([KITCHEN, BATH]);
+    expect(store.state).toBe("loaded");
+
+    get.mockRejectedValue(new ApiError(500, "down"));
+    await expect(store.refresh()).resolves.toBeUndefined();
+    expect(store.rooms).toEqual([KITCHEN, BATH]);
+    expect(store.state).toBe("loaded");
+  });
+
+  it("writes nothing when the answer arrives after a reset (household switch)", async () => {
+    const store = await loaded();
+    let answer;
+    get.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+    const refreshing = store.refresh();
+    store.reset();
+    answer([KITCHEN, BATH]);
+    await refreshing;
+
+    expect(store.rooms).toEqual([]);
+    expect(store.state).toBe("idle");
+  });
+});

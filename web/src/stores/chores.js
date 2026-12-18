@@ -24,6 +24,8 @@ export const useChoresStore = defineStore("chores", () => {
   const members = ref({}); // uid → { name, role }: the assignee choices
   const state = ref("idle"); // idle | loading | loaded | error
   const errorStatus = ref(null);
+  // Only the newest request writes: load() and reset() bump it, so an older refresh() never lands.
+  let latest = 0;
 
   function fail(status) {
     state.value = "error";
@@ -32,6 +34,7 @@ export const useChoresStore = defineStore("chores", () => {
 
   // The household request is part of the load: without its time zone the dates would be wrong.
   async function load() {
+    latest += 1;
     const householdId = useHouseholdStore().currentId;
     if (!householdId) {
       return fail(null);
@@ -49,6 +52,25 @@ export const useChoresStore = defineStore("chores", () => {
       state.value = "loaded";
     } catch (error) {
       fail(error instanceof ApiError ? error.status : null);
+    }
+  }
+
+  // After a change elsewhere (the live listeners): only the chore list, not the household (zone,
+  // members); never "loading", never rejects, and a failure keeps the list. Only the newest request
+  // of a still-loaded store writes.
+  async function refresh() {
+    const householdId = useHouseholdStore().currentId;
+    if (state.value !== "loaded" || !householdId) {
+      return; // nothing loaded to keep in step
+    }
+    const request = ++latest;
+    try {
+      const answer = await get(`/households/${householdId}/chores`);
+      if (request === latest) {
+        chores.value = answer;
+      }
+    } catch {
+      // the list on screen stays; the next visit loads again
     }
   }
 
@@ -132,6 +154,7 @@ export const useChoresStore = defineStore("chores", () => {
 
   // After a household switch: the previous household's chores never show (R8).
   function reset() {
+    latest += 1;
     chores.value = [];
     timezone.value = null;
     members.value = {};
@@ -146,6 +169,7 @@ export const useChoresStore = defineStore("chores", () => {
     state,
     errorStatus,
     load,
+    refresh,
     byRoom,
     create,
     update,

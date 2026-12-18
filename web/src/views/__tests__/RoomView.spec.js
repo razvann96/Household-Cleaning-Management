@@ -1024,6 +1024,10 @@ describe("RoomView", () => {
         return wrapper;
       }
 
+      // Cancel and a failed delete leave the focus to the ⋮ menu: no deleted event (R6).
+      const deleted = (wrapper) =>
+        wrapper.findComponent(ChoreDeleteDialog).emitted("deleted");
+
       async function confirmDelete(wrapper) {
         await openMenu(wrapper, "delete");
         await click(inBody('[data-testid="confirm-chore-delete"]'));
@@ -1046,6 +1050,7 @@ describe("RoomView", () => {
         await click(cancel);
         expect(deleteDialogOpen(wrapper)).toBe(false);
         expect(del).not.toHaveBeenCalled();
+        expect(deleted(wrapper)).toBeUndefined();
 
         await confirmDelete(wrapper);
 
@@ -1083,6 +1088,7 @@ describe("RoomView", () => {
           en.rooms.chore.delete.error,
         );
         expect(wrapper.findAll("li")).toHaveLength(3);
+        expect(deleted(wrapper)).toBeUndefined();
         expect(useChoresStore().chores).toHaveLength(3);
         expect(useRoomsStore().roomById("a").choreCount).toBe(3);
       });

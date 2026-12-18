@@ -60,9 +60,9 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Commit: `5b3106b` feat(live): follow other sessions' changes on Rooms, a Room page and All chores
 - Changes: `web/src/views/RoomsView.vue`: `useLiveLists(() => rooms.state === "loaded")`, chip first in `BasePage`; `web/src/views/RoomView.vue`: `useLiveLists` while both stores are loaded, chip before the state chain, `TODO(TD-realtime-other-pages-1)`; `web/src/views/ChoresView.vue`: `useLiveLists(() => chores.state === "loaded")`, chip first; specs: the `@/householdListener.js` mock and `stop` in `RoomsView`, `RoomView`, `ChoresView` (plus a uid in `mountView` for the first two), and the bare mock in `App.spec.js` and `SignInView.spec.js`
 - Decisions: each chip sits before the first `v-if` of the page's state chain, so it never splits a `v-if`/`v-else-if` chain
-- Tests: T5: Rooms listens with `{ householdId: "h1", rooms: true }`, no chip before `onReady`, "Live" after it, a new room's card after `onChange` with no spinner and no listener restart, "Updates paused" and `stop` after `onError`; a separate test checks `stop` on unmount. T6: `rooms.reset()` stops the listener, and the next load for `h2` starts one for `h2`. T7: Room page chip "Live", a renamed chore's new title after `onChange`, "not found" (chip still shown) after a second `onChange` without the room. T8: at `/chores?room=k&sort=title`, an edited chore's row updates, no spinner, the route query is unchanged, chip "Live"
+- Tests: T5: Rooms listens with `{ householdId: "h1", rooms: true }`, no chip before `onReady`, "Live" after it, a new room's card after `onChange` with no spinner and no listener restart, "Updates paused" and `stop` after `onError`; a separate test checks `stop` on unmount. T6: `rooms.reset()` stops the listener, and the next load for `h2` starts one for `h2`. T7: Room page chip "Live", a renamed chore's new title after `onChange`, "not found" (chip still shown) after a second `onChange` without the room. T8: at `/chores?room=k&sort=title`, an edited chore's row updates, the route query is unchanged, chip "Live" (the no-spinner check was dropped in increment 8: it ran after the refetch had settled, so it could not fail)
 - Review focus: `RoomView.vue` is 214 lines (tech debt row 1); the dialogs under `v-if="room"` unmount when a room deleted elsewhere drops out
-- Deviation from the plan: `App.spec.js` and `SignInView.spec.js` needed the listener mock (the plan expected it might for `App`; `SignInView` was not listed): without it the full run reported 6 unhandled `getAppDb` rejections, because these specs route to Today or Rooms with a signed-in user. Test files only, no budget impact
+- Deviation from the plan: `App.spec.js` and `SignInView.spec.js` needed the listener mock (the plan expected it might for `App`; `SignInView` was not listed): without it the full run reported 6 unhandled `getAppDb` rejections, because a test in each mounts `/rooms` with a signed-in user (`SignInView`: `/sign-in?redirect=/rooms`; `App`: `mountApp("/rooms", …)`), and Rooms now starts the listener. Test files only, no budget impact
 
 ## Increment 7: plan step "7. Tests and existing specs" (e2e)
 
@@ -72,6 +72,19 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Tests: the smoke journey, with the new check
 - Review focus: none
 - Deviation from the plan: one assertion added to an existing e2e test (it only strengthens it, TEST-7)
+
+## Increment 8: T8 clean-up
+
+- Commit: `0eb88ca` test(chores): drop a no-spinner check that ran after the refetch
+- Changes: `web/src/views/__tests__/ChoresView.spec.js`: the `.v-progress-circular` check removed from T8
+- Decisions: T5 keeps its no-spinner check, which runs before the refetch answers
+- Tests: T8 still checks the updated row, the unchanged query and the chip
+- Review focus: none
+- Deviation from the plan: none
+
+## Size
+
+Production code: about 150 added and 32 removed lines in 10 files (`git diff --stat 2249f35..HEAD`, without tests), against the plan's estimate of about 110. Most of the difference is comments and the store `refresh()` bodies. It is within the 300-line budget, with no new dependency.
 
 ## Commands
 

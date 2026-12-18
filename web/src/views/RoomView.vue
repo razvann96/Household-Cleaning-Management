@@ -1,5 +1,4 @@
 <script setup>
-// TODO(TD-realtime-other-pages-1): past VUE-1's 200 lines; the appliance chips move to a component.
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -11,6 +10,7 @@ import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import FreshnessLine from "@/components/FreshnessLine.vue";
 import LiveChip from "@/components/LiveChip.vue";
+import RoomAppliances from "@/components/RoomAppliances.vue";
 import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
@@ -129,53 +129,13 @@ function openDelete(appliance) {
         </v-btn>
       </div>
       <FreshnessLine :freshness="freshnessOf(chores.byRoom(room.id))" />
-      <h2 class="text-h6 mb-2">{{ t("rooms.sections.appliances") }}</h2>
-      <p v-if="!room.appliances?.length" class="mb-2">
-        {{ t("rooms.noAppliances") }}
-      </p>
-      <div class="d-flex flex-wrap align-center ga-2 mb-6">
-        <v-menu v-for="appliance in room.appliances" :key="appliance.type">
-          <template #activator="{ props: menu }">
-            <v-chip
-              v-bind="menu"
-              class="appliance-chip"
-              :title="label(appliance)"
-              :prepend-icon="iconOf('appliance', appliance.type)"
-              :data-testid="`appliance-${appliance.type}`"
-            >
-              <span class="text-truncate">{{ label(appliance) }}</span>
-            </v-chip>
-          </template>
-          <v-list>
-            <v-list-item
-              min-height="44"
-              :prepend-icon="UI_ICONS.rename"
-              data-testid="rename-appliance"
-              @click="openForm(appliance)"
-            >
-              {{ t("rooms.actions.rename") }}
-            </v-list-item>
-            <v-list-item
-              min-height="44"
-              :prepend-icon="UI_ICONS.delete"
-              data-testid="delete-appliance"
-              @click="openDelete(appliance)"
-            >
-              {{ t("rooms.actions.delete") }}
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-btn
-          variant="tonal"
-          min-height="44"
-          :disabled="!freeTypes.length"
-          :prepend-icon="UI_ICONS.add"
-          data-testid="add-appliance"
-          @click="openForm()"
-        >
-          {{ t("rooms.appliances.add") }}
-        </v-btn>
-      </div>
+      <RoomAppliances
+        :room="room"
+        :can-add="freeTypes.length > 0"
+        @add="openForm()"
+        @rename="openForm"
+        @delete="openDelete"
+      />
 
       <RoomChores :room="room" />
     </template>
@@ -207,14 +167,3 @@ function openDelete(appliance) {
     </template>
   </BasePage>
 </template>
-
-<style scoped>
-.appliance-chip {
-  min-height: 44px; /* touch target (VUE-6) */
-  max-width: 100%; /* a long name is cut with "…" inside the page width (R2) */
-}
-/* Vuetify's content box is an inline-flex item; it must shrink for the span to truncate. */
-.appliance-chip :deep(.v-chip__content) {
-  min-width: 0;
-}
-</style>

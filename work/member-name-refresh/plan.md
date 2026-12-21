@@ -1,9 +1,9 @@
 ---
 task: member-name-refresh
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Refresh a member's name in their households
@@ -20,6 +20,7 @@ answers_critique_round: 0   # the critique round this version answers; 0 for the
 - `api/src/routes/invites.js:47`, `api/src/routes/households.js:184`: the join rule `name ?? email`.
 - `api/src/db/households.js` already imports from `users.js`; this task adds the reverse import (see Risks).
 - `docs/TECH_DEBT.md` TD-auth-api-F1: points to this task; no `TODO(TD-auth-api-F1)` marker exists in code.
+- `api/src/db/households.js:17,19`: `MAX_OWNED` caps only households owned (by `ownerId`), `MAX_MEMBERS` only members per household (`db/invites.js:179`); nothing caps how many households a user joins, so `householdIds` is unbounded.
 - `api/test/me.test.js`, `api/test/members-api.test.js:62` (`seed`): the test setup and household fixture shape (`ownerId`, `members`, `memberIds`).
 
 ## Files
@@ -34,7 +35,7 @@ answers_critique_round: 0   # the critique round this version answers; 0 for the
 
 ### Step 1. The households helper
 
-In `api/src/db/households.js`, after `addMemberInTransaction`, add an exported async helper. It reads every listed household with one `tx.getAll` (all reads before any write; `getAll` needs at least one reference), then updates only the name field through a `FieldPath`, so `role` and the other members stay untouched. It skips a missing household (an update of a missing document would fail the whole sign-in), a household whose `memberIds` no longer holds the uid (R3: no entry is created) and one whose stored name already equals the new one (R4).
+In `api/src/db/households.js`, after `addMemberInTransaction`, add an exported async helper. It reads every listed household with one `tx.getAll` (all reads before any write; `getAll` needs at least one reference), then updates only the name field through a `FieldPath`, so `role` and the other members stay untouched. It relies on the join, leave and remove flows always writing `members[uid]` with `role` together with `memberIds`, so a listed member always has an entry to rename. It skips a missing household (an update of a missing document would fail the whole sign-in), a household whose `memberIds` no longer holds the uid (R3: no entry is created) and one whose stored name already equals the new one (R4).
 
 ```javascript
 // For the users store (DATA-1, DATA-8): the caller's name in each listed household that still lists
@@ -89,7 +90,7 @@ New file `api/test/me-member-name.test.js`, with its own uids and household IDs 
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
 | T1 | `api/test/me-member-name.test.js` | Caller is owner of H1 and member of H2 under the old name, and their profile also lists H3 (caller not in `memberIds`) and a deleted household ID. After a rename and `PUT /api/me` (200): H1 and H2 `members[uid]` deep-equal `{ name: new, role }` with the old role, the other member's entry is unchanged; H3's `members` deep-equals its seeded map (no caller entry); no error from the missing household | R1, R3 | new |
-| T2 | same | Auth user's `displayName` set to `null`; after `PUT /api/me`, `members[uid].name` in the household equals the e-mail | R2 | new |
+| T2 | same | Auth user's `displayName` removed with `updateUser(uid, { displayName: null })`, so the token from `idTokenFor` has no `name` claim (if the emulator keeps one, delete the property instead); after `PUT /api/me`, `members[uid].name` in the household equals the e-mail | R2 | new |
 | T3 | same | Household already holds the current name; its `updateTime` before and after `PUT /api/me` is equal | R4 | new |
 | — | `api/test/me.test.js` | `PUT /api/me` create and refresh without households (no `getAll` with zero references) | R1 | existing |
 | — | `api/test/members-api.test.js`, `invites-api.test.js`, `households-write.test.js` | join, leave and remove flows still pass alongside the new import | — | existing |
@@ -112,9 +113,13 @@ TD-auth-api-F1 is resolved by this task (recorded by task-doc-updates).
 ## Risks
 
 - Import cycle `users.js` ↔ `households.js`: both only export function declarations and top-level constants, and neither calls the other's exports at module load, so ES module live bindings resolve at call time. Mitigation: the existing suites (T rows above) load both modules through `app.js`; if lint or a test reports the cycle, move the call site, not the collection access.
-- Every sign-in now reads up to 10 more documents and can conflict with a concurrent household write: Firestore retries the transaction; the reads are bounded by the 10-household membership cap (scope).
+- Every sign-in now reads one household per `householdIds` entry (memberships plus stale entries) with one `getAll`, and can conflict with a concurrent household write (Firestore retries the transaction). No membership cap exists (Context), so the count is unbounded; each household is small (members map ≤ `MAX_MEMBERS`), so realistic counts stay far within the transaction limits (10 MiB, 270 s). This task adds no cap (no requirement asks for one); task-doc-updates records the unbounded read as a known limitation, with a membership cap as a follow-up.
 - A deleted household still in `householdIds` must not break sign-in: guarded by `snapshot.exists` and covered by T1.
 
 ## Changes since the previous version
 
-Not applicable (version 1).
+| Change | Answers | Section |
+| --- | --- | --- |
+| Read bound corrected: no 10-household membership cap exists; the read is one `getAll` of `householdIds.length` small documents, unbounded, recorded as a known limitation and follow-up, no cap added | C1 | Context, Risks |
+| T2 notes how the emulator drops the `name` claim | suggestion | Tests |
+| Step 1 states the helper relies on `members[uid]` always existing for a listed member | suggestion | Steps |

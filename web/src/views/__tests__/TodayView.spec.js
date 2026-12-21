@@ -339,6 +339,26 @@ describe("TodayView", () => {
     expect(messageText(wrapper)).toBeNull();
   });
 
+  it("shows no Undo error when the household changed during the request, as in a removal exit", async () => {
+    get.mockResolvedValue(PLAN);
+    post.mockResolvedValue(completionOf(HOB));
+    const wrapper = await mountToday();
+    const household = useHouseholdStore();
+    household.householdIds = ["h2", "h1"];
+    del.mockImplementation(async () => {
+      household.householdIds = household.householdIds.filter(
+        (id) => id !== "h1",
+      );
+      throw new ApiError(403, "Not a member of this household");
+    });
+
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+    await click(inBody('[data-testid="undo"]'));
+
+    expect(household.currentId).toBe("h2");
+    expect(messageText(wrapper)).toBeNull();
+  });
+
   it("drops a shown Done error when the current household changes later, as after a switch", async () => {
     get.mockResolvedValue(PLAN);
     post.mockRejectedValue(new ApiError(500, "Internal Server Error"));
@@ -352,6 +372,22 @@ describe("TodayView", () => {
     await flushPromises();
 
     expect(messageText(wrapper)).toBeNull();
+  });
+
+  it("closes the open snackbar when the current household changes", async () => {
+    get.mockResolvedValue(PLAN);
+    post.mockResolvedValue(completionOf(HOB));
+    const wrapper = await mountToday();
+    const activeUndo = () =>
+      document.body.querySelector('.v-overlay--active [data-testid="undo"]');
+    await click(rows(wrapper).at(0).get('[data-testid="done"]'));
+    await vi.waitFor(() => expect(activeUndo()).not.toBeNull());
+
+    useHouseholdStore().householdIds = ["h1", "h2"]; // currentId falls back to the newest, h2
+    await flushPromises();
+
+    // A closed snackbar stays in the DOM; only its overlay turns inactive.
+    await vi.waitFor(() => expect(activeUndo()).toBeNull());
   });
 
   it("says why a Done failed: no response shows the network reason", async () => {
@@ -769,6 +805,43 @@ describe("TodayView", () => {
         await click(addPhoto());
 
         expect(messageText(wrapper)).toBe(roPhoto.photo.error.read);
+      });
+
+      it("uploads to the household of the tap and says nothing when the household changed while the picker was open (R3)", async () => {
+        const wrapper = await recordDone();
+        let choose;
+        pickImage.mockReturnValue(new Promise((resolve) => (choose = resolve)));
+        uploadPhoto.mockResolvedValue({});
+
+        await click(addPhoto());
+        useHouseholdStore().householdIds = ["h1", "h2"]; // currentId falls back to the newest, h2
+        choose(FILE);
+        await flushPromises();
+
+        expect(uploadPhoto).toHaveBeenCalledExactlyOnceWith(
+          "h1",
+          expect.anything(),
+          FILE,
+        );
+        expect(messageText(wrapper)).toBeNull();
+      });
+
+      it("shows no upload error when the household changed during the upload, as in a removal exit", async () => {
+        const wrapper = await recordDone();
+        const household = useHouseholdStore();
+        household.householdIds = ["h2", "h1"];
+        pickImage.mockResolvedValue(FILE);
+        uploadPhoto.mockImplementation(async () => {
+          household.householdIds = household.householdIds.filter(
+            (id) => id !== "h1",
+          );
+          throw new ApiError(403, "Not a member of this household");
+        });
+
+        await click(addPhoto());
+
+        expect(household.currentId).toBe("h2");
+        expect(messageText(wrapper)).toBeNull();
       });
     });
   });

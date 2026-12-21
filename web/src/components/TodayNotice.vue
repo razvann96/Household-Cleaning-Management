@@ -9,7 +9,8 @@ import { useHouseholdStore } from "@/stores/household.js";
 import { usePlanStore } from "@/stores/plan.js";
 
 // Today's snackbar: what was just recorded, with Undo and Add photo. Always mounted, so an upload
-// or an undo still reports, through the page alert, after the snackbar closed.
+// or an undo still reports, through the page alert, after the snackbar closed, unless the
+// household changed.
 const open = defineModel({ type: Boolean, required: true });
 const props = defineProps({
   // What Undo takes back and the notice names: { completion, action, until } or a room's { room, answer }.
@@ -49,7 +50,16 @@ const undoable = computed(
 );
 const photoable = computed(() => PHOTO_ACTIONS.includes(props.done?.action));
 
+// A removal's 403 changes currentId inside the request, before the catch runs (F3); a switch can
+// happen while the picker is open. An alert after that belongs to the household that was left.
+function report(householdId, message) {
+  if (household.currentId === householdId) {
+    emit("message", message);
+  }
+}
+
 async function onUndo() {
+  const householdId = household.currentId;
   emit("message", null);
   open.value = false;
   undoing.value = true;
@@ -57,15 +67,17 @@ async function onUndo() {
     const { room, answer, completion } = props.done;
     await (room ? plan.undoAll(answer.completions) : plan.undo(completion));
   } catch (error) {
-    emit("message", failureMessage("today.error.undo", error));
+    report(householdId, failureMessage("today.error.undo", error));
   } finally {
     undoing.value = false;
   }
 }
 
-// The completion is read at tap time: a later notice may replace `done` while the picker is open.
+// The completion and the household are read at tap time: a later notice may replace `done`, or a
+// switch the household, while the picker is open. The photo still goes to that completion (R3).
 async function onAddPhoto() {
   const { completion } = props.done;
+  const householdId = household.currentId;
   const picking = pickImage(); // before any await: the tap's user activation opens the picker
   open.value = false;
   emit("message", null);
@@ -74,10 +86,10 @@ async function onAddPhoto() {
     return; // cancelled: nothing sent
   }
   try {
-    await uploadPhoto(household.currentId, completion, file);
-    emit("message", { type: "success", key: "photo.added" });
+    await uploadPhoto(householdId, completion, file);
+    report(householdId, { type: "success", key: "photo.added" });
   } catch (error) {
-    emit("message", photoFailure(error)); // the completion keeps its photo state (R4)
+    report(householdId, photoFailure(error)); // the completion keeps its photo state (R4)
   }
 }
 </script>

@@ -38,12 +38,14 @@ const empty = computed(
 
 onMounted(() => plan.load());
 
-// A removal exit or a switch keeps this view mounted: a message shown before the change belongs
-// to the household that was left. An error of a request still running is skipped in onRecord.
+// A removal exit or a switch keeps this view mounted: the message and the open snackbar belong
+// to the household that was left. An alert of a request still running is skipped in onRecord and
+// in TodayNotice.
 watch(
   () => household.currentId,
   () => {
     message.value = null;
+    snackbar.value = false; // its Undo and Add photo act for the household that was left
   },
 );
 

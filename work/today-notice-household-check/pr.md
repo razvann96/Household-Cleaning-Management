@@ -4,7 +4,7 @@ artifact: pr
 branch: today-notice-household-check
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/79
 ---
 
 # fix(today): make the snackbar ignore a household change

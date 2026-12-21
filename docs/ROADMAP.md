@@ -2,7 +2,7 @@
 
 Each item is one increment, developed as a task (see `AGENTS.md`). Status: planned, done or postponed.
 
-The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–79 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
+The items follow the ten stages of the TIC final assignment (named at the start of each increment) and take their features from the product brief, `docs/PRODUCT_BRIEF.md`. Items 1–33 cover the mandatory stages 1–9; items 34–80 belong to stage 10: the bonus points first, then the rest of the brief's MVP, with `deploy` last (moved after `e2e-smoke` on 2026-12-08, then after the digest tasks, `ui-ux-polish` and `web-theme` on 2026-12-09 and 2026-12-10, the user's choices; postponed on 2026-12-11, the user's choice, so it is not the next planned item).
 
 | # | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- |
@@ -85,6 +85,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 77 | known-issue-cleanup | Stage 10 · Five web known-issue fixes: long room and appliance names end in "…" with the full name as `title` (KI-ui-ux-polish-1, KI-appliances-crud-ui-1); Settings › Away hides an earlier "Saved." or failure on Save (KI-vacation-mode-ui-1); focus back on the opener's ⋮ after a cancelled chore delete (KI-ui-known-issue-fixes-1, D229); a "Later" action on the update snackbar and `/__/` in the worker's navigation-fallback denylist (KI-pwa-install-3, TD-pwa-install-F1, TD-pwa-install-F2); an empty state with an invite hint on Onboarding without templates (KI-onboarding-ui-1); no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/76 |
 | 78 | view-splits | Stage 10 · Split two pages back under VUE-1 (follow-ups `room-view-split` and `today-header-component`, the latter replaced by the plan list): the Room page's appliance section into `RoomAppliances.vue` (`RoomView.vue` 220 → 169 lines) and Today's loaded plan into `TodayPlanList.vue` (`TodayView.vue` 213 → 175); no visible change, the dialogs stay in the views (D230) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/77 |
 | 79 | member-preferences-form | Stage 10 · Split the Settings page back under VUE-1: the member preferences section (its state, save and retry, template and scoped `.day-row` CSS) into `MemberPreferencesForm.vue` (`SettingsView.vue` 283 → 104 lines, TD-member-settings-ui-F1); no visible change (D231) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/78 |
+| 80 | today-notice-household-check | Stage 10 · Today's snackbar ignores a household change (the follow-up of removed-member-redirect): `TodayNotice` captures the current household when Undo or Add photo is tapped, uploads the photo to it and skips the Undo error, "Photo added" and the photo error when the household changed meanwhile; the snackbar closes when the current household changes (D232; closes TD-removed-member-redirect-F4, KI-removed-member-redirect-1) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/79 |
 
 ## Follow-ups
 
@@ -102,7 +103,6 @@ Items found while working on other tasks, not yet scheduled.
 | household-create-more | A "create another household" flow of its own for members who already have one (today Settings → "New household" reuses the onboarding page) | `household-switcher` |
 | history-combined-filters | Room and person filters together on History: API validation and more composite indexes (reverses D116), only if wanted | `history-filters-ui` |
 | chores-history-link | A History link for each chore on the All chores page, which has no row menu | `history-filters-ui` |
-| today-notice-household-check | Skip the Undo and photo-upload errors of Today's snackbar (`TodayNotice`) when the household changed during the request, as Done already does (TD-removed-member-redirect-F4, KI-removed-member-redirect-1) | `removed-member-redirect` |
 | history-live | Live History: the same listen-then-refetch, with a "New entries" button or a first-page refetch (History is paged) | `realtime-other-pages` |
 | room-chores-sort | The same sort builder on the Room page, without the room criterion; could reuse `ChoreFilters.vue` without the room select | `chores-multi-sort` |
 | onboarding-exclusions | `POST /api/households` accepts unticked rooms, appliances and chores (needed before `onboarding-tick-list`) | `households-write-api`, `onboarding-ui` |

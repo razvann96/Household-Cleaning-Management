@@ -68,6 +68,34 @@ export function addMemberInTransaction(
   );
 }
 
+// For the users store (DATA-1, DATA-8): the caller's name in each listed household that still lists
+// them, reads before writes. Missing and stale households and equal names are not written (R3, R4).
+// Only the name field: a listed member always has an entry, written with memberIds by every flow.
+export async function refreshMemberNameInTransaction(
+  tx,
+  projectId,
+  uid,
+  householdIds,
+  name,
+) {
+  if (householdIds.length === 0) {
+    return; // getAll needs at least one reference
+  }
+  const snapshots = await tx.getAll(
+    ...householdIds.map((id) => householdRef(projectId, id)),
+  );
+  const path = new FieldPath("members", uid, "name");
+  for (const snapshot of snapshots) {
+    if (
+      snapshot.exists &&
+      (snapshot.get("memberIds") ?? []).includes(uid) &&
+      snapshot.get(path) !== name
+    ) {
+      tx.update(snapshot.ref, path, name);
+    }
+  }
+}
+
 // getDb runs inside each method, not here, so an app without a project ID still starts (D20).
 export function createHouseholdStore(projectId) {
   const household = (householdId) => householdRef(projectId, householdId);

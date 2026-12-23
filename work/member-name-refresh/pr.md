@@ -4,7 +4,7 @@ artifact: pr
 branch: member-name-refresh
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/80
 ---
 
 # feat(me): refresh the member name in households on sign-in

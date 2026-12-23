@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { getAuthClient, getDb } from "./firestore.js";
+import { refreshMemberNameInTransaction } from "./households.js";
 
 const DEFAULT_LOCALE = "ro";
 // Devices per member; an 11th replaces the oldest.
@@ -95,13 +96,23 @@ export function createUserStore(projectId) {
     },
     // Read and write in one transaction, so two first sign-ins cannot both create (DATA-5).
     // Returns { created, profile }; name and email come from the verified token. locale is used only
-    // for a new profile: an existing one keeps its language.
+    // for a new profile: an existing one keeps its language. Also refreshes the member name copied
+    // into each household of an existing profile (DATA-8).
     async upsertProfile({ uid, email, name, locale }) {
       const ref = user(uid);
       return getDb(projectId).runTransaction(async (tx) => {
         const snapshot = await tx.get(ref);
         const fresh = { displayName: name, email }; // null, never undefined: Firestore rejects undefined
         if (snapshot.exists) {
+          // The join rule (routes/invites.js): the token's name, else its e-mail (R2). Every read of
+          // the transaction comes before its first write.
+          await refreshMemberNameInTransaction(
+            tx,
+            projectId,
+            uid,
+            snapshot.get("householdIds") ?? [],
+            name ?? email,
+          );
           tx.update(ref, fresh);
           return {
             created: false,

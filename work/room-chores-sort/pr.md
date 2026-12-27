@@ -4,7 +4,7 @@ artifact: pr
 branch: room-chores-sort
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/81
 ---
 
 # feat(room-chores-sort): sort the chores on the Room page

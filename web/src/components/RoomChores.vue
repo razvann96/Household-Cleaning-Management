@@ -1,21 +1,33 @@
 <script setup>
-import { nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import ChoreSortBuilder from "@/components/ChoreSortBuilder.vue";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
+import { formatSort, parseSort, sortChores } from "@/choreSort.js";
 import { UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 
-// The chores section of the Room page: the list, Add chore, the add/edit dialog and the delete dialog.
+// The chores section of the Room page: the sorted list with its sort builder, Add chore, the add/edit dialog
+// and the delete dialog.
 const props = defineProps({
   room: { type: Object, required: true },
 });
 
-const { t } = useI18n();
+// The room is fixed on this page, so it is neither a sort key nor offered by the builder.
+const ROOM_SORT_KEYS = ["due", "importance", "minutes"];
+const HIDDEN_KEYS = ["room"];
+
+const { t, locale } = useI18n();
 const chores = useChoresStore();
 const router = useRouter();
+const route = useRoute();
+const criteria = computed(() => parseSort(route.query.sort, ROOM_SORT_KEYS));
+const shown = computed(() =>
+  sortChores(chores.byRoom(props.room.id), criteria.value, locale.value),
+);
 const formOpen = ref(false);
 const selected = ref(null); // the chore being edited; null means add
 const deleteOpen = ref(false);
@@ -26,15 +38,18 @@ const addButton = ref(null);
 let deletedIndex = -1;
 let openerId = null; // the chore whose ⋮ opened the delete dialog
 
+// Replace, not push: a sort change adds no history entry (D119).
+function setCriteria(next) {
+  router.replace({ query: { ...route.query, sort: formatSort(next) } });
+}
+
 function openForm(chore = null) {
   selected.value = chore;
   formOpen.value = true;
 }
 
 function openDelete(chore) {
-  deletedIndex = chores
-    .byRoom(props.room.id)
-    .findIndex((c) => c.id === chore.id);
+  deletedIndex = shown.value.findIndex((c) => c.id === chore.id);
   openerId = chore.id;
   toDelete.value = chore;
   deleteOpen.value = true;
@@ -53,7 +68,7 @@ watch(deleteOpen, async (open) => {
 // The ⋮ that opened the dialog left with its row (KI-chore-delete-ui-1): next, else previous, else Add chore.
 async function focusAfterDelete() {
   await nextTick();
-  const list = chores.byRoom(props.room.id);
+  const list = shown.value;
   const next = list[deletedIndex] ?? list[deletedIndex - 1];
   if (next && rows.has(next.id)) {
     rows.get(next.id).focusMenu();
@@ -70,18 +85,25 @@ function openHistory(chore) {
 
 <template>
   <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
-  <ul v-if="chores.byRoom(room.id).length" class="plain-list">
-    <ChoreRow
-      v-for="chore in chores.byRoom(room.id)"
-      :key="chore.id"
-      :ref="(row) => setRow(chore.id, row)"
-      :chore="chore"
-      :timezone="chores.timezone"
-      @edit="openForm(chore)"
-      @delete="openDelete(chore)"
-      @history="openHistory(chore)"
+  <template v-if="shown.length">
+    <ChoreSortBuilder
+      :model-value="criteria"
+      :exclude="HIDDEN_KEYS"
+      @update:model-value="setCriteria"
     />
-  </ul>
+    <ul class="plain-list">
+      <ChoreRow
+        v-for="chore in shown"
+        :key="chore.id"
+        :ref="(row) => setRow(chore.id, row)"
+        :chore="chore"
+        :timezone="chores.timezone"
+        @edit="openForm(chore)"
+        @delete="openDelete(chore)"
+        @history="openHistory(chore)"
+      />
+    </ul>
+  </template>
   <p v-else>{{ t("rooms.noChores") }}</p>
   <v-btn
     ref="addButton"

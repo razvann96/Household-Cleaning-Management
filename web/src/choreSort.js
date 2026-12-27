@@ -1,4 +1,4 @@
-// Multi-criteria order for the All chores page; the criteria live in the URL query `sort`.
+// Multi-criteria order for the All chores and Room pages; the criteria live in the URL query `sort`.
 
 export const SORT_KEYS = ["due", "importance", "room", "minutes"];
 export const DEFAULT_SORT = [{ key: "due", desc: false }];
@@ -39,14 +39,14 @@ export function sortChores(chores, criteria, locale) {
 }
 
 // `?sort=a&sort=b` gives an array: only the first value counts. Unknown and repeated keys are
-// dropped (the first occurrence wins), and nothing valid falls back to the default (R8).
-export function parseSort(value) {
+// dropped (the first occurrence wins; `keys` lists the valid ones), and nothing valid falls back to the default (R8).
+export function parseSort(value, keys = SORT_KEYS) {
   const text = Array.isArray(value) ? value[0] : value;
   const criteria = [];
   for (const part of String(text ?? "").split(",")) {
     const desc = part.startsWith("-");
     const key = desc ? part.slice(1) : part;
-    if (SORT_KEYS.includes(key) && !criteria.some((c) => c.key === key)) {
+    if (keys.includes(key) && !criteria.some((c) => c.key === key)) {
       criteria.push({ key, desc });
     }
   }

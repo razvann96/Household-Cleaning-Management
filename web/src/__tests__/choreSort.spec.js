@@ -84,4 +84,13 @@ describe("parseSort and formatSort", () => {
       { key: "importance", desc: true },
     ]);
   });
+
+  it("accept only the given keys (room-chores-sort R3, R5)", () => {
+    const keys = ["due", "importance", "minutes"];
+
+    expect(parseSort("room,-minutes", keys)).toEqual([
+      { key: "minutes", desc: true },
+    ]);
+    expect(parseSort("room", keys)).toEqual([{ key: "due", desc: false }]);
+  });
 });

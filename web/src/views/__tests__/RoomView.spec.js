@@ -87,19 +87,21 @@ function mockApi({ rooms = [ROOM], chores = [CHORE] } = {}) {
   });
 }
 
-async function mountView(roomId) {
+async function mountView(roomId, query = "") {
   const router = createRouter({ history: createMemoryHistory(), routes });
-  router.push(`/rooms/${roomId}`);
+  router.push(`/rooms/${roomId}${query}`);
   await router.isReady();
   const pinia = createPinia();
   useHouseholdStore(pinia).householdIds = ["h1"];
   useAuthStore(pinia).user = { uid: "u1" };
-  return mount(RoomView, {
+  const wrapper = mount(RoomView, {
     attachTo: document.body,
     global: {
       plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
     },
   });
+  wrapper.router = router; // the sort tests read the URL query
+  return wrapper;
 }
 
 describe("RoomView", () => {
@@ -361,6 +363,134 @@ describe("RoomView", () => {
     }
     afterEach(() => {
       vi.useRealTimers();
+    });
+
+    // Sort on the Room page (room-chores-sort): the criteria live in the URL query `sort`.
+    const SORTABLE = [
+      {
+        ...CHORE,
+        id: "s1",
+        title: "Alpha",
+        minutes: 10,
+        nextDueAt: "2026-12-10T00:00:00.000Z",
+      },
+      {
+        ...CHORE,
+        id: "s2",
+        title: "Bravo",
+        minutes: 40,
+        nextDueAt: "2026-12-08T00:00:00.000Z",
+      },
+      {
+        ...CHORE,
+        id: "s3",
+        title: "Charlie",
+        minutes: 25,
+        nextDueAt: "2026-12-09T00:00:00.000Z",
+      },
+    ];
+    const titles = (wrapper) =>
+      wrapper
+        .findAll('[data-testid="chore-actions"]')
+        .map((button) => button.attributes("aria-label"));
+    const order = (wrapper) =>
+      titles(wrapper).map((label) =>
+        ["Alpha", "Bravo", "Charlie"].find((name) => label.includes(name)),
+      );
+
+    it("shows the sort builder with due ascending and the rows in due order; no builder without chores (R1, R3)", async () => {
+      mockApi({ chores: SORTABLE });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="sort-toggle-due"]').text()).toContain(
+        "1. Due",
+      );
+      expect(wrapper.get('[data-testid="sort-toggle-due"]').text()).toContain(
+        "↑",
+      );
+      expect(order(wrapper)).toEqual(["Bravo", "Charlie", "Alpha"]);
+
+      mockApi({ chores: [] });
+      const empty = await mountView("a");
+      await flushPromises();
+      expect(empty.find('[data-testid="sort-toggle-due"]').exists()).toBe(
+        false,
+      );
+      expect(empty.find('[data-testid="sort-add"]').exists()).toBe(false);
+    });
+
+    it("orders by the URL query, and a click on a toggle replaces the sort and keeps the other query keys (R2, R4)", async () => {
+      mockApi({ chores: SORTABLE });
+      const wrapper = await mountView("a", "?sort=-minutes&x=1");
+      await flushPromises();
+      const length = history.length;
+
+      expect(order(wrapper)).toEqual(["Bravo", "Charlie", "Alpha"]);
+      const replace = vi.spyOn(wrapper.router, "replace");
+      await click(wrapper.get('[data-testid="sort-toggle-minutes"]'));
+      await replace.mock.results[0].value; // the navigation finishes after the click
+      await flushPromises();
+
+      expect(wrapper.router.currentRoute.value.query).toEqual({
+        sort: "minutes",
+        x: "1",
+      });
+      expect(wrapper.router.currentRoute.value.params.roomId).toBe("a");
+      expect(order(wrapper)).toEqual(["Alpha", "Charlie", "Bravo"]);
+      expect(history.length).toBe(length);
+    });
+
+    it("ignores the room key: it is not shown, not offered and falls back to the default (R5)", async () => {
+      mockApi({ chores: SORTABLE });
+      const wrapper = await mountView("a", "?sort=room,-importance");
+      await flushPromises();
+
+      expect(
+        wrapper.get('[data-testid="sort-toggle-importance"]').text(),
+      ).toContain("1. Importance");
+      expect(wrapper.find('[data-testid="sort-toggle-room"]').exists()).toBe(
+        false,
+      );
+      await click(wrapper.get('[data-testid="sort-add"]'));
+      expect(
+        document.body.querySelector('[data-testid="sort-add-room"]'),
+      ).toBeNull();
+      expect(
+        document.body.querySelector('[data-testid="sort-add-minutes"]'),
+      ).not.toBeNull();
+    });
+
+    it("keeps the sort for a new chore and moves the focus after a delete in the shown order (R6)", async () => {
+      del.mockResolvedValue(null);
+      post.mockResolvedValue({
+        ...CHORE,
+        id: "c9",
+        title: "Delta",
+        minutes: 90,
+        nextDueAt: "2026-12-20T00:00:00.000Z",
+      });
+      mockApi({ rooms: [{ ...ROOM, choreCount: 3 }], chores: SORTABLE });
+      const wrapper = await mountView("a", "?sort=-minutes");
+      await flushPromises();
+
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await input("title").setValue("Delta");
+      await save();
+      expect(titles(wrapper)[0]).toContain("Delta");
+
+      // Shown: Delta, Bravo, Charlie, Alpha. Deleting Bravo (index 1) focuses Charlie.
+      await click(wrapper.findAll('[data-testid="chore-actions"]')[1]);
+      await click(inBody('[data-testid="delete-chore"]'));
+      await click(inBody('[data-testid="confirm-chore-delete"]'));
+
+      expect(del).toHaveBeenCalledExactlyOnceWith("/households/h1/chores/s2");
+      expect(document.activeElement).toBe(
+        wrapper.findAll('[data-testid="chore-actions"]')[1].element,
+      );
+      expect(document.activeElement.getAttribute("aria-label")).toContain(
+        "Charlie",
+      );
     });
 
     it("opens an empty chore dialog from Add chore in a room without chores", async () => {
@@ -1017,7 +1147,11 @@ describe("RoomView", () => {
       async function mountWithThree() {
         mockApi({
           rooms: [{ ...ROOM, choreCount: 3 }],
-          chores: [CHORE, ...others],
+          // Due dates in the API order: the default sort shows them as listed, not by title.
+          chores: [CHORE, ...others].map((chore, i) => ({
+            ...chore,
+            nextDueAt: `2026-12-0${i + 1}T00:00:00.000Z`,
+          })),
         });
         const wrapper = await mountView("a");
         await flushPromises();

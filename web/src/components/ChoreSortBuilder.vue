@@ -5,6 +5,8 @@ import { SORT_KEYS } from "@/choreSort.js";
 
 // The criteria in priority order; every change emits a new array (JS-8).
 const criteria = defineModel({ type: Array, required: true });
+// Keys the page cannot use (the Room page has a fixed room): Add does not offer them.
+const props = defineProps({ exclude: { type: Array, default: () => [] } });
 
 const { t } = useI18n();
 const captionId = useId();
@@ -12,7 +14,11 @@ const captionId = useId();
 const label = (key) => t(`pages.chores.sort.keys.${key}`);
 // Each key at most once (R6): Add offers only the keys not in use.
 const free = computed(() =>
-  SORT_KEYS.filter((key) => !criteria.value.some((c) => c.key === key)),
+  SORT_KEYS.filter(
+    (key) =>
+      !props.exclude.includes(key) &&
+      !criteria.value.some((c) => c.key === key),
+  ),
 );
 
 function toggle(index) {

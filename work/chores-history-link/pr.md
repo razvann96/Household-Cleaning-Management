@@ -4,7 +4,7 @@ artifact: pr
 branch: chores-history-link
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/83
 ---
 
 # feat(chores-history-link): add a History link to each All chores row

@@ -4,7 +4,7 @@ artifact: pr
 branch: e2e-ci
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/88
 ---
 
 # chore(e2e-ci): add GitHub Actions CI with lint, build, test and e2e jobs

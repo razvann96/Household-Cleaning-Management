@@ -121,6 +121,21 @@ describe("OnboardingView", () => {
     expect(wrapper.text()).not.toContain("name is too long");
   });
 
+  it("checks the household name when the field loses focus", async () => {
+    const { wrapper } = await mountView();
+    await wrapper.get('[data-testid="template-studio"]').trigger("click");
+    const input = wrapper.get('[data-testid="household-name"] input');
+
+    await input.setValue("");
+    await input.trigger("blur");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="household-name"]').text()).toContain(
+      en.onboarding.error.name,
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("creates the chosen template with the language and the time zone, then opens Rooms for the new household", async () => {
     post.mockResolvedValue({ id: "h2", name: "House" });
     const { wrapper, router, pinia } = await mountView({

@@ -69,15 +69,29 @@ watch(errors, (fields) => {
 
 const close = () => emit("update:modelValue", false);
 
+const checkAll = () =>
+  checkForm(form.value, chores.members, {
+    applianceTypes: appliances.value.map((appliance) => appliance.type),
+    today: today.value,
+  });
+
+// On blur only this field's entry is merged: other fields keep their state.
+function checkField(field) {
+  const next = { ...errors.value };
+  delete next[field];
+  const found = checkAll()[field];
+  if (found) {
+    next[field] = found;
+  }
+  errors.value = next;
+}
+
 async function submit() {
   // :loading only blocks clicks; Enter in a field submits again (one request at a time, R7).
   if (pending.value) {
     return;
   }
-  errors.value = checkForm(form.value, chores.members, {
-    applianceTypes: appliances.value.map((appliance) => appliance.type),
-    today: today.value,
-  });
+  errors.value = checkAll();
   if (Object.keys(errors.value).length > 0) {
     return; // no request (R2)
   }
@@ -128,6 +142,7 @@ async function submit() {
             :error-messages="messages('title')"
             autofocus
             data-testid="chore-title"
+            @blur="checkField('title')"
           />
           <ChoreRepeatFields
             v-model:repeat="form.repeat"
@@ -152,6 +167,7 @@ async function submit() {
             :label="t('rooms.chore.form.minutes')"
             :error-messages="messages('minutes')"
             data-testid="chore-minutes"
+            @blur="checkField('minutes')"
           />
           <v-select
             v-model="form.assignee"

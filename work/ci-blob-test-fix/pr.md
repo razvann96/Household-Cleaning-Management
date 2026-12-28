@@ -4,7 +4,7 @@ artifact: pr
 branch: ci-blob-test-fix
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/90
 ---
 
 # test(http): assert getBlob bytes instead of the Blob class

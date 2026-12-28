@@ -45,6 +45,17 @@ function toggle(day, on) {
   form.value.days[day] = setAvailable(form.value.days[day], on);
 }
 
+// On blur only this day's entry is merged: other days keep their state.
+function checkField(day) {
+  const next = { ...errors.value };
+  delete next[day];
+  const error = checkForm(form.value)[day];
+  if (error) {
+    next[day] = error;
+  }
+  errors.value = next;
+}
+
 async function save() {
   // :loading only blocks clicks; Enter in a field submits again.
   if (pending.value) {
@@ -136,6 +147,7 @@ function retry() {
         :error-messages="errorText(errors[day])"
         density="comfortable"
         :data-testid="`minutes-${day}`"
+        @blur="checkField(day)"
       />
     </div>
     <p

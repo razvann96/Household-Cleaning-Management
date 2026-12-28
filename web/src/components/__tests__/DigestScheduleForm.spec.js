@@ -112,6 +112,40 @@ describe("DigestScheduleForm", () => {
     );
   });
 
+  it("checks the digest time and the quiet hours fields on blur, each on its own", async () => {
+    const { wrapper } = mountForm({ quietHours: QUIET });
+
+    await input(wrapper, "digest-time").setValue("");
+    await input(wrapper, "digest-time").trigger("blur");
+    expect(wrapper.get('[data-testid="digest-time"]').text()).toContain(
+      text.errors.time,
+    );
+
+    await input(wrapper, "quiet-to").setValue("");
+    await input(wrapper, "quiet-to").trigger("blur");
+    expect(wrapper.get('[data-testid="quiet-to"]').text()).toContain(
+      text.errors.time,
+    );
+    expect(wrapper.get('[data-testid="quiet-from"]').text()).not.toContain(
+      text.errors.time,
+    );
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("shows the From-equals-To error only on Save, not on blur", async () => {
+    const { wrapper } = mountForm({ quietHours: QUIET });
+
+    await input(wrapper, "quiet-to").setValue("23:00");
+    await input(wrapper, "quiet-to").trigger("blur");
+    expect(find(wrapper, "quiet-error").exists()).toBe(false);
+
+    await save(wrapper);
+    expect(patch).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="quiet-error"]').text()).toBe(
+      text.errors.same,
+    );
+  });
+
   it("shows the API's quietHours error under From/To and a general message for a 500, with the values kept", async () => {
     const { wrapper } = mountForm({ quietHours: QUIET });
     await input(wrapper, "quiet-from").setValue("21:00");

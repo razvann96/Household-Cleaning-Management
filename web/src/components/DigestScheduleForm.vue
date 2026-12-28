@@ -25,6 +25,17 @@ const hint = computed(() => digestHint(form.value));
 
 const errorText = (key) => (key ? [t(key)] : []);
 
+// On blur only this field's entry is merged; "quietHours" is left to Save.
+function checkField(field) {
+  const next = { ...errors.value };
+  delete next[field];
+  const error = checkSchedule(form.value)[field];
+  if (error) {
+    next[field] = error;
+  }
+  errors.value = next;
+}
+
 async function save() {
   // :loading only blocks clicks; Enter in a field submits again.
   if (pending.value) {
@@ -69,6 +80,7 @@ async function save() {
       :error-messages="errorText(errors.digestTime)"
       class="mb-2"
       data-testid="digest-time"
+      @blur="checkField('digestTime')"
     />
     <v-switch
       v-model="form.quiet"
@@ -87,6 +99,7 @@ async function save() {
           :error-messages="errorText(errors.from)"
           class="time-field"
           data-testid="quiet-from"
+          @blur="checkField('from')"
         />
         <v-text-field
           v-model="form.to"
@@ -95,6 +108,7 @@ async function save() {
           :error-messages="errorText(errors.to)"
           class="time-field"
           data-testid="quiet-to"
+          @blur="checkField('to')"
         />
       </div>
       <p

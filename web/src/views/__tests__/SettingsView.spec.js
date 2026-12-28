@@ -224,6 +224,35 @@ describe("SettingsView", () => {
     );
   });
 
+  it("checks a minutes field on blur without sending, and keeps the other days' errors", async () => {
+    get.mockImplementation(healthOk);
+    const { wrapper } = mountWithLocale("en");
+    await flushPromises();
+    const minutes = (day) =>
+      wrapper.get(`[data-testid="minutes-${day}"] input`);
+    const row = (day) => wrapper.get(`[data-testid="day-${day}"]`).text();
+
+    await minutes("tue").setValue("601");
+    await minutes("tue").trigger("blur");
+    expect(row("tue")).toContain(text.errors.minutes);
+    expect(patch).not.toHaveBeenCalled();
+
+    // R4: a valid blur on Tuesday leaves Monday's error from Save alone.
+    await minutes("tue").setValue("45");
+    await minutes("mon").setValue("700");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    await minutes("tue").trigger("blur");
+    expect(row("mon")).toContain(text.errors.minutes);
+    expect(row("tue")).not.toContain(text.errors.minutes);
+
+    // R7: typing keeps the error until blur.
+    await minutes("mon").setValue("30");
+    expect(row("mon")).toContain(text.errors.minutes);
+    await minutes("mon").trigger("blur");
+    expect(row("mon")).not.toContain(text.errors.minutes);
+  });
+
   it("keeps unsaved edits in the digest form across a preferences save, and unsaved minutes across a digest save", async () => {
     get.mockImplementation(healthOk);
     const { wrapper } = mountWithLocale("en");

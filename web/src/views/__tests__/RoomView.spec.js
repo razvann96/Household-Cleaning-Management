@@ -493,6 +493,136 @@ describe("RoomView", () => {
       );
     });
 
+    // Filters on the Room page (room-chores-filters): assignee and due, in the URL beside `sort`.
+    const FILTERABLE = [
+      { ...SORTABLE[0], due: "overdue", assignee: null },
+      { ...SORTABLE[1], due: "overdue", assignee: null },
+      { ...SORTABLE[2], due: "today", assignee: "u1" },
+      {
+        ...SORTABLE[0],
+        id: "o1",
+        title: "Alpha elsewhere",
+        room: { id: "b", name: "Other" },
+        due: "overdue",
+        assignee: null,
+      },
+    ];
+    // A click on a button that replaces the query: wait for the navigation to finish.
+    async function clickNav(wrapper, testId) {
+      const replace = vi.spyOn(wrapper.router, "replace");
+      await click(wrapper.get(`[data-testid="${testId}"]`));
+      await replace.mock.results.at(-1).value;
+      await flushPromises();
+    }
+    const queryOf = (wrapper) => wrapper.router.currentRoute.value.query;
+
+    it("shows the assignee select and due chips without a room select, only when the room has chores (R1, R2)", async () => {
+      mockApi({ chores: FILTERABLE });
+      const wrapper = await mountView("a");
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="filter-assignee"]').exists()).toBe(
+        true,
+      );
+      expect(wrapper.find('[data-testid="filter-due-overdue"]').exists()).toBe(
+        true,
+      );
+      expect(wrapper.find('[data-testid="filter-room"]').exists()).toBe(false);
+
+      mockApi({ chores: [] });
+      const empty = await mountView("a");
+      await flushPromises();
+      expect(empty.find('[data-testid="filter-assignee"]').exists()).toBe(
+        false,
+      );
+      expect(empty.find('[data-testid="filter-due-overdue"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("lists this room's matching chores in sort order and ignores a room in the URL, keeping it after a click (R3, R4)", async () => {
+      mockApi({ chores: FILTERABLE });
+      const wrapper = await mountView(
+        "a",
+        "?assignee=pool&due=overdue&sort=-minutes&room=x",
+      );
+      await flushPromises();
+
+      expect(order(wrapper)).toEqual(["Bravo", "Alpha"]);
+      const replace = vi.spyOn(wrapper.router, "replace");
+      await click(wrapper.get('[data-testid="filter-due-today"]'));
+      await replace.mock.results[0].value;
+      await flushPromises();
+      expect(queryOf(wrapper)).toEqual({
+        assignee: "pool",
+        due: "overdue,today",
+        sort: "-minutes",
+        room: "x",
+      });
+      expect(order(wrapper)).toEqual(["Bravo", "Alpha"]);
+    });
+
+    it("replaces the query on a chip click and shows an unknown assignee as no longer available (R4, R5)", async () => {
+      mockApi({ chores: FILTERABLE });
+      const wrapper = await mountView("a", "?sort=minutes&x=1");
+      await flushPromises();
+      const length = history.length;
+
+      const replace = vi.spyOn(wrapper.router, "replace");
+      await click(wrapper.get('[data-testid="filter-due-today"]'));
+      await replace.mock.results[0].value;
+      await flushPromises();
+      expect(queryOf(wrapper)).toEqual({
+        sort: "minutes",
+        x: "1",
+        due: "today",
+      });
+      expect(order(wrapper)).toEqual(["Charlie"]);
+      expect(history.length).toBe(length);
+
+      const stale = await mountView("a", "?due=bogus&assignee=gone");
+      await flushPromises();
+      expect(stale.get('[data-testid="filter-assignee"]').text()).toContain(
+        "No longer available",
+      );
+      expect(stale.find('[data-testid="room-filters-empty"]').exists()).toBe(
+        true,
+      );
+      expect(
+        stale
+          .get('[data-testid="filter-due-overdue"]')
+          .attributes("aria-pressed"),
+      ).toBe("false");
+    });
+
+    it("shows an empty state with Clear filters that keeps the sort, and focuses the next shown row after a delete (R6, R7)", async () => {
+      del.mockResolvedValue(null);
+      mockApi({ chores: FILTERABLE });
+      const wrapper = await mountView("a", "?assignee=u1&sort=minutes");
+      await flushPromises();
+      expect(order(wrapper)).toEqual(["Charlie"]);
+
+      await clickNav(wrapper, "filter-due-overdue");
+      expect(wrapper.find('[data-testid="room-filters-empty"]').exists()).toBe(
+        true,
+      );
+      expect(wrapper.find('[data-testid="sort-toggle-minutes"]').exists()).toBe(
+        true,
+      );
+      await clickNav(wrapper, "filters-clear");
+      expect(queryOf(wrapper)).toEqual({ sort: "minutes" });
+      expect(order(wrapper)).toEqual(["Alpha", "Charlie", "Bravo"]);
+
+      await clickNav(wrapper, "filter-due-overdue");
+      // Shown: Alpha, Bravo. Deleting Alpha focuses Bravo.
+      await click(wrapper.findAll('[data-testid="chore-actions"]')[0]);
+      await click(inBody('[data-testid="delete-chore"]'));
+      await click(inBody('[data-testid="confirm-chore-delete"]'));
+      expect(document.activeElement.getAttribute("aria-label")).toContain(
+        "Bravo",
+      );
+    });
+
     it("opens an empty chore dialog from Add chore in a room without chores", async () => {
       mockApi({ chores: [] });
       const wrapper = await mountView("a");
@@ -1321,7 +1451,10 @@ describe("RoomView", () => {
     async function openAdd(wrapper, type) {
       await wrapper.get('[data-testid="add-appliance"]').trigger("click");
       await flushPromises();
-      await wrapper.findComponent(VSelect).setValue(type);
+      await wrapper
+        .findComponent(ApplianceFormDialog)
+        .findComponent(VSelect)
+        .setValue(type);
       await flushPromises();
     }
 
@@ -1494,13 +1627,17 @@ describe("RoomView", () => {
       await wrapper.get('[data-testid="add-appliance"]').trigger("click");
       await flushPromises();
       const offered = wrapper
+        .findComponent(ApplianceFormDialog)
         .findComponent(VSelect)
         .props("items")
         .map((item) => item.value);
       expect(offered).toHaveLength(13);
       expect(offered).not.toContain("fridge");
       expect(offered).not.toContain("oven");
-      await wrapper.findComponent(VSelect).setValue("dishwasher");
+      await wrapper
+        .findComponent(ApplianceFormDialog)
+        .findComponent(VSelect)
+        .setValue("dishwasher");
       await flushPromises();
       expect(inBody('[data-testid="appliance-name"] input').element.value).toBe(
         "Dishwasher",

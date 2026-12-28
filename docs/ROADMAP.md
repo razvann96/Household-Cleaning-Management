@@ -88,6 +88,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 80 | today-notice-household-check | Stage 10 · Today's snackbar ignores a household change (the follow-up of removed-member-redirect): `TodayNotice` captures the current household when Undo or Add photo is tapped, uploads the photo to it and skips the Undo error, "Photo added" and the photo error when the household changed meanwhile; the snackbar closes when the current household changes (D232; closes TD-removed-member-redirect-F4, KI-removed-member-redirect-1) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/79 |
 | 81 | member-name-refresh | Stage 10 · `PUT /api/me` also refreshes `members[uid].name` in every household of the profile that still lists the caller, in the profile's transaction (the token's name, else its e-mail; households already holding the name are not written); closes TD-auth-api-F1 | done | https://github.com/razvann96/Household-Cleaning-Management/pull/80 |
 | 82 | room-chores-sort | Stage 10 · The sort builder of All chores on the Room page, without the room criterion: `parseSort(value, keys)` and `ChoreSortBuilder` (`exclude`) are reused; the order is in the URL query `sort` (D119, D234), default due ascending, a change uses `router.replace`, the delete focus follows the shown order; web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/81 |
+| 83 | room-chores-filters | Stage 10 · The filters of All chores on the Room page, without the room select: `ChoreFilters` gains `hideRoom`, `filterChores` is reused; `assignee` and `due` are in the URL query beside `sort` (D217, D235), a change uses `router.replace`, an empty state offers Clear filters (keeps `sort`); web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/82 |
 
 ## Follow-ups
 
@@ -105,7 +106,6 @@ Items found while working on other tasks, not yet scheduled.
 | history-combined-filters | Room and person filters together on History: API validation and more composite indexes (reverses D116), only if wanted | `history-filters-ui` |
 | chores-history-link | A History link for each chore on the All chores page, which has no row menu | `history-filters-ui` |
 | history-live | Live History: the same listen-then-refetch, with a "New entries" button or a first-page refetch (History is paged) | `realtime-other-pages` |
-| room-chores-filters | The filters of the All chores page on the Room page (`ChoreFilters.vue` without the room select), only if wanted | `room-chores-sort` |
 | onboarding-exclusions | `POST /api/households` accepts unticked rooms, appliances and chores (needed before `onboarding-tick-list`) | `households-write-api`, `onboarding-ui` |
 | onboarding-tick-list | Untick rooms, appliances and chores on the onboarding page (`v-treeview`), sent with the create; the rest of roadmap item 22 | `onboarding-ui` |
 | appliance-duplicates | Two appliances of one type in a room: an appliance ID instead of the type, a data migration and API changes (reverses D63) | `appliances-crud-ui` |

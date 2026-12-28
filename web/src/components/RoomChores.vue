@@ -2,16 +2,18 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
+import ChoreFilters from "@/components/ChoreFilters.vue";
 import ChoreSortBuilder from "@/components/ChoreSortBuilder.vue";
 import ChoreDeleteDialog from "@/components/ChoreDeleteDialog.vue";
 import ChoreFormDialog from "@/components/ChoreFormDialog.vue";
 import ChoreRow from "@/components/ChoreRow.vue";
+import { filterChores, parseFilters, withFilters } from "@/choreFilters.js";
 import { formatSort, parseSort, sortChores } from "@/choreSort.js";
 import { UI_ICONS } from "@/icons.js";
 import { useChoresStore } from "@/stores/chores.js";
 
-// The chores section of the Room page: the sorted list with its sort builder, Add chore, the add/edit dialog
-// and the delete dialog.
+// The chores section of the Room page: the filtered, sorted list with its sort builder and filters,
+// Add chore, the add/edit dialog and the delete dialog.
 const props = defineProps({
   room: { type: Object, required: true },
 });
@@ -25,8 +27,15 @@ const chores = useChoresStore();
 const router = useRouter();
 const route = useRoute();
 const criteria = computed(() => parseSort(route.query.sort, ROOM_SORT_KEYS));
+// `room` is fixed by the page: a `room` in the URL is neither read nor changed.
+const filters = computed(() => ({ ...parseFilters(route.query), room: null }));
+const inRoom = computed(() => chores.byRoom(props.room.id));
 const shown = computed(() =>
-  sortChores(chores.byRoom(props.room.id), criteria.value, locale.value),
+  sortChores(
+    filterChores(inRoom.value, filters.value),
+    criteria.value,
+    locale.value,
+  ),
 );
 const formOpen = ref(false);
 const selected = ref(null); // the chore being edited; null means add
@@ -42,6 +51,16 @@ let openerId = null; // the chore whose ⋮ opened the delete dialog
 function setCriteria(next) {
   router.replace({ query: { ...route.query, sort: formatSort(next) } });
 }
+
+// Replace, not push, as for the sort. withFilters drops `room`, so it is put back.
+function setFilters(next) {
+  const query = withFilters(route.query, { ...next, room: null });
+  if (route.query.room !== undefined) {
+    query.room = route.query.room;
+  }
+  router.replace({ query });
+}
+const clearFilters = () => setFilters({ assignee: null, due: [] });
 
 function openForm(chore = null) {
   selected.value = chore;
@@ -85,13 +104,31 @@ function openHistory(chore) {
 
 <template>
   <h2 class="text-h6 mb-2">{{ t("rooms.sections.chores") }}</h2>
-  <template v-if="shown.length">
+  <template v-if="inRoom.length">
     <ChoreSortBuilder
       :model-value="criteria"
       :exclude="HIDDEN_KEYS"
       @update:model-value="setCriteria"
     />
-    <ul class="plain-list">
+    <ChoreFilters
+      hide-room
+      :model-value="filters"
+      @update:model-value="setFilters"
+    />
+    <template v-if="shown.length === 0">
+      <p data-testid="room-filters-empty">
+        {{ t("pages.chores.filter.noMatch") }}
+      </p>
+      <v-btn
+        variant="tonal"
+        min-height="44"
+        data-testid="filters-clear"
+        @click="clearFilters"
+      >
+        {{ t("pages.chores.filter.clear") }}
+      </v-btn>
+    </template>
+    <ul v-else class="plain-list">
       <ChoreRow
         v-for="chore in shown"
         :key="chore.id"

@@ -4,7 +4,7 @@ artifact: pr
 branch: ci-required-checks
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/89
 ---
 
 # chore(ci): require CI checks on main through a ruleset

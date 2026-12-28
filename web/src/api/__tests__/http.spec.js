@@ -155,9 +155,11 @@ describe("photo bytes", () => {
     const blob = await getBlob("/photo");
     const error = await getBlob("/missing").catch((caught) => caught);
 
-    expect(blob).toBeInstanceOf(Blob);
     expect(blob.type).toBe("image/png");
     expect(blob.size).toBe(3);
+    expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual([
+      1, 2, 3,
+    ]);
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(404);
     expect(error.message).toBe("Photo not found");

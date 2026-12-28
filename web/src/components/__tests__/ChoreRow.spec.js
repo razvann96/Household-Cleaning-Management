@@ -62,6 +62,14 @@ describe("ChoreRow", () => {
     }
   });
 
+  it("a row outside the All chores page has no History link (R4)", () => {
+    const wrapper = mountRow({});
+
+    expect(wrapper.find('[data-testid="chore-history-link"]').exists()).toBe(
+      false,
+    );
+  });
+
   it("shows 'never done' and no badge for a chore never done and without a due date", () => {
     const wrapper = mountRow({});
 

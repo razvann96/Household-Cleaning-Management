@@ -1272,6 +1272,73 @@ describe("RoomView", () => {
       expect(post).not.toHaveBeenCalled();
     });
 
+    it("checks the days field on blur without touching the other fields", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+
+      await input("title").trigger("blur");
+      await click(field("repeat-elastic"));
+      await input("days").setValue("0");
+      await input("days").trigger("blur");
+      await flushPromises();
+      expect(field("days").text()).toContain(
+        en.rooms.chore.form.error.everyDays,
+      );
+      expect(field("title").text()).toContain(en.rooms.chore.form.error.title);
+
+      await input("days").setValue("3");
+      await input("days").trigger("blur");
+      await flushPromises();
+      expect(field("days").text()).not.toContain(
+        en.rooms.chore.form.error.everyDays,
+      );
+      expect(field("title").text()).toContain(en.rooms.chore.form.error.title);
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it("checks the first due day on blur only: an empty day is valid and typing does not check", async () => {
+      fixToday();
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      await click(field("more"));
+
+      await input("due").setValue("2020-01-01");
+      expect(field("due").text()).not.toContain(
+        en.rooms.chore.form.error.dueOn,
+      );
+      await input("due").trigger("blur");
+      await flushPromises();
+      expect(field("due").text()).toContain(en.rooms.chore.form.error.dueOn);
+
+      await input("due").setValue("");
+      expect(field("due").text()).toContain(en.rooms.chore.form.error.dueOn);
+      await input("due").trigger("blur");
+      await flushPromises();
+      expect(field("due").text()).not.toContain(
+        en.rooms.chore.form.error.dueOn,
+      );
+    });
+
+    it("shows no days error on blur when the chore does not repeat after N days", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+
+      await click(field("repeat-once"));
+      await input("title").trigger("blur");
+      await input("minutes").trigger("blur");
+      await flushPromises();
+
+      expect(document.body.textContent).not.toContain(
+        en.rooms.chore.form.error.everyDays,
+      );
+    });
+
     it("opens the section with the translated due day message when the PATCH of a fixed chore answers 400 for dueOn", async () => {
       fixToday();
       const fixed = {

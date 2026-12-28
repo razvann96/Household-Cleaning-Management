@@ -13,6 +13,8 @@ const notify = defineModel("notify", { type: String, required: true });
 const applianceType = defineModel("applianceType", { default: null });
 const dueOn = defineModel("dueOn", { default: "" });
 
+const emit = defineEmits(["check"]);
+
 const props = defineProps({
   appliances: { type: Array, default: () => [] }, // the room's
   today: { type: String, required: true }, // the household's day key
@@ -161,6 +163,7 @@ const dueHint = computed(() => {
           persistent-hint
           :error-messages="messages('dueOn')"
           data-testid="chore-due"
+          @blur="emit('check')"
         />
       </v-expansion-panel-text>
     </v-expansion-panel>

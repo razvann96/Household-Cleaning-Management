@@ -24,6 +24,8 @@ const yearMonth = defineModel("yearMonth", { required: true });
 const yearDay = defineModel("yearDay", { required: true });
 const yearInterval = defineModel("yearInterval", { required: true });
 
+const emit = defineEmits(["check"]);
+
 defineProps({
   locked: { type: Boolean, default: false },
   errors: { type: Object, default: () => ({}) }, // field → translation key
@@ -65,6 +67,7 @@ const intervals = [1, 2, 3, 4];
       :label="t('rooms.chore.form.everyDays')"
       :error-messages="errors.everyDays ? [t(errors.everyDays)] : []"
       data-testid="chore-days"
+      @blur="emit('check')"
     />
     <div v-if="repeat === 'fixed'" class="mb-2">
       <v-btn-toggle

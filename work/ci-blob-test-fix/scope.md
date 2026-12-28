@@ -2,7 +2,7 @@
 task: ci-blob-test-fix
 artifact: scope
 version: 1
-status: draft
+status: confirmed
 branch: ci-blob-test-fix
 roadmap_item: new
 ---

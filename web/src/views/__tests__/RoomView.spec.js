@@ -220,6 +220,29 @@ describe("RoomView", () => {
     expect(useChoresStore().byRoom("a")[0].room.name).toBe("Living");
   });
 
+  it("checks the room name when the field loses focus, clears the error once valid, and sends nothing", async () => {
+    mockApi();
+    const wrapper = await mountView("a");
+    await flushPromises();
+    await wrapper.get('[data-testid="rename-room"]').trigger("click");
+    await flushPromises();
+    const field = inBody('[data-testid="room-name"]');
+    const input = inBody('[data-testid="room-name"] input');
+
+    await input.setValue("");
+    expect(field.text()).not.toContain(en.rooms.form.error.name);
+    await input.trigger("blur");
+    await flushPromises();
+    expect(field.text()).toContain(en.rooms.form.error.name);
+    expect(patch).not.toHaveBeenCalled();
+
+    await input.setValue("Living");
+    expect(field.text()).toContain(en.rooms.form.error.name); // typing alone
+    await input.trigger("blur");
+    await flushPromises();
+    expect(field.text()).not.toContain(en.rooms.form.error.name);
+  });
+
   it("shows the translated name message when the API rejects the name", async () => {
     mockApi();
     patch.mockRejectedValue(
@@ -338,6 +361,49 @@ describe("RoomView", () => {
 
     const deleteDialogOpen = (wrapper) =>
       wrapper.findComponent(ChoreDeleteDialog).props("modelValue");
+
+    it("checks a chore field when it loses focus: only that field shows its error", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+
+      await input("minutes").setValue("0");
+      await input("minutes").trigger("blur");
+      await flushPromises();
+
+      expect(field("minutes").text()).toContain(
+        en.rooms.chore.form.error.minutes,
+      );
+      expect(field("title").text()).not.toContain(
+        en.rooms.chore.form.error.title,
+      );
+      expect(post).not.toHaveBeenCalled();
+    });
+
+    it("shows the title error on the first blur of a new dialog and starts clean when reopened", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+
+      await input("title").trigger("blur");
+      await flushPromises();
+      expect(field("title").text()).toContain(en.rooms.chore.form.error.title);
+      expect(field("minutes").text()).not.toContain(
+        en.rooms.chore.form.error.minutes,
+      );
+      expect(sectionOpen()).toBe(false);
+
+      await wrapper
+        .findComponent(ChoreFormDialog)
+        .vm.$emit("update:modelValue", false);
+      await flushPromises();
+      await click(wrapper.get('[data-testid="add-chore"]'));
+      expect(field("title").text()).not.toContain(
+        en.rooms.chore.form.error.title,
+      );
+    });
 
     // The "More options" section of the chore dialog.
     const sectionOpen = () =>
@@ -1467,6 +1533,25 @@ describe("RoomView", () => {
 
     const deleteDialogOpen = (wrapper) =>
       wrapper.findComponent(ApplianceDeleteDialog).props("modelValue");
+
+    it("checks the appliance name when the field loses focus", async () => {
+      mockApi({
+        rooms: [{ ...ROOM, appliances: [{ type: "fridge", name: "" }] }],
+      });
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await openRename(wrapper);
+
+      const input = inBody('[data-testid="appliance-name"] input');
+      await input.setValue("x".repeat(61));
+      await input.trigger("blur");
+      await flushPromises();
+
+      expect(inBody('[data-testid="appliance-name"]').text()).toContain(
+        en.rooms.form.error.name,
+      );
+      expect(patch).not.toHaveBeenCalled();
+    });
 
     it("opens a menu with Rename and Delete from an appliance chip", async () => {
       mockApi();

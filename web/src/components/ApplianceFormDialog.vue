@@ -65,16 +65,23 @@ function pickType(key) {
 
 const close = () => emit("update:modelValue", false);
 
+// Same rule as checkName in the API (VUE-7); used on blur and on Save.
+function checkName() {
+  const trimmed = name.value.trim();
+  const valid = trimmed.length >= 1 && trimmed.length <= MAX_NAME_LENGTH;
+  nameError.value = valid ? null : "rooms.form.error.name";
+  return valid;
+}
+
 async function submit() {
   // :loading only blocks clicks; Enter in the field submits again.
   if (pending.value) {
     return;
   }
-  const trimmed = name.value.trim();
-  if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) {
-    nameError.value = "rooms.form.error.name"; // as checkName in the API (VUE-7)
+  if (!checkName()) {
     return;
   }
+  const trimmed = name.value.trim();
   pending.value = true;
   nameError.value = null;
   message.value = null;
@@ -135,6 +142,7 @@ async function submit() {
             :error-messages="nameErrors"
             :autofocus="!!appliance"
             data-testid="appliance-name"
+            @blur="checkName"
           />
           <BaseState
             v-if="message"

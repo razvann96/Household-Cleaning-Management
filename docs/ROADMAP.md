@@ -90,6 +90,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 82 | room-chores-sort | Stage 10 · The sort builder of All chores on the Room page, without the room criterion: `parseSort(value, keys)` and `ChoreSortBuilder` (`exclude`) are reused; the order is in the URL query `sort` (D119, D234), default due ascending, a change uses `router.replace`, the delete focus follows the shown order; web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/81 |
 | 83 | room-chores-filters | Stage 10 · The filters of All chores on the Room page, without the room select: `ChoreFilters` gains `hideRoom`, `filterChores` is reused; `assignee` and `due` are in the URL query beside `sort` (D217, D235), a change uses `router.replace`, an empty state offers Clear filters (keeps `sort`); web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/82 |
 | 84 | chores-history-link | Stage 10 · A History link (icon + "History"/"Istoric", 44 px) beside the room chip on every All chores row, opening `/history?choreId=<id>` (D211); overview mode of `ChoreRow` only, the Room page keeps its ⋮ menu item; web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/83 |
+| 85 | invites-qr | Stage 10 · The new invite link also shows as a QR code under the link field (the follow-up of item 58, D237): `qrcode` 1.5.4 in the browser, black on white with a 4-module quiet zone at about 200 px in every theme, a translated `alt`, a 44 px "Download QR code" button saving `invite-qr.png`, shown once with the link, and a `role="alert"` message when it cannot be made (Copy and Share keep working) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/84 |
 
 ## Follow-ups
 
@@ -102,7 +103,6 @@ Items found while working on other tasks, not yet scheduled.
 | pwa-standalone-sign-in | Google sign-in inside the iPhone home-screen app (`signInWithRedirect` when standalone, KI-pwa-install-1), with or after `deploy` (the worker already skips `/__/` since known-issue-cleanup) | `pwa-install` |
 | household-pause | Pause the whole household (the brief's MVP wording), if still wanted | `vacation-mode` |
 | calendar-vacation | Show a member's away days and the due days moved by vacation mode on the calendar (D133, D134) | `calendar-view` |
-| invites-qr | Show a new invite link as a QR code in Settings (`qrcode` 1.5.4, or the zero-dependency `uqr` with SVG output) | `invites-ui` |
 | household-create-more | A "create another household" flow of its own for members who already have one (today Settings → "New household" reuses the onboarding page) | `household-switcher` |
 | history-combined-filters | Room and person filters together on History: API validation and more composite indexes (reverses D116), only if wanted | `history-filters-ui` |
 | history-live | Live History: the same listen-then-refetch, with a "New entries" button or a first-page refetch (History is paged) | `realtime-other-pages` |

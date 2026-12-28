@@ -94,6 +94,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 86 | validation-on-blur | Stage 10 · Slice 1 of the follow-up of validation-messages (D238): the room, appliance and onboarding name fields and the chore title and minutes fields run their existing check when they lose focus (also an untouched empty field), keeping only that field's error; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/85 |
 | 87 | validation-on-blur-settings | Stage 10 · Slice 2 of the follow-up of validation-messages (D238): each weekday-minutes field of the member preferences and the digest time and quiet-hours From and To fields run their existing check when they lose focus, keeping only that field's error; the combined From-equals-To rule and the API's errors stay on Save; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/86 |
 | 88 | validation-on-blur-chore | Stage 10 · Slice 3 of the follow-up of validation-messages (D238), closing the series: the chore dialog's "Every N days" field and the "More options" first-due-day field run their existing check when they lose focus, keeping only that field's error; the fixed-rule selects need no check; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/87 |
+| 89 | e2e-ci | Stage 10 · Continuous integration: one GitHub Actions workflow, `.github/workflows/ci.yml`, runs lint, build, unit tests and the Playwright smoke test as four parallel jobs on every pull request to `main` and every push to `main`; the e2e job has a 15-minute limit, no retry and uploads `web/test-results/` on failure; no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/88 |
 
 ## Follow-ups
 
@@ -101,8 +102,9 @@ Items found while working on other tasks, not yet scheduled.
 
 | Slug | Description | Found in |
 | --- | --- | --- |
+| ci-caching | Cache the Firebase emulator jars and Playwright browsers in the CI workflow, if runs are slow | `e2e-ci` |
+| ci-required-checks | Make the four CI jobs (`lint`, `build`, `test`, `e2e`) required checks on `main` (a GitHub branch-protection setting, no code) | `e2e-ci` |
 | freshness-decay | A time-decay freshness score from `lastDoneAt` and the period, only if wanted | `room-freshness-tiles`, `freshness-elsewhere` |
-| e2e-ci | Run the smoke test (`npm --prefix web run test:e2e`) in a GitHub Actions workflow, if CI is added | `e2e-smoke` |
 | pwa-standalone-sign-in | Google sign-in inside the iPhone home-screen app (`signInWithRedirect` when standalone, KI-pwa-install-1), with or after `deploy` (the worker already skips `/__/` since known-issue-cleanup) | `pwa-install` |
 | household-pause | Pause the whole household (the brief's MVP wording), if still wanted | `vacation-mode` |
 | calendar-vacation | Show a member's away days and the due days moved by vacation mode on the calendar (D133, D134) | `calendar-view` |

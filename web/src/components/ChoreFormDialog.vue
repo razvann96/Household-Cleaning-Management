@@ -160,6 +160,7 @@ async function submit() {
             v-model:year-interval="form.yearInterval"
             :locked="form.fixedLocked"
             :errors="errors"
+            @check="checkField('everyDays')"
           />
           <v-text-field
             v-model="form.minutes"
@@ -188,6 +189,7 @@ async function submit() {
             :chore="chore"
             :timezone="chores.timezone"
             :errors="errors"
+            @check="checkField('dueOn')"
           />
           <BaseState
             v-if="message"

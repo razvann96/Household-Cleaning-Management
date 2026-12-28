@@ -95,6 +95,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 87 | validation-on-blur-settings | Stage 10 · Slice 2 of the follow-up of validation-messages (D238): each weekday-minutes field of the member preferences and the digest time and quiet-hours From and To fields run their existing check when they lose focus, keeping only that field's error; the combined From-equals-To rule and the API's errors stay on Save; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/86 |
 | 88 | validation-on-blur-chore | Stage 10 · Slice 3 of the follow-up of validation-messages (D238), closing the series: the chore dialog's "Every N days" field and the "More options" first-due-day field run their existing check when they lose focus, keeping only that field's error; the fixed-rule selects need no check; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/87 |
 | 89 | e2e-ci | Stage 10 · Continuous integration: one GitHub Actions workflow, `.github/workflows/ci.yml`, runs lint, build, unit tests and the Playwright smoke test as four parallel jobs on every pull request to `main` and every push to `main`; the e2e job has a 15-minute limit, no retry and uploads `web/test-results/` on failure; no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/88 |
+| 90 | ci-required-checks | Stage 10 · Continuous integration: a versioned GitHub ruleset, `.github/rulesets/main.json`, makes `main` change only through a pull request whose `lint`, `build`, `test` and `e2e` jobs passed on an up-to-date branch (no deletion or force-push, repository admin bypass), applied by `scripts/apply-main-ruleset.sh` (`gh api`, create or update by name); a test keeps the check names equal to the `ci.yml` job IDs; also fixes the digest scheduler test that failed on Node's `ExperimentalWarning`; no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/89 |
 
 ## Follow-ups
 
@@ -103,7 +104,6 @@ Items found while working on other tasks, not yet scheduled.
 | Slug | Description | Found in |
 | --- | --- | --- |
 | ci-caching | Cache the Firebase emulator jars and Playwright browsers in the CI workflow, if runs are slow | `e2e-ci` |
-| ci-required-checks | Make the four CI jobs (`lint`, `build`, `test`, `e2e`) required checks on `main` (a GitHub branch-protection setting, no code) | `e2e-ci` |
 | freshness-decay | A time-decay freshness score from `lastDoneAt` and the period, only if wanted | `room-freshness-tiles`, `freshness-elsewhere` |
 | pwa-standalone-sign-in | Google sign-in inside the iPhone home-screen app (`signInWithRedirect` when standalone, KI-pwa-install-1), with or after `deploy` (the worker already skips `/__/` since known-issue-cleanup) | `pwa-install` |
 | household-pause | Pause the whole household (the brief's MVP wording), if still wanted | `vacation-mode` |

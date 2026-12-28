@@ -95,7 +95,11 @@ test("startDigestScheduler runs on each tick, skips a tick while a run is pendin
   t.mock.timers.tick(1000);
   assert.equal(runOnce.mock.callCount(), 2);
   await settle();
-  assert.match(logged.mock.calls[0].arguments[0], /boom/);
+  const messages = logged.mock.calls.map((call) => String(call.arguments[0]));
+  assert.ok(
+    messages.some((message) => /boom/.test(message)),
+    "the failed run is logged",
+  );
 
   fail = false;
   t.mock.timers.tick(1000); // the failed run did not stop the timer

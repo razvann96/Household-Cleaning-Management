@@ -96,6 +96,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 88 | validation-on-blur-chore | Stage 10 · Slice 3 of the follow-up of validation-messages (D238), closing the series: the chore dialog's "Every N days" field and the "More options" first-due-day field run their existing check when they lose focus, keeping only that field's error; the fixed-rule selects need no check; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/87 |
 | 89 | e2e-ci | Stage 10 · Continuous integration: one GitHub Actions workflow, `.github/workflows/ci.yml`, runs lint, build, unit tests and the Playwright smoke test as four parallel jobs on every pull request to `main` and every push to `main`; the e2e job has a 15-minute limit, no retry and uploads `web/test-results/` on failure; no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/88 |
 | 90 | ci-required-checks | Stage 10 · Continuous integration: a versioned GitHub ruleset, `.github/rulesets/main.json`, makes `main` change only through a pull request whose `lint`, `build`, `test` and `e2e` jobs passed on an up-to-date branch (no deletion or force-push, repository admin bypass), applied by `scripts/apply-main-ruleset.sh` (`gh api`, create or update by name); a test keeps the check names equal to the `ci.yml` job IDs; also fixes the digest scheduler test that failed on Node's `ExperimentalWarning`; no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/89 |
+| 91 | ci-blob-test-fix | Stage 10 · Continuous integration: the `getBlob` unit test asserts the blob's type, size and bytes instead of `instanceof Blob`, which failed on Node 22 in CI because `Response.blob()` returns Node's `Blob` while jsdom's global differs; test only, no production code and no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/90 |
 
 ## Follow-ups
 
@@ -103,6 +104,7 @@ Items found while working on other tasks, not yet scheduled.
 
 | Slug | Description | Found in |
 | --- | --- | --- |
+| e2e-ci-speed | The `e2e` job takes about 13 minutes; look for a faster setup if it becomes a problem (see also `ci-caching`) | `ci-blob-test-fix` |
 | ci-caching | Cache the Firebase emulator jars and Playwright browsers in the CI workflow, if runs are slow | `e2e-ci` |
 | freshness-decay | A time-decay freshness score from `lastDoneAt` and the period, only if wanted | `room-freshness-tiles`, `freshness-elsewhere` |
 | pwa-standalone-sign-in | Google sign-in inside the iPhone home-screen app (`signInWithRedirect` when standalone, KI-pwa-install-1), with or after `deploy` (the worker already skips `/__/` since known-issue-cleanup) | `pwa-install` |

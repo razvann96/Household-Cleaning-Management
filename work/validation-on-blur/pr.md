@@ -4,7 +4,7 @@ artifact: pr
 branch: validation-on-blur
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/85
 ---
 
 # feat(validation-on-blur): check name, title and minutes fields on blur

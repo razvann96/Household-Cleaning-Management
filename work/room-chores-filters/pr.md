@@ -4,7 +4,7 @@ artifact: pr
 branch: room-chores-filters
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/82
 ---
 
 # feat(room-chores-filters): filter the chores on the Room page

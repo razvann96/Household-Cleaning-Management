@@ -167,7 +167,7 @@ The web lint rejects static `style="…"` attributes in templates (`vue/no-stati
 | `test` | `npm --prefix api test` and `npm --prefix web run test:unit -- --run` | Java 21 |
 | `e2e` | `npm --prefix web run test:e2e` | Java 21, Chromium; 15-minute limit, no retry |
 
-A failed `e2e` run uploads `web/test-results/` as the artifact `e2e-test-results` (7 days): download it from the run's page and open a trace with `npx --prefix web playwright show-trace <trace.zip>`. Making the jobs required checks is a GitHub setting (branch protection), not part of the repository.
+A failed `e2e` run uploads `web/test-results/` as the artifact `e2e-test-results` (7 days): download it from the run's page and open a trace with `npx --prefix web playwright show-trace <trace.zip>`. The jobs are required checks on `main` through the ruleset `.github/rulesets/main.json` (pull request needed, branch up to date, no force-push or deletion; the repository admin can bypass). After a change to the file, or in a new fork, apply it with `bash scripts/apply-main-ruleset.sh` (needs `gh auth login` with admin rights; running it again updates the ruleset by name). `api/test/main-ruleset.test.js` checks that the required names equal the job IDs of `ci.yml`: rename a job and the ruleset together.
 
 ### Manual checks
 

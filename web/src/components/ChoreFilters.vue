@@ -5,8 +5,10 @@ import { DUE_STATES, POOL, roomOptions } from "@/choreFilters.js";
 import { useAuthStore } from "@/stores/auth.js";
 import { useChoresStore } from "@/stores/chores.js";
 
-// The filters of the All chores page: { room, assignee, due }. The URL holds them, so every change
-// emits a new object (JS-8). The options come from the loaded chores and members: no request.
+// The filters of the All chores page and the Room page: { room, assignee, due }. The URL holds them,
+// so every change emits a new object (JS-8). The options come from the loaded chores and members: no
+// request. The Room page fixes the room, so it passes hideRoom.
+defineProps({ hideRoom: { type: Boolean, default: false } });
 const filters = defineModel({ type: Object, required: true });
 
 const { t, locale } = useI18n();
@@ -57,6 +59,7 @@ function change(key, value) {
 <template>
   <div class="d-flex flex-wrap align-center ga-2 mb-4">
     <v-select
+      v-if="!hideRoom"
       :model-value="filters.room"
       :items="roomItems"
       :label="t('pages.chores.filter.room')"

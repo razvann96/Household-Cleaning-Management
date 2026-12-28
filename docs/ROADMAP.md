@@ -92,6 +92,7 @@ The items follow the ten stages of the TIC final assignment (named at the start 
 | 84 | chores-history-link | Stage 10 · A History link (icon + "History"/"Istoric", 44 px) beside the room chip on every All chores row, opening `/history?choreId=<id>` (D211); overview mode of `ChoreRow` only, the Room page keeps its ⋮ menu item; web only, no API change | done | https://github.com/razvann96/Household-Cleaning-Management/pull/83 |
 | 85 | invites-qr | Stage 10 · The new invite link also shows as a QR code under the link field (the follow-up of item 58, D237): `qrcode` 1.5.4 in the browser, black on white with a 4-module quiet zone at about 200 px in every theme, a translated `alt`, a 44 px "Download QR code" button saving `invite-qr.png`, shown once with the link, and a `role="alert"` message when it cannot be made (Copy and Share keep working) | done | https://github.com/razvann96/Household-Cleaning-Management/pull/84 |
 | 86 | validation-on-blur | Stage 10 · Slice 1 of the follow-up of validation-messages (D238): the room, appliance and onboarding name fields and the chore title and minutes fields run their existing check when they lose focus (also an untouched empty field), keeping only that field's error; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/85 |
+| 87 | validation-on-blur-settings | Stage 10 · Slice 2 of the follow-up of validation-messages (D238): each weekday-minutes field of the member preferences and the digest time and quiet-hours From and To fields run their existing check when they lose focus, keeping only that field's error; the combined From-equals-To rule and the API's errors stay on Save; Save, messages and API unchanged; no new dependency | done | https://github.com/razvann96/Household-Cleaning-Management/pull/86 |
 
 ## Follow-ups
 
@@ -116,7 +117,7 @@ Items found while working on other tasks, not yet scheduled.
 | chore-move-ui | Move a chore to another room from the edit form (both rooms' counts) | `chores-crud-ui` |
 | chore-form-action | An Action select (None and the catalog actions) in the chore form's More options; a new chore has no action until then, an edit keeps the stored one | `chore-form-more-options` |
 | today-past-days | Record a completion on Today for any of the last 7 days (the API's limit), not only yesterday | `today-more-states` |
-| validation-on-blur-settings | The same blur checks for the settings forms (member preferences, digest and quiet hours, away period), the chore repeat fields and the "More options" fields | `validation-on-blur` |
+| validation-on-blur-chore | The same blur checks for the chore repeat fields (every N days, week interval, fixed rules) and the "More options" due day | `validation-on-blur-settings` |
 | room-page-checkoff | The same whole-room check-off from the Room page (only if wanted) | `today-room-checkoff` |
 | recovery-mode | Spread a large backlog realistically over several days instead of one day's plan | `daily-plan-api` (`docs/PRODUCT_BRIEF.md`, v2) |
 | adaptive-frequencies | Frequency suggestions from the real intervals and skips, applied only after confirmation; a minimum hygiene threshold | `docs/PRODUCT_BRIEF.md` (v2) |

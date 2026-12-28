@@ -9,4 +9,3 @@ artifact: tech-debt
 | --- | --- | --- | --- | --- | --- |
 | None | - | - | - | - | - |
 
-<Write "None" in the first row when the task introduced no debt.>

@@ -4,7 +4,7 @@ artifact: pr
 branch: validation-on-blur-chore
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/87
 ---
 
 # feat(validation-on-blur-chore): check days and first due day fields on blur

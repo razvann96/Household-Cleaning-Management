@@ -80,7 +80,7 @@ function mockApi(chores = CHORES) {
 const inBody = (selector) =>
   new DOMWrapper(document.body.querySelector(selector));
 
-async function mountView(path = "/chores") {
+async function mountView(path = "/chores", locale = "en") {
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push(path);
   await router.isReady();
@@ -90,7 +90,7 @@ async function mountView(path = "/chores") {
   const wrapper = mount(ChoresView, {
     attachTo: document.body,
     global: {
-      plugins: [createAppI18n("en"), createAppVuetify(), router, pinia],
+      plugins: [createAppI18n(locale), createAppVuetify(), router, pinia],
     },
   });
   await flushPromises();
@@ -166,6 +166,33 @@ describe("ChoresView", () => {
     expect(room.text()).toBe("Kitchen");
     expect(room.attributes("href")).toBe("/rooms/k");
     expect(wrapper.find('[data-testid="chore-actions"]').exists()).toBe(false);
+  });
+
+  it("every row links to History filtered to its chore (R1, R2, R3)", async () => {
+    mockApi();
+    const { wrapper, router } = await mountView();
+
+    const links = wrapper.findAll('[data-testid="chore-history-link"]');
+    expect(links).toHaveLength(3);
+    expect(links[0].text()).toBe("History");
+    expect(links[1].attributes("href")).toBe("/history?choreId=b");
+
+    const push = vi.spyOn(router, "push");
+    await links[0].trigger("click");
+    await settle(push);
+    expect(router.currentRoute.value).toMatchObject({
+      name: "history",
+      query: { choreId: "a" },
+    });
+  });
+
+  it("the History link reads Istoric in Romanian (R3)", async () => {
+    mockApi();
+    const { wrapper } = await mountView("/chores", "ro");
+
+    expect(wrapper.get('[data-testid="chore-history-link"]').text()).toBe(
+      "Istoric",
+    );
   });
 
   it("follows the sort in the URL and shows it in the builder (R7)", async () => {

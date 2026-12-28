@@ -172,23 +172,33 @@ const meta = computed(() =>
       >
         <v-icon :icon="META_ICONS[item.key]" size="16" />{{ item.text }}
       </span>
-      <!-- The link is the 44px target (VUE-6); the chip inside is not a control, so none is nested (R7). -->
+      <!-- Both links are 44px targets (VUE-6); the chip inside the room link is not a control, so none is nested (R7). -->
       <RouterLink
         v-if="overview && chore.room?.id"
         :to="{ name: 'room', params: { roomId: chore.room.id } }"
-        class="room-link"
+        class="detail-link"
         data-testid="chore-room"
       >
         <v-chip size="small" color="secondary" :prepend-icon="META_ICONS.room">
           {{ chore.room.name }}
         </v-chip>
       </RouterLink>
+      <RouterLink
+        v-if="overview"
+        :to="{ name: 'history', query: { choreId: chore.id } }"
+        class="detail-link"
+        data-testid="chore-history-link"
+      >
+        <v-icon :icon="UI_ICONS.history" size="16" class="mr-1" />{{
+          t("nav.history")
+        }}
+      </RouterLink>
     </div>
   </v-card>
 </template>
 
 <style scoped>
-.room-link {
+.detail-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

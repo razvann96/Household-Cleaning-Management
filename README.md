@@ -140,7 +140,7 @@ npx --prefix web playwright install chromium   # once, after install
 npm --prefix web run test:e2e                  # about 15-25 s; exit 0 on success
 ```
 
-It needs Java 21, Internet access (the emulator popup loads Google and unpkg scripts, TD-e2e-smoke-1) and free ports 3000, 5173, 8080, 9099 and 9199: stop `run dev` and `run emulators` first. Disconnect a VPN client before running it (KI-e2e-smoke-3). A failing run keeps a trace in `web/test-results/`: `npx --prefix web playwright show-trace <trace.zip>`.
+It needs Java 21, Internet access (the emulator popup loads Google and unpkg scripts, TD-e2e-smoke-1) and free ports 3000, 5173, 8080, 9099 and 9199: stop `run dev` and `run emulators` first. Disconnect a VPN client before running it (KI-e2e-smoke-3). A failing run keeps a trace in `web/test-results/`: `npx --prefix web playwright show-trace <trace.zip>`. The same command runs in CI (see Continuous integration).
 
 ## Test
 
@@ -155,6 +155,19 @@ npm --prefix web run test:e2e               # Playwright smoke test of the main 
 ```
 
 The web lint rejects static `style="…"` attributes in templates (`vue/no-static-inline-styles`): put a shared rule in `web/src/styles/utilities.css` as a class, such as `.plain-list` for a list without bullets or indentation.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request to `main` and every push to `main`, with four parallel jobs (Node 22, installs from the lock files). A newer push to the same ref cancels the older run.
+
+| Job | Runs | Needs |
+| --- | --- | --- |
+| `lint` | both lint commands | |
+| `build` | `npm --prefix web run build` | |
+| `test` | `npm --prefix api test` and `npm --prefix web run test:unit -- --run` | Java 21 |
+| `e2e` | `npm --prefix web run test:e2e` | Java 21, Chromium; 15-minute limit, no retry |
+
+A failed `e2e` run uploads `web/test-results/` as the artifact `e2e-test-results` (7 days): download it from the run's page and open a trace with `npx --prefix web playwright show-trace <trace.zip>`. Making the jobs required checks is a GitHub setting (branch protection), not part of the repository.
 
 ### Manual checks
 

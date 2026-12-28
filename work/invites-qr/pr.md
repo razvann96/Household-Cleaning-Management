@@ -4,7 +4,7 @@ artifact: pr
 branch: invites-qr
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/84
 ---
 
 # feat(invites): show a QR code for a new invite link

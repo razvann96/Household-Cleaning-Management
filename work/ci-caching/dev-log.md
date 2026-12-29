@@ -10,7 +10,7 @@ status: done
 
 ## Increment 1: plan step 1. Emulator jar cache in `test`
 
-- Commit: `203968e` chore(ci): cache emulator jars in the test job
+- Commit: `51fa008` chore(ci): cache emulator jars in the test job
 - Changes: `.github/workflows/ci.yml`: `actions/cache@v6` for `~/.cache/firebase/emulators`, key from `api/package-lock.json`, with `restore-keys`; placed after `npm --prefix web ci`
 - Decisions: the `e2e` copy of this step is in increment 2, with the browser cache, to keep the job's edit in one commit; commit type `chore` because GIT-2 has no `ci` type
 - Tests: T1 (existing ruleset test) passes

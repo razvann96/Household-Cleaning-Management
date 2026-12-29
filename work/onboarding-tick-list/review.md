@@ -1,37 +1,39 @@
 ---
 task: onboarding-tick-list
 artifact: review
-round: 1
+round: 2
 plan_version: 2
-reviewed_commit: 6326e3e
-verdict: changes-requested
+reviewed_commit: a9c36b0
+verdict: approved
 ---
 
-# Code review: onboarding-tick-list, round 1
+# Code review: onboarding-tick-list, round 2
 
 ## Reviewed
 
-- `git diff main...6326e3e`: 13 files, +918 / -3 lines (production code: about 245 lines in 4 files plus 2 locale files)
-- build: success; test: 562 passed, 0 failed (web only; no API change); lint: no problems
+- `git diff main...a9c36b0`: 14 files, +991 / -3 lines (production code unchanged in size since round 1, plus the 4-line fix)
+- build: success; test: 563 passed, 0 failed (web only; no API change); lint: no problems
 
 ## Increments
 
 | Increment | Commit | Plan step or finding | Notes |
 | --- | --- | --- | --- |
-| 1 | `623efa8` | 1. The helper | conforms; IDs match `build.js`; `excludeOf` handles the classic partial parent |
-| 2 | `77f6df0` | 2. The component, 4. Strings | conforms; strings moved here with the component (justified); load counter and key sets match in RO and EN |
-| 3 | `40d4f95` | 3. OnboardingView | see F1 |
+| 1 | `623efa8` | 1. The helper | conforms (round 1) |
+| 2 | `77f6df0` | 2. The component, 4. Strings | conforms (round 1) |
+| 3 | `40d4f95` | 3. OnboardingView | conforms after F1 |
+| 4 | `64005bc` | F1 | `choose()` resets `tick` only for a different template; the new test unticks `bedroom-2`, clicks the same card, and checks the count and the posted `exclude` |
 
 ## Findings
 
 | ID | Severity | Location | Finding | Rule | Required change |
 | --- | --- | --- | --- | --- | --- |
-| F1 | major | `web/src/views/OnboardingView.vue:59` | `choose()` resets `tick` to `{ exclude: null, rooms: null }`, but the panel is remounted only when the template ID changes (`:key="selected"`). Clicking the already selected template card (a button, also reachable with Enter or Space) clears `tick` while the panel keeps its unticked items and emits nothing again. Result: the tree shows items unticked, but Create posts the whole template (no `exclude`), and if all rooms were unticked, Create is enabled again instead of disabled. The user gets a household that differs from what the panel shows. | R3, R6, R7 | Do not reset `tick` in `choose()` (a remount already emits `{ exclude: null, rooms: null }` from the new panel's immediate watch), or reset it only when `id !== selected.value`. Add a test: untick an item, click the same template card, Create still sends the `exclude`. |
-| F2 | nit | `web/src/components/OnboardingTickList.vue:5` | `watch([state, selected])` runs `excludeOf` twice per change (once in the watch, once in `kept`). Harmless on trees of about 100 nodes. | JS-4 | none required |
+| F1 | major | `web/src/views/OnboardingView.vue:57` | Fixed in `64005bc`. | R3, R6, R7 | none |
+| F2 | nit | `web/src/components/OnboardingTickList.vue:5` | `excludeOf` runs twice per change; harmless on trees of about 100 nodes. | JS-4 | none required |
 
 ## Previous findings
 
-Round 1: none.
+- F1: fixed. The guard `id !== selected.value` keeps the panel's state when its card is clicked again, and the new test pins it.
+- F2: unchanged, accepted.
 
 ## Tech debt
 
@@ -40,4 +42,4 @@ Round 1: none.
 
 ## Decision
 
-changes-requested: F1 goes back to task-development, then to task-code-review again.
+approved: continue with task-testing. The browser check of the real `classic` treeview values (see the notes for testing in `dev-log.md`) belongs to that phase.

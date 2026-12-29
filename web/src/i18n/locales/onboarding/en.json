@@ -10,6 +10,15 @@
     "back": "Back to Rooms",
     "newHousehold": "New household",
     "profileError": "Your profile could not be loaded.",
+    "customise": {
+      "title": "Customise",
+      "count": "{rooms}, {chores}",
+      "rooms": "no rooms | {n} room | {n} rooms",
+      "chores": "no chores | {n} chore | {n} chores",
+      "roomN": "{name} {n}",
+      "noRoom": "Keep at least one room.",
+      "error": "The rooms and chores could not be loaded. The whole home is created."
+    },
     "retry": "Try again",
     "error": {
       "templates": "The home templates could not be loaded.",

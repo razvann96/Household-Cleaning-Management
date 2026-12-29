@@ -7,6 +7,7 @@ import { failureMessage, reasonOf } from "@/apiErrors.js";
 import BasePage from "@/components/BasePage.vue";
 import BaseState from "@/components/BaseState.vue";
 import InstallCard from "@/components/InstallCard.vue";
+import OnboardingTickList from "@/components/OnboardingTickList.vue";
 import { useChoresStore } from "@/stores/chores.js";
 import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
@@ -28,6 +29,9 @@ const name = ref("");
 const nameError = ref(null); // a translation key, shown next to the field
 const message = ref(null); // { type, key, reason } of a failed create, shown under the form
 const pending = ref(false);
+// What the tick list reports: the `exclude` to send and the rooms it keeps (null: no tree yet).
+const tick = ref({ exclude: null, rooms: null });
+const noRoom = computed(() => tick.value.rooms === 0);
 
 const nameErrors = computed(() =>
   nameError.value ? [t(nameError.value)] : [],
@@ -51,6 +55,10 @@ const templateName = (id) =>
   te(`catalog.templates.${id}`) ? t(`catalog.templates.${id}`) : id;
 
 function choose(id) {
+  if (id !== selected.value) {
+    // the new panel (:key) remounts and reports again; the same card keeps its panel and its state
+    tick.value = { exclude: null, rooms: null };
+  }
   selected.value = id;
   name.value = templateName(id);
   nameError.value = null;
@@ -67,7 +75,7 @@ function checkName() {
 
 async function submit() {
   // :loading only blocks clicks; Enter in the field submits again (a duplicate household).
-  if (pending.value) {
+  if (pending.value || noRoom.value) {
     return;
   }
   if (!checkName()) {
@@ -83,6 +91,7 @@ async function submit() {
       templateId: selected.value,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       locale: locale.value,
+      ...(tick.value.exclude && { exclude: tick.value.exclude }),
     }); // R7
     rooms.reset(); // the previous household's data never shows (R8)
     chores.reset();
@@ -92,7 +101,7 @@ async function submit() {
     if (error instanceof ApiError && error.fields.name) {
       nameError.value = "onboarding.error.name";
     } else {
-      // 409, other 400s, network (R9)
+      // 409, other 400s (also fields.exclude, a template changed meanwhile), network (R9)
       message.value = failureMessage("onboarding.error.create", error);
     }
   } finally {
@@ -164,11 +173,20 @@ async function submit() {
           data-testid="household-name"
           @blur="checkName"
         />
+        <OnboardingTickList
+          :key="selected"
+          :template-id="selected"
+          @change="tick = $event"
+        />
+        <p v-if="noRoom" role="status" class="mb-4">
+          {{ t("onboarding.customise.noRoom") }}
+        </p>
         <v-btn
           type="submit"
           color="primary"
           size="large"
           :loading="pending"
+          :disabled="noRoom"
           data-testid="create-household"
         >
           {{ t("onboarding.create") }}

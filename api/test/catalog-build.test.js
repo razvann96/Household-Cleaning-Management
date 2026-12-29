@@ -10,8 +10,9 @@ const TIME_ZONE = "Europe/Bucharest";
 const NOW = new Date("2026-12-04T23:30:00Z");
 const TODAY = "2026-12-05";
 
-const build = () =>
+const build = (exclude) =>
   buildNewHousehold({
+    exclude,
     catalog,
     names: ro.catalog,
     templateId: "house",
@@ -66,4 +67,41 @@ test("a fixed weekly rule is first due within the next 7 days", () => {
   // 5 December 2026 is a Saturday: today itself counts.
   assert.equal(day, TODAY);
   assert.ok(day <= addDays(TODAY, 6));
+});
+
+test("excluded rooms, appliances and chores are left out, with their dependents (R2-R5)", () => {
+  const all = build();
+  const kitchenFridge = all.chores.filter(
+    (c) => c.room.id === "kitchen" && c.appliance?.type === "fridge",
+  );
+  const bedroomChore = all.chores.find((c) => c.room.id === "bedroom");
+  assert.ok(kitchenFridge.length > 0 && bedroomChore);
+
+  const kept = build({
+    rooms: ["bedroom-2"],
+    appliances: [{ roomId: "kitchen", type: "fridge" }],
+    chores: [bedroomChore.id, "bedroom-2--not-built-anyway"],
+  });
+
+  assert.ok(!kept.rooms.some((r) => r.id === "bedroom-2"));
+  assert.ok(kept.rooms.some((r) => r.id === "bedroom"));
+  const kitchen = kept.rooms.find((r) => r.id === "kitchen");
+  assert.ok(!kitchen.appliances.some((a) => a.type === "fridge"));
+  assert.ok(kitchen.appliances.length > 0);
+  assert.ok(!kept.chores.some((c) => c.room.id === "bedroom-2"));
+  assert.ok(!kept.chores.some((c) => kitchenFridge.some((k) => k.id === c.id)));
+  assert.ok(!kept.chores.some((c) => c.id === bedroomChore.id));
+  assert.ok(kept.chores.some((c) => c.room.id === "bedroom"));
+  assert.ok(kept.chores.some((c) => c.room.id === "kitchen"));
+  for (const room of kept.rooms) {
+    assert.equal(
+      room.choreCount,
+      kept.chores.filter((c) => c.room.id === room.id).length,
+    );
+  }
+  for (const chore of kept.chores) {
+    const day = dayKey(chore.nextDueAt, TIME_ZONE);
+    assert.ok(day >= TODAY, chore.id);
+    assert.ok(day <= addDays(TODAY, chore.recurrence.everyDays - 1), chore.id);
+  }
 });

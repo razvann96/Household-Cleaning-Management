@@ -20,7 +20,7 @@ const props = defineProps({
   noticeKey: { type: Number, required: true },
 });
 // A page alert ({ type, key, reason? }) or null to clear it.
-const emit = defineEmits(["message"]);
+const emit = defineEmits(["message", "undone"]);
 
 const { t, locale } = useI18n();
 const plan = usePlanStore();
@@ -70,6 +70,7 @@ async function onUndo() {
     report(householdId, failureMessage("today.error.undo", error));
   } finally {
     undoing.value = false;
+    emit("undone");
   }
 }
 

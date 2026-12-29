@@ -4,7 +4,7 @@ artifact: pr
 branch: room-page-checkoff
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/92
 ---
 
 # feat(room-page-checkoff): check off a room from the Room page

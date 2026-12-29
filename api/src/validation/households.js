@@ -60,15 +60,80 @@ export function collect(checks) {
   return Object.keys(fields).length > 0 ? { fields } : { value };
 }
 
-export function parseCreateBody(body, templateIds) {
-  const { name, timezone, templateId, locale } = body ?? {};
+const MAX_EXCLUDED = 200;
+const MAX_ID_LENGTH = 100;
+const EXCLUDE_KEYS = ["rooms", "appliances", "chores"];
+
+const shown = (value) => String(value).slice(0, MAX_ID_LENGTH);
+const isId = (value) =>
+  typeof value === "string" && value.length <= MAX_ID_LENGTH;
+
+// Optional: what the household leaves out of its template. `index` is { rooms, appliances, chores },
+// the template's own IDs (templateIds in catalog/build.js), so nothing outside the catalog gets through.
+function checkExclude(exclude, index) {
+  if (exclude === undefined) {
+    return { value: undefined };
+  }
+  if (
+    typeof exclude !== "object" ||
+    exclude === null ||
+    Array.isArray(exclude)
+  ) {
+    return { error: "Must be an object with rooms, appliances and chores" };
+  }
+  let total = 0;
+  for (const key of EXCLUDE_KEYS) {
+    if (exclude[key] === undefined) {
+      continue;
+    }
+    if (!Array.isArray(exclude[key])) {
+      return { error: `${key} must be an array` };
+    }
+    total += exclude[key].length;
+  }
+  if (total > MAX_EXCLUDED) {
+    return { error: `Leave out at most ${MAX_EXCLUDED} items` };
+  }
+  const { rooms = [], appliances = [], chores = [] } = exclude;
+  const room = rooms.find((id) => !isId(id) || !index.rooms.has(id));
+  if (room !== undefined) {
+    return { error: `Unknown room "${shown(room)}"` };
+  }
+  const chore = chores.find((id) => !isId(id) || !index.chores.has(id));
+  if (chore !== undefined) {
+    return { error: `Unknown chore "${shown(chore)}"` };
+  }
+  const appliance = appliances.find(
+    (a) =>
+      typeof a !== "object" ||
+      a === null ||
+      !isId(a.roomId) ||
+      !isId(a.type) ||
+      !index.appliances.has(`${a.roomId}/${a.type}`),
+  );
+  if (appliance !== undefined) {
+    return { error: "Unknown appliance" };
+  }
+  if ([...index.rooms].every((id) => rooms.includes(id))) {
+    return { error: "Keep at least one room" };
+  }
+  return { value: { rooms, appliances, chores } };
+}
+
+// `indexOf(templateId)` gives the template's ID index; it is called only for a valid templateId.
+export function parseCreateBody(body, templateIds, indexOf) {
+  const { name, timezone, templateId, locale, exclude } = body ?? {};
+  const validTemplate = templateIds.includes(templateId);
   return collect({
     name: checkName(name),
     timezone: checkTimeZone(timezone),
-    templateId: templateIds.includes(templateId)
+    templateId: validTemplate
       ? { value: templateId }
       : { error: `Must be one of ${templateIds.join(", ")}` },
     locale: checkLocale(locale),
+    exclude: validTemplate
+      ? checkExclude(exclude, indexOf(templateId))
+      : { value: undefined },
   });
 }
 

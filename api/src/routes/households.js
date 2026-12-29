@@ -5,6 +5,7 @@ import {
   buildNewChore,
   buildNewHousehold,
   buildNewRoom,
+  templateIds,
 } from "../catalog/build.js";
 import catalog from "../catalog/catalog.json" with { type: "json" };
 import en from "../catalog/names/en.json" with { type: "json" };
@@ -165,7 +166,13 @@ export function createHouseholdsRouter({
 
   // No :householdId here, so requireMember does not run: any signed-in user with a profile may create.
   router.post("/", async (req, res) => {
-    const parsed = parseCreateBody(req.body, TEMPLATE_IDS);
+    const parsed = parseCreateBody(req.body, TEMPLATE_IDS, (id) =>
+      templateIds(
+        catalog.templates.find((template) => template.id === id),
+        catalog,
+        NAMES.ro,
+      ),
+    );
     if (parsed.fields) {
       return res
         .status(400)

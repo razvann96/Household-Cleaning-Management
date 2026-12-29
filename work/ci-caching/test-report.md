@@ -10,7 +10,7 @@ verdict: pass            # pass | fail
 
 ## Environment
 
-- GitHub Actions, `ubuntu-latest`, pull request #91: miss run 52512541120 (commit `6b…` of the pull request head at 11:38) and hit run 52512935778 (empty commit `699a386`); local suite from round 1: Node v24.15.0, Java 21, Windows 11, in-memory emulators
+- GitHub Actions, `ubuntu-latest`, pull request #91: miss run 52512541120 and hit run 52512935778 (empty commit `699a386`); local suite from round 1: Node v24.15.0, Java 21, Windows 11, in-memory emulators
 
 ## Automated tests
 

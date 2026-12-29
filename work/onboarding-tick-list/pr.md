@@ -4,7 +4,7 @@ artifact: pr
 branch: onboarding-tick-list
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/94
 ---
 
 # feat(onboarding-tick-list): untick rooms, appliances and chores on the onboarding page

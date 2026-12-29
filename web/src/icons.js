@@ -13,6 +13,7 @@ import {
   mdiCalendarCheckOutline,
   mdiCalendarToday,
   mdiCheck,
+  mdiClipboardCheckOutline,
   mdiClockOutline,
   mdiCoffeeMakerOutline,
   mdiCupboardOutline,
@@ -100,6 +101,7 @@ export const ACTION_ICONS = {
 
 export const UI_ICONS = {
   add: mdiPlus,
+  checkoff: mdiClipboardCheckOutline,
   rename: mdiPencilOutline,
   edit: mdiPencilOutline,
   delete: mdiDeleteOutline,

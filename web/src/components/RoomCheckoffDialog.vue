@@ -15,6 +15,8 @@ import { svgIcon } from "@/svgIcon.js";
 
 const props = defineProps({
   modelValue: { type: Boolean, required: true },
+  // A fixed room (the Room page): no select, its due chores ticked at once.
+  roomId: { type: String, default: null },
 });
 const emit = defineEmits(["update:modelValue", "saved"]);
 
@@ -31,7 +33,7 @@ const BOX =
 const boxIcon = svgIcon(BOX);
 const checkedIcon = svgIcon(`${BOX}M8 12l3 3l5-6`);
 
-const roomId = ref(null);
+const selectedId = ref(null);
 const ticks = ref({}); // chore ID → "done" | "skipped"; an absent key is unticked
 const minutes = ref("");
 const minutesError = ref(null);
@@ -40,7 +42,7 @@ const error = ref(null); // { type, key, reason } of a failed save
 // "idle" counts as loading: the dialog opens before load() sets the state.
 const loading = computed(() => ["idle", "loading"].includes(chores.state));
 const rooms = computed(() => roomsOf(chores.chores));
-const roomChores = computed(() => chores.byRoom(roomId.value));
+const roomChores = computed(() => chores.byRoom(selectedId.value));
 const nothingTicked = computed(() => Object.keys(ticks.value).length === 0);
 
 // Loaded at each opening, never on mount: the dialog is always mounted on Today (R2).
@@ -48,17 +50,27 @@ watch(
   () => props.modelValue,
   (open) => {
     if (open) {
-      roomId.value = null;
+      selectedId.value = props.roomId;
       ticks.value = {};
       minutes.value = "";
       minutesError.value = null;
       error.value = null;
-      chores.load();
+      // A fixed room on a loaded list is ticked at once, without a reload (it would blank the Room page).
+      const tickFixed = () => {
+        if (props.roomId && props.modelValue) {
+          ticks.value = defaultTicks(roomChores.value);
+        }
+      };
+      if (props.roomId && chores.state === "loaded") {
+        tickFixed();
+      } else {
+        chores.load().then(tickFixed);
+      }
     }
   },
 );
 
-watch(roomId, () => {
+watch(selectedId, () => {
   ticks.value = defaultTicks(roomChores.value);
   minutesError.value = null;
   error.value = null;
@@ -85,7 +97,7 @@ async function save() {
     return; // no request (R6, VUE-7)
   }
   error.value = null;
-  const room = rooms.value.find(({ id }) => id === roomId.value);
+  const room = rooms.value.find(({ id }) => id === selectedId.value);
   try {
     const answer = await plan.completeRoom(
       room.id,
@@ -131,13 +143,14 @@ async function save() {
           </v-btn>
         </template>
         <BaseState
-          v-else-if="!rooms.length"
+          v-else-if="!rooms.length || (roomId && !roomChores.length)"
           type="empty"
           :message="t('today.room.noRooms')"
         />
         <template v-else>
           <v-select
-            v-model="roomId"
+            v-if="!roomId"
+            v-model="selectedId"
             :items="rooms"
             item-title="name"
             item-value="id"

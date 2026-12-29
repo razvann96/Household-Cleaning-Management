@@ -138,7 +138,11 @@
       "back": "Înapoi la Camere"
     },
     "add": "Adaugă o cameră",
-    "actions": { "rename": "Redenumește", "delete": "Șterge" },
+    "actions": {
+      "checkoff": "Bifează camera",
+      "rename": "Redenumește",
+      "delete": "Șterge"
+    },
     "appliances": {
       "add": "Adaugă aparat",
       "form": {

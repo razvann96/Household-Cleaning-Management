@@ -136,7 +136,11 @@
       "back": "Back to Rooms"
     },
     "add": "Add room",
-    "actions": { "rename": "Rename", "delete": "Delete" },
+    "actions": {
+      "checkoff": "Check off room",
+      "rename": "Rename",
+      "delete": "Delete"
+    },
     "appliances": {
       "add": "Add appliance",
       "form": {

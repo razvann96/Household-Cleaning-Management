@@ -1971,4 +1971,137 @@ describe("RoomView", () => {
     expect(wrapper.text()).toContain(en.rooms.notFound.message);
     expect(wrapper.find('[data-testid="live-chip"]').exists()).toBe(true);
   });
+  describe("check off the room", () => {
+    const CHORE2 = {
+      ...CHORE,
+      id: "c2",
+      title: "Wipe the shelves",
+      due: "today",
+    };
+    const choresPath = "/households/h1/chores";
+    const completion = (id) => ({
+      id: `${id}--2026-12-07`,
+      chore: { id },
+      room: { id: "a", name: "Cooking corner" },
+      status: "done",
+    });
+    const ANSWER = {
+      completions: [completion("c1"), completion("c2")],
+      chores: [],
+      skipped: [],
+    };
+    const choreGets = () =>
+      get.mock.calls.filter(([path]) => path === choresPath).length;
+    const click = async (target) => {
+      await target.trigger("click");
+      await flushPromises();
+    };
+
+    // After the first save the API answers with the chores no longer due.
+    function mockDue() {
+      let saved = false;
+      mockApi();
+      const base = get.getMockImplementation();
+      get.mockImplementation(async (path) =>
+        path === choresPath
+          ? [CHORE, CHORE2].map((chore) =>
+              saved ? { ...chore, due: null } : chore,
+            )
+          : base(path),
+      );
+      post.mockImplementation(async () => {
+        saved = true;
+        return ANSWER;
+      });
+    }
+
+    it("shows the button on a loaded page only", async () => {
+      mockApi();
+      const wrapper = await mountView("a");
+      expect(wrapper.find('[data-testid="room-checkoff"]').exists()).toBe(
+        false,
+      ); // loading
+      await flushPromises();
+      expect(wrapper.get('[data-testid="room-checkoff"]').text()).toBe(
+        "Check off room",
+      );
+
+      get.mockRejectedValue(new ApiError(500, "boom"));
+      const failed = await mountView("a");
+      await flushPromises();
+      expect(failed.find('[data-testid="room-checkoff"]').exists()).toBe(false);
+
+      mockApi();
+      const missing = await mountView("zzz");
+      await flushPromises();
+      expect(missing.find('[data-testid="room-checkoff"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("opens with this room fixed, saves it, names the counts and shows the chores no longer due", async () => {
+      mockDue();
+      const wrapper = await mountView("a");
+      await flushPromises();
+      expect(wrapper.findAll('[data-testid="due-badge"]')).toHaveLength(2);
+
+      await click(wrapper.get('[data-testid="room-checkoff"]'));
+
+      // The page stays rendered: no reload behind the dialog.
+      expect(wrapper.find('[data-testid="room-checkoff"]').exists()).toBe(true);
+      expect(choreGets()).toBe(1);
+      expect(document.body.querySelector('[data-testid="room-select"]')).toBe(
+        null,
+      );
+      const rows = [
+        ...document.body.querySelectorAll('[data-testid="room-chore"]'),
+      ];
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row.querySelector('input[type="checkbox"]').checked).toBe(true);
+      }
+
+      await click(inBody('[data-testid="room-save"]'));
+
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        "/households/h1/rooms/a/completions",
+        {
+          chores: [
+            { id: "c1", status: "done" },
+            { id: "c2", status: "done" },
+          ],
+        },
+      );
+      expect(inBody('[data-testid="undo-snackbar"]').text()).toContain(
+        "Cooking corner: 2 done, 0 skipped",
+      );
+      expect(choreGets()).toBe(2);
+      expect(wrapper.findAll('[data-testid="due-badge"]')).toHaveLength(0);
+    });
+
+    it("undoes the room, fetches the chores again, and shows the page alert when the undo fails", async () => {
+      mockDue();
+      del.mockResolvedValue(null);
+      const wrapper = await mountView("a");
+      await flushPromises();
+      await click(wrapper.get('[data-testid="room-checkoff"]'));
+      await click(inBody('[data-testid="room-save"]'));
+
+      await click(inBody('[data-testid="undo"]'));
+
+      expect(del.mock.calls).toEqual([
+        ["/households/h1/chores/c1/completions/c1--2026-12-07"],
+        ["/households/h1/chores/c2/completions/c2--2026-12-07"],
+      ]);
+      expect(choreGets()).toBe(3);
+      expect(wrapper.find('[data-testid="room-message"]').exists()).toBe(false);
+
+      del.mockRejectedValue(new ApiError(500, "boom"));
+      await click(wrapper.get('[data-testid="room-checkoff"]'));
+      await click(inBody('[data-testid="room-save"]'));
+      await click(inBody('[data-testid="undo"]'));
+
+      expect(wrapper.get('[data-testid="room-message"]').text()).not.toBe("");
+    });
+  });
 });

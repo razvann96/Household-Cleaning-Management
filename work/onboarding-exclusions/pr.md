@@ -4,7 +4,7 @@ artifact: pr
 branch: onboarding-exclusions
 base: main
 updated_commit: none
-pr: not created
+pr: https://github.com/razvann96/Household-Cleaning-Management/pull/93
 ---
 
 # feat(onboarding-exclusions): leave rooms, appliances and chores out when creating a household

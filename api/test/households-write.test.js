@@ -244,3 +244,66 @@ test("a new time zone keeps each chore due on the same calendar day", async () =
     startOfDay("2026-12-10", "America/New_York").toISOString(),
   );
 });
+
+test("exclude leaves rooms out of the new house; empty lists leave nothing out (R1, R5, R7)", async () => {
+  const base = {
+    name: "Casa",
+    timezone: "Europe/Bucharest",
+    templateId: "house",
+  };
+
+  const created = await create({
+    ...base,
+    exclude: { rooms: ["bedroom-2"] },
+  });
+  assert.equal(created.status, 201);
+  const rooms = (await call("GET", `${created.location}/rooms`)).body;
+  const chores = (await call("GET", `${created.location}/chores`)).body;
+  assert.equal(rooms.length, 10);
+  assert.ok(!rooms.some((room) => room.id === "bedroom-2"));
+  assert.ok(!chores.some((chore) => chore.room.id === "bedroom-2"));
+  assert.equal(
+    rooms.reduce((sum, room) => sum + room.choreCount, 0),
+    chores.length,
+  );
+
+  const whole = await create({
+    ...base,
+    exclude: { rooms: [], appliances: [], chores: [] },
+  });
+  assert.equal(whole.status, 201);
+  assert.equal((await call("GET", `${whole.location}/rooms`)).body.length, 11);
+  assert.equal((await call("GET", `${whole.location}/chores`)).body.length, 85);
+});
+
+test("a bad exclude answers 400 on the field and writes nothing (R6)", async () => {
+  const valid = { name: "Casa", timezone: "UTC", templateId: "studio" };
+  const linked = (await call("GET", "/api/me")).body.householdIds;
+  for (const exclude of [
+    { rooms: ["attic"] },
+    { appliances: [{ roomId: "kitchen", type: "washing-machine" }] },
+    { appliances: [{ roomId: "kitchen", type: 5 }] },
+    { appliances: ["kitchen/fridge"] },
+    { chores: ["kitchen--nope"] },
+    "kitchen",
+    null,
+    [],
+    { rooms: "kitchen" },
+    { rooms: [7] },
+    { chores: Array.from({ length: 201 }, () => "kitchen--x") },
+    { rooms: ["x".repeat(5000)] },
+  ]) {
+    const { status, body } = await create({ ...valid, exclude });
+    assert.equal(status, 400, JSON.stringify(exclude).slice(0, 60));
+    assert.deepEqual(Object.keys(body.fields), ["exclude"]);
+  }
+  const studio = await create(valid);
+  const rooms = (await call("GET", `${studio.location}/rooms`)).body.map(
+    (room) => room.id,
+  );
+  linked.push(studio.body.id);
+  const every = await create({ ...valid, exclude: { rooms } });
+  assert.equal(every.status, 400);
+  assert.deepEqual(Object.keys(every.body.fields), ["exclude"]);
+  assert.deepEqual((await call("GET", "/api/me")).body.householdIds, linked);
+});

@@ -14,11 +14,15 @@ export function buildNewHousehold({
   timezone,
   owner,
   now,
+  exclude = {},
 }) {
   const template = catalog.templates.find(({ id }) => id === templateId);
-  const rooms = buildRooms(template, names);
+  const rooms = withoutExcluded(buildRooms(template, names), exclude);
+  const dropped = new Set(exclude.chores ?? []);
   const chores = scheduleChores(
-    rooms.flatMap((room) => buildChores(room, catalog, names)),
+    rooms
+      .flatMap((room) => buildChores(room, catalog, names))
+      .filter(({ id }) => !dropped.has(id)),
     dayKey(now, timezone),
     timezone,
   );
@@ -35,6 +39,40 @@ export function buildNewHousehold({
       choreCount: chores.filter((chore) => chore.room.id === room.id).length,
     })),
     chores,
+  };
+}
+
+// The rooms and appliances a household keeps; the chores of a dropped room or appliance go with
+// them, because buildChores reads them from the room. `exclude.chores` is filtered by the caller.
+function withoutExcluded(rooms, { rooms: noRooms = [], appliances = [] }) {
+  const noRoom = new Set(noRooms);
+  const noAppliance = new Set(appliances.map((a) => `${a.roomId}/${a.type}`));
+  return rooms
+    .filter((room) => !noRoom.has(room.id))
+    .map((room) => ({
+      ...room,
+      appliances: room.appliances.filter(
+        ({ type }) => !noAppliance.has(`${room.id}/${type}`),
+      ),
+    }));
+}
+
+// The IDs a template builds, for checking what a request leaves out: room IDs, appliances as
+// "<roomId>/<type>" and chore IDs.
+export function templateIds(template, catalog, names) {
+  const rooms = buildRooms(template, names);
+  return {
+    rooms: new Set(rooms.map(({ id }) => id)),
+    appliances: new Set(
+      rooms.flatMap((room) =>
+        room.appliances.map(({ type }) => `${room.id}/${type}`),
+      ),
+    ),
+    chores: new Set(
+      rooms.flatMap((room) =>
+        buildChores(room, catalog, names).map(({ id }) => id),
+      ),
+    ),
   };
 }
 

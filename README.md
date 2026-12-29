@@ -167,6 +167,8 @@ The web lint rejects static `style="…"` attributes in templates (`vue/no-stati
 | `test` | `npm --prefix api test` and `npm --prefix web run test:unit -- --run` | Java 21 |
 | `e2e` | `npm --prefix web run test:e2e` | Java 21, Chromium; 15-minute limit, no retry |
 
+The `test` and `e2e` jobs cache the Firebase emulator jars (`~/.cache/firebase/emulators`, key from `api/package-lock.json`) and `e2e` also the Playwright browsers (`~/.cache/ms-playwright`, key from `web/package-lock.json`). A changed lock file or a cache miss downloads them again and never fails the job.
+
 A failed `e2e` run uploads `web/test-results/` as the artifact `e2e-test-results` (7 days): download it from the run's page and open a trace with `npx --prefix web playwright show-trace <trace.zip>`. The jobs are required checks on `main` through the ruleset `.github/rulesets/main.json` (pull request needed, branch up to date, no force-push or deletion; the repository admin can bypass). After a change to the file, or in a new fork, apply it with `bash scripts/apply-main-ruleset.sh` (needs `gh auth login` with admin rights; running it again updates the ruleset by name). `api/test/main-ruleset.test.js` checks that the required names equal the job IDs of `ci.yml`: rename a job and the ruleset together.
 
 ### Manual checks

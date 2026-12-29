@@ -2,7 +2,7 @@
 task: onboarding-tick-list
 artifact: dev-log
 plan_version: 2
-round: 1
+round: 2
 status: done
 ---
 
@@ -35,11 +35,21 @@ status: done
 - Review focus: `choose()` resets `tick` so a stale `rooms: 0` cannot disable Create for the next template
 - Deviation from the plan: the browser check of the real `classic` values was not done (tests set the treeview's `selected` directly); see notes for testing
 
+## Increment 4: finding F1 (review round 1)
+
+- Commit: `64005bc` fix(onboarding-tick-list): keep the ticks when the selected template is clicked again
+- Changes: `OnboardingView.vue`: `choose()` resets `tick` only when the ID differs from `selected`; `OnboardingView.spec.js`: new test for F1
+- Decisions: the reset stays for a different template (the old `rooms: 0` must not disable Create before the new panel reports); the same card keeps its panel and state
+- Tests: untick a room, click the same card, the count stays at 2 rooms and Create posts the `exclude`
+- Review focus: `choose()` order of the guard and the assignment
+- Deviation from the plan: none
+- F2 (nit): not changed, no change required
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
-| test: `npm --prefix web run test:unit -- --run` | 562 passed, 0 failed |
+| test: `npm --prefix web run test:unit -- --run` | 563 passed, 0 failed |
 | build: `npm --prefix web run build` | success |
 | lint: `npm --prefix web run lint` | no problems |
 

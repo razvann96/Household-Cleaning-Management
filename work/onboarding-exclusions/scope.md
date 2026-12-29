@@ -2,7 +2,7 @@
 task: onboarding-exclusions
 artifact: scope
 version: 1
-status: draft            # draft | confirmed (only after the user confirms)
+status: confirmed
 branch: onboarding-exclusions
 roadmap_item: onboarding-exclusions
 ---

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { reasonOfStatus } from "@/apiErrors.js";
@@ -11,23 +11,32 @@ import BaseState from "@/components/BaseState.vue";
 import FreshnessLine from "@/components/FreshnessLine.vue";
 import LiveChip from "@/components/LiveChip.vue";
 import RoomAppliances from "@/components/RoomAppliances.vue";
+import RoomCheckoffDialog from "@/components/RoomCheckoffDialog.vue";
 import RoomChores from "@/components/RoomChores.vue";
 import RoomDeleteDialog from "@/components/RoomDeleteDialog.vue";
 import RoomFormDialog from "@/components/RoomFormDialog.vue";
+import TodayNotice from "@/components/TodayNotice.vue";
 import catalog from "@/i18n/locales/catalog/en.json";
 import { freshnessOf } from "@/freshness.js";
 import { iconOf, UI_ICONS } from "@/icons.js";
 import { useLiveLists } from "@/liveUpdates.js";
 import { useChoresStore } from "@/stores/chores.js";
+import { useHouseholdStore } from "@/stores/household.js";
 import { useRoomsStore } from "@/stores/rooms.js";
 
 const route = useRoute();
 const { t, te } = useI18n();
 const rooms = useRoomsStore();
 const chores = useChoresStore();
+const household = useHouseholdStore();
 const { status: liveStatus } = useLiveLists(
   () => rooms.state === "loaded" && chores.state === "loaded",
 );
+const checkoffOpen = ref(false);
+const message = ref(null); // { type, key, reason? } of an undo failure
+const done = ref(null); // what the snackbar names and takes back (TodayNotice)
+const snackbar = ref(false);
+const noticeKey = ref(0);
 const renameOpen = ref(false);
 const deleteOpen = ref(false);
 // True from the delete request until the navigation: the room is gone, the page is not "not found" (R8).
@@ -72,6 +81,24 @@ onMounted(() => {
   chores.load();
 });
 
+// A switch keeps this page mounted: the message and the snackbar belong to the household left (D232).
+watch(
+  () => household.currentId,
+  () => {
+    message.value = null;
+    snackbar.value = false;
+  },
+);
+
+// completeRoom has refreshed the plan; the chores list is this page's data.
+function onSaved(saved) {
+  message.value = null;
+  done.value = saved;
+  noticeKey.value += 1; // remounts the snackbar, restarting its timer
+  snackbar.value = true;
+  chores.refresh();
+}
+
 const label = (appliance) => applianceLabel(appliance, { t, te });
 
 // A room holds each catalog type at most once (the API answers 409).
@@ -108,7 +135,16 @@ function openDelete(appliance) {
       <v-btn to="/rooms" min-height="44">{{ t("rooms.notFound.back") }}</v-btn>
     </template>
     <template v-else>
-      <div class="d-flex ga-2 mb-4">
+      <div class="d-flex flex-wrap ga-2 mb-4">
+        <v-btn
+          variant="text"
+          min-height="44"
+          :prepend-icon="UI_ICONS.checkoff"
+          data-testid="room-checkoff"
+          @click="checkoffOpen = true"
+        >
+          {{ t("rooms.actions.checkoff") }}
+        </v-btn>
         <v-btn
           variant="text"
           min-height="44"
@@ -128,6 +164,16 @@ function openDelete(appliance) {
           {{ t("rooms.actions.delete") }}
         </v-btn>
       </div>
+      <v-alert
+        v-if="message"
+        :type="message.type"
+        :icon="false"
+        variant="tonal"
+        class="mb-4"
+        data-testid="room-message"
+      >
+        {{ t(message.key) }} {{ message.reason && t(message.reason) }}
+      </v-alert>
       <FreshnessLine :freshness="freshnessOf(chores.byRoom(room.id))" />
       <RoomAppliances
         :room="room"
@@ -143,6 +189,18 @@ function openDelete(appliance) {
          appliance delete, does not close them (R7).
          The title and the rows read the stores, so a rename shows at once (R4). -->
     <template v-if="room">
+      <RoomCheckoffDialog
+        v-model="checkoffOpen"
+        :room-id="room.id"
+        @saved="onSaved"
+      />
+      <TodayNotice
+        v-model="snackbar"
+        :done="done"
+        :notice-key="noticeKey"
+        @message="(next) => (message = next)"
+        @undone="chores.refresh()"
+      />
       <RoomFormDialog v-model="renameOpen" :room="room" />
       <RoomDeleteDialog
         v-model="deleteOpen"

@@ -327,6 +327,23 @@ describe("OnboardingView", () => {
     ).toHaveLength(3);
   });
 
+  // F1: the same card keeps its panel, so the ticks must keep their effect
+  it("keeps the unticked items when the selected template card is clicked again", async () => {
+    post.mockResolvedValue({ id: "h2", name: "House" });
+    const { wrapper } = await mountView();
+    await wrapper.get('[data-testid="template-house"]').trigger("click");
+    await flushPromises();
+    await untick(wrapper, "room:bedroom-2");
+
+    await wrapper.get('[data-testid="template-house"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("2 rooms");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(post.mock.calls[0][1].exclude).toEqual({ rooms: ["bedroom-2"] });
+  });
+
   // T11
   it("shows the create message and stays when the API rejects the exclude", async () => {
     post.mockRejectedValue(

@@ -55,8 +55,11 @@ const templateName = (id) =>
   te(`catalog.templates.${id}`) ? t(`catalog.templates.${id}`) : id;
 
 function choose(id) {
+  if (id !== selected.value) {
+    // the new panel (:key) remounts and reports again; the same card keeps its panel and its state
+    tick.value = { exclude: null, rooms: null };
+  }
   selected.value = id;
-  tick.value = { exclude: null, rooms: null }; // the new panel reports again
   name.value = templateName(id);
   nameError.value = null;
   message.value = null;

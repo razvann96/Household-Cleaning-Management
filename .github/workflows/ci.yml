@@ -64,6 +64,11 @@ jobs:
           java-version: "21"
       - run: npm --prefix api ci
       - run: npm --prefix web ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('api/package-lock.json') }}
+          restore-keys: firebase-emulators-${{ runner.os }}-
       - run: npm --prefix api test
       - run: npm --prefix web run test:unit -- --run
 
@@ -85,6 +90,15 @@ jobs:
           java-version: "21"
       - run: npm --prefix api ci
       - run: npm --prefix web ci
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('api/package-lock.json') }}
+          restore-keys: firebase-emulators-${{ runner.os }}-
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - run: npx --prefix web playwright install --with-deps chromium
       - run: npm --prefix web run test:e2e
       - if: failure()
